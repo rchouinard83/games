@@ -167,6 +167,9 @@
   dd { margin: 0; font: 700 15px ui-monospace, monospace; }
   .settings { display: grid; gap: 8px; }
   .hud .settings { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; }
+  /* Restart lives in the menu (no accidental taps). No holes: with Full Screen showing,
+     the rows are Pause | Menu, Full Screen | Show arrows. */
+  .hud .settings:has(#fullscreen:not([hidden])) #control-mode { grid-column: auto; }
   .settings label { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
   #play-controls { grid-column: 2; grid-row: 2; margin: -10px 0 0; }
   .menu-layout #play-controls { display: none; }
@@ -363,11 +366,12 @@
       grid-area: 4 / 1 / 5 / 3;
       align-self: start; justify-self: center;
       width: min(86vw, 100%);
-      grid-template-columns: repeat(6, minmax(0, 1fr));
-    }
-    .lab:not(.menu-layout) #control-mode { grid-column: span 2; }
-    .lab:not(.menu-layout) .hud .settings:not(:has(#fullscreen:not([hidden]))) {
       grid-template-columns: repeat(5, minmax(0, 1fr));
+    }
+    .lab:not(.menu-layout) #control-mode,
+    .lab:not(.menu-layout) .hud .settings:has(#fullscreen:not([hidden])) #control-mode { grid-column: span 2; }
+    .lab:not(.menu-layout) .hud .settings:not(:has(#fullscreen:not([hidden]))) {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
     }
   }
   #fullscreen { line-height: 1.05; }
@@ -580,7 +584,6 @@
       </dl>
       <div class="settings">
         <button id="pause" type="button" disabled>Pause</button>
-        <button id="restart" type="button" disabled>Restart</button>
         <button id="main-menu" type="button">Menu</button>
         <button id="fullscreen" type="button" aria-label="Enter fullscreen" aria-pressed="false" hidden>Full Screen</button>
         <button id="control-mode" type="button" aria-label="Show arrow controls">Show arrows</button>
@@ -1079,7 +1082,6 @@ function start(newRun) {
   byId("overlay").hidden = true;
   byId("pause").disabled = false;
   byId("pause").textContent = "Pause";
-  byId("restart").disabled = false;
   byId("queen-line").textContent = "“Keep the feed clear. I’ll send the capsules.”";
   spawn();
   render();
@@ -1321,7 +1323,6 @@ byId("action").addEventListener("click", () => {
   }
 });
 byId("pause").addEventListener("click", togglePause);
-byId("restart").addEventListener("click", () => start(false)); // restart the level you're on
 let dropTimer;
 
 function stopSoftDrop() {
