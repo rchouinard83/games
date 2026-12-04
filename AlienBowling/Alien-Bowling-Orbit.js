@@ -2,6 +2,10 @@
 
 function createOrbitBowling(canvas){
   const renderer=new THREE.WebGLRenderer({canvas,antialias:true});
+  // if the GPU drops the context (common on mobile under memory pressure), stop rendering
+  // instead of throwing every frame; the game shows a message and offers the 2D edition
+  let contextLost=false;
+  canvas.addEventListener("webglcontextlost",e=>{e.preventDefault();contextLost=true;},false);
   renderer.outputEncoding=THREE.sRGBEncoding;
   const scene=new THREE.Scene();
   scene.background=new THREE.Color(0x171c27);
@@ -129,8 +133,18 @@ function createOrbitBowling(canvas){
     glow.addColorStop(0,"#203442");glow.addColorStop(1,"#101824");
     c.fillStyle=glow;c.fillRect(0,0,640,192);
     c.strokeStyle="#80b5af";c.lineWidth=3;c.strokeRect(8,8,624,176);
-    c.font="800 72px system-ui";c.letterSpacing="4px";
-    c.textAlign="center";c.fillStyle="#e4f5ed";c.fillText("ORBIT LANES",320,116);
+    c.font="800 72px system-ui";
+    // letterSpacing is Chrome-only; draw the letters spaced by hand elsewhere so the sign looks the same
+    if("letterSpacing" in c){
+      c.letterSpacing="4px";c.textAlign="center";c.fillStyle="#e4f5ed";c.fillText("ORBIT LANES",320,116);
+    }else{
+      c.textAlign="left";c.fillStyle="#e4f5ed";
+      const text="ORBIT LANES",spacing=4;
+      const widths=[...text].map(ch=>c.measureText(ch).width);
+      const total=widths.reduce((a,b)=>a+b,0)+spacing*(text.length-1);
+      let x=320-total/2;
+      [...text].forEach((ch,i)=>{c.fillText(ch,x,116);x+=widths[i]+spacing;});
+    }
   });
   box(scene,0x252831,0,-.34,-8,18,.4,24);
   for(let i=-2;i<=2;i++){
@@ -140,7 +154,12 @@ function createOrbitBowling(canvas){
     for(const side of [-1,1]){
       box(scene,0x202737,x+side*1.29,-.104,-7.47,.32,.13,20.7);
       box(scene,0x43474b,x+side*1.47,-.015,-7.47,.07,.16,20.65);
-      if(i===0)rimLights.push(box(scene,0x94e8d4,x+side*1.45,.071,-8.4,.03,.016,17.9,true));
+      if(i===0){
+        // own material: draw() recolors these per world, and the shared cache would leak that change
+        const rimMat=new THREE.MeshBasicMaterial({color:0x94e8d4});
+        const rim=box(scene,0x94e8d4,x+side*1.45,.071,-8.4,.03,.016,17.9,true);
+        rim.material=rimMat;rimLights.push(rim);
+      }
     }
     box(scene,0x181f28,x,.78,-18.15,2.83,1.67,.27);
     box(scene,0x35464f,x,1.18,-17.85,2.65,.27,.23);
@@ -498,6 +517,7 @@ function createOrbitBowling(canvas){
     camera.aspect=w/h;camera.updateProjectionMatrix();
   }
   function draw({pins,ball,position,aim,live,reaction,shotResult,time,kind,events,world,guide,drift,gravityX,dialogue}){
+    if(contextLost)throw new Error("WebGL context lost");
     for(const [pin,model] of pinModels)if(!pins.includes(pin)){
       scene.remove(model.group,model.shadow);pinModels.delete(pin);
     }

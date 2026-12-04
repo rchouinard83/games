@@ -31,13 +31,16 @@ body.orbit #panel.arcade-panel{background:#16252cf5;border-color:#68978b}
 #panel.arcade-panel .editions{display:grid;gap:9px;margin:14px 0}
 #panel.arcade-panel .editions button{display:block;text-align:left;padding:12px 14px}
 #panel.arcade-panel .editions button small{margin-top:4px}
-.status{flex:none;min-height:1.5em;margin:0 1px;font-size:.81rem;color:#ebe2ff;font-weight:750}.stage{font-weight:850;color:var(--accent);font-size:.75rem;text-align:right}
+/* fixed two-line height: hint text wrapping no longer resizes the lane canvas mid-aim */
+.status{flex:none;height:2.6em;margin:0 1px;font-size:.81rem;line-height:1.3;color:#ebe2ff;font-weight:750;overflow:hidden}.stage{font-weight:850;color:var(--accent);font-size:.75rem;text-align:right}
 .controls{display:grid;grid-template-columns:48px 1fr 48px;gap:6px}.controls button{touch-action:manipulation}.controls .primary{font-size:1.04rem}
 #rollOptions{margin-top:0}#rollOptions button[aria-pressed="true"]{background:#343d42;border-color:var(--accent);color:var(--accent)}
+/* Pause is not a hook choice: keep it visually separate from the aria-pressed group */
+#rollOptions button[data-act="pause"]{background:#1b1c30;border-style:dashed;color:#c9bfdc}
 .score{flex:none;display:grid;grid-template-columns:repeat(9,minmax(0,1fr)) minmax(0,1.5fr);gap:2px;margin:0;text-align:center}
 .controls,#rollOptions{flex:none}
 .frame{background:#242439;border:1px solid #424464;border-radius:5px;padding:3px 1px;min-width:0}
-.frame.now{border-color:var(--accent);background:#32394b}.frame small,.frame strong{display:block}.frame small{font-size:.62rem;color:#c9bfdc}.frame strong{font-size:.69rem;white-space:nowrap;min-height:1.2em}.frame .total{color:var(--accent);font-size:.68rem}.frame .bank-bonus{color:#ffd25d}
+.frame.now{border-color:var(--accent);background:#32394b}.frame small,.frame strong{display:block}.frame small{font-size:.62rem;color:#c9bfdc}.frame strong{font-size:.69rem;white-space:nowrap;min-height:1.2em}.frame .total{color:var(--accent);font-size:.68rem}.frame .bank-bonus{color:#ffd25d;font-size:.85em;margin-left:1px}
 .overlay{position:absolute;inset:0;display:grid;place-items:center;background:#14142ad9;padding:10px}
 .panel{width:min(100%,410px);max-height:100%;overflow:auto;background:#25233e;border:1px solid #6d658a;border-radius:13px;padding:13px}
 h2{margin:3px 0;font-size:1.55rem;letter-spacing:-.04em}.panel p{font-size:.88rem;line-height:1.35;margin:6px 0 10px;color:#dfd9f1}
@@ -306,6 +309,10 @@ body.bigView .top>div:first-child{display:none}body.bigView .top{justify-content
 "use strict";
 const $=id=>document.getElementById(id), cv=$("lane"), ctx=cv.getContext("2d");
 const PI=Math.PI, TAU=2*PI, clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+// roundRect is missing on older Safari; fall back to a plain rectangle so bubbles still draw
+if(!CanvasRenderingContext2D.prototype.roundRect){
+  CanvasRenderingContext2D.prototype.roundRect=function(x,y,w,h){this.rect(x,y,w,h);return this;};
+}
 const CHARS = (() => {
   function shade(hex, f) { const n = parseInt(hex.slice(1), 16); let r = n >> 16, g = (n >> 8) & 255, b = n & 255; const m = f < 0 ? 0 : 255, a = Math.abs(f);
     r = Math.round(r + (m - r) * a); g = Math.round(g + (m - g) * a); b = Math.round(b + (m - b) * a); return `rgb(${r},${g},${b})`; }
@@ -564,7 +571,8 @@ function paintScore(){
   $("score").innerHTML=Array.from({length:10},(_,i)=>{
     const r=frames[i]??[];
     const marks=r.length?(spares?(r[0]?"✓":"–"):r.map((_,j)=>mark(r,j)).join(" ")):"&nbsp;";
-    return `<div class="frame ${i===frame&&state!=="result"&&frames.length?"now":""}"><small>${i+1}</small><strong>${marks}</strong><strong class="total">${totals[i]??"&nbsp;"}</strong>${bankBonuses[i]?`<small class="bank-bonus">+${bankBonuses[i]}</small>`:""}</div>`;
+    const bonus=bankBonuses[i], total=totals[i];
+    return `<div class="frame ${i===frame&&state!=="result"&&frames.length?"now":""}"><small>${i+1}</small><strong>${marks}</strong><strong class="total">${total===null?"&nbsp;":bonus?`${total}<span class="bank-bonus">+${bonus}</span>`:total}</strong></div>`;
   }).join("");
   $("stage").textContent=frames.length?`${world().name}${laneIndex===0?"":` · ${lane().name}`} · ${spares?"Spare":"Frame"} ${frame+1}/10`:world().name;
 }
@@ -809,7 +817,7 @@ function worldsMenu(){
   showMenu(`<p class="kicker">Alien Bowling</p><h2>Choose a world</h2><p>Ten frames per match</p>
     <div class="worlds arcade-stages">${WORLDS.map((w,i)=>`<button class="arcade-stage" data-act="world" data-index="${i}" ${isOpen(i)?"":"disabled"}>
       <i class="arcade-planet" data-world="${i}" aria-hidden="true"></i>
-      <span>${w.name}<small>${isOpen(i)?`${LANES.reduce((sum,_,l)=>sum+stars(i,laneBest(i,l),l),0)}/${LANES.length*3} lane stars`:`Score ${WORLDS[i-1].unlock} on ${WORLDS[i-1].name} Original`}</small></span></button>`).join("")}</div>
+      <span>${w.name}<small>${isOpen(i)?`${LANES.reduce((sum,_,l)=>sum+stars(i,laneBest(i,l),l),0)}/${LANES.length*3} lane stars`:`Score ${WORLDS[i-1].unlock} on ${WORLDS[i-1].name} ${edition==="orbit"?"Normal Lane":"Original lane"}`}</small></span></button>`).join("")}</div>
     <div class="arcade-footer"><button data-act="menu">Back</button>${ARCADE_LINK}</div>`);
 }
 function ballDetails(){
@@ -855,14 +863,14 @@ const HOWTO=[
   {title:"Score big",lines:["<b>X Strike</b>: all ten in one roll · <b>/ Spare</b>: in two","Frame 10 gives <b>bonus rolls</b> after a strike or spare",`Stars by score (Oort: <b class='y'>★ ${WORLDS[0].stars.join(" / ")}</b>)`,`Each lane earns its own stars. Clear the <b>Original</b> lane’s score goal to unlock the next world`],demo:demoStrike},
   {title:"The aliens",lines:["They <b>taunt</b> you and <b>panic</b> when the ball comes","They <b class='r'>laugh</b> at gutter balls and misses","Wait too long and they get <b>impatient</b>!"],demo:demoAliens},
 ];
-let helpAnim=null;
+let helpAnim=null, helpBack="menu"; // where Close/Done returns to: the title menu, or the pause menu
 function help(page=0){
   state="help";const p=HOWTO[page],lastPage=page===HOWTO.length-1;
   showMenu(`<div class="kicker">How to play · ${page+1} of ${HOWTO.length}</div><h2>${p.title}</h2>
     <canvas id="howCv"></canvas><ul class="how">${p.lines.map(l=>`<li>${l}</li>`).join("")}</ul>
     <div class="dots">${HOWTO.map((_,k)=>`<i class="${k===page?"on":""}"></i>`).join("")}</div>
-    <div class="actions">${page?`<button data-act="help" data-index="${page-1}">◀ Back</button>`:`<button data-act="menu">Close</button>`}
-      ${lastPage?`<button class="primary" data-act="menu">Done</button>`:`<button class="primary" data-act="help" data-index="${page+1}">Next ▶</button>`}</div>`);
+    <div class="actions">${page?`<button data-act="help" data-index="${page-1}">◀ Back</button>`:`<button data-act="helpBack">Close</button>`}
+      ${lastPage?`<button class="primary" data-act="helpBack">Done</button>`:`<button class="primary" data-act="help" data-index="${page+1}">Next ▶</button>`}</div>`);
   helpAnim=tt=>{const cvs=$("howCv");if(!cvs)return;const [c,w,h]=fitCanvas(cvs);c.clearRect(0,0,w,h);p.demo(c,tt,w,h);};
 }
 function fitCanvas(cvs){const w=cvs.clientWidth,h=cvs.clientHeight,d=Math.min(2,devicePixelRatio||1);
@@ -1135,13 +1143,15 @@ function result(){
     <p><span class="stars">${starText(medal)}</span> · ${score>old?"New lane best!":`Lane best ${old}${spareLane()?"/10":""}`}</p>
     <p>${canAdvance?`${WORLDS[next].name} is open.`:next<WORLDS.length?`Score ${world().unlock} on the ${edition==="orbit"?"Normal Lane":"Original lane"} to unlock ${WORLDS[next].name}.`:"You reached the Earth finals."}</p>
     <div class="actions">${canAdvance?`<button class="primary" data-act="world" data-index="${next}">Next world</button>`:""}<button ${canAdvance ? "" : 'class="primary"'} data-act="retry">Bowl again</button>
-    <button data-act="setup">Change lane or ball</button><button data-act="worlds">All worlds</button></div>`);
-
+    <button data-act="setup">Change lane or ball</button><button data-act="worlds">All worlds</button></div>
+    <div class="arcade-footer">${ARCADE_LINK}</div>`);
 }
 function pause(){
   if(!["aim","roll","settle"].includes(state))return;
   resumeState=state;state="pause";gesture=null;
-  showMenu('<div class="kicker">Alien Bowling</div><h2>Paused</h2><div class="actions"><button class="primary" data-act="resume">Resume</button><button data-act="retry">Restart</button><button data-act="worlds">All worlds</button>'+soundButton()+'</div>');
+  showMenu(`<div class="kicker">Alien Bowling</div><h2>Paused</h2>
+    <div class="actions"><button class="primary" data-act="resume">Resume</button><button data-act="retry">Restart</button><button data-act="help">How to play</button><button data-act="worlds">All worlds</button></div>
+    <div class="arcade-footer">${soundButton()}${ARCADE_LINK}</div>`);
 }
 // The camera: the long approach is squeezed and the pin deck (past DECK) is stretched out,
 // so the lane feels shorter and the aliens at the end are big enough to see what they're up to.
@@ -1413,7 +1423,8 @@ function act(name,i){
     case "bowl":if(state==="setup"&&i===pendingWorld)start(i,pendingLane);break;
     case "retry":start(worldIndex,laneIndex);break;
     case "setup":matchMenu(worldIndex,laneIndex);break;
-    case "help":help(clamp(i||0,0,HOWTO.length-1));break;
+    case "help":helpBack=state==="pause"?"pause":"menu";help(clamp(i||0,0,HOWTO.length-1));break;
+    case "helpBack":helpBack==="pause"?pause():title();break;
     case "sound":toggleSound();break;
     case "menu":title();break;
     case "left":case "right":
@@ -1469,7 +1480,7 @@ document.addEventListener("click",e=>{
 document.addEventListener("keydown",e=>{
   poked();
   if(e.code==="Escape"){
-    if(state==="pause")act("resume");else if(state==="setup")worldsMenu();else if(state==="help")title();else pause();
+    if(state==="pause")act("resume");else if(state==="setup")worldsMenu();else if(state==="help")act("helpBack");else pause();
     return;
   }
   if(state!=="aim")return;
@@ -1481,7 +1492,8 @@ window.addEventListener("blur",pause);
 window.addEventListener("resize",resize);
 const compactBowling=matchMedia("(max-width: 600px), (pointer: coarse) and (max-width: 950px)");
 function deliveryRate(){
-  return edition==="orbit"&&state==="roll"&&compactBowling.matches?.80:1;
+  // on compact screens the orbit ball rolls at 80% speed so the shot is easier to read
+  return edition==="orbit"&&state==="roll" ? (compactBowling.matches ? 0.8 : 1) : 1;
 }
 function animate(now){
   const dt=last?clamp((now-last)/1000,0,.06):0;last=now;
@@ -1517,8 +1529,12 @@ function animate(now){
         <ol>${steps}</ol>
         <p>I've also hidden the title so the lane gets more room. Tap the corners button again to bring it back.</p>
         <button class="primary" type="button">Got it</button></div>`;
-      el.addEventListener("click",e=>{if(e.target===el||e.target.tagName==="BUTTON")el.remove();});
+      const close=()=>{document.removeEventListener("keydown",onKey);el.remove();};
+      const onKey=e=>{if(e.key==="Escape"){e.stopPropagation();close();}};
+      el.addEventListener("click",e=>{if(e.target===el||e.target.tagName==="BUTTON")close();});
+      document.addEventListener("keydown",onKey);
       document.body.appendChild(el);
+      el.querySelector("button").focus();
     };
     btn.addEventListener("click",()=>{enableSound();const on=!document.body.classList.contains("bigView");set(on);
       if(on&&!tipShown){tipShown=true;sheet();}});
