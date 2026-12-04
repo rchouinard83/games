@@ -23,7 +23,7 @@
   #hTime.hot { color: #ff8f3d; }
   .spacer { flex: 1; }
   .hudBtn { background: rgba(20,24,58,0.92); color: var(--ink); border: 1px solid var(--line); border-radius: 11px; font: inherit; font-weight: 900; font-size: 15px; padding: 0 10px; min-width: 40px; }
-  @media (max-width: 420px) { #timeChip { display: none; } .chip { padding: 3px 6px 4px; } .hudBtn { padding: 0 8px; min-width: 36px; } }
+  @media (max-width: 420px) { #timeChip { display: none; } #timeChip.heatOn { display: block; } .chip { padding: 3px 6px 4px; } .hudBtn { padding: 0 8px; min-width: 36px; } }
   #stage { flex: 1; min-height: 0; width: 100%; position: relative; }
   #cv { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
   #bar .mode { flex: 1; display: flex; background: rgba(20,24,58,0.92); border: 1px solid var(--line); border-radius: 13px; padding: 3px; gap: 3px; }
@@ -137,8 +137,8 @@
 <div id="app">
   <div id="hud">
     <div class="chip"><small id="hStage">Moon</small><span id="hLevel">Level 1</span></div>
-    <div class="chip"><small>Health</small><span id="hHearts">♥♥♥</span></div>
-    <div class="chip"><small>Eggs</small><span id="hEggs">0</span></div>
+    <div class="chip" aria-live="polite"><small>Health</small><span id="hHearts">♥♥♥</span></div>
+    <div class="chip" aria-live="polite"><small>Eggs</small><span id="hEggs">0</span></div>
     <div class="chip" id="timeChip"><small id="hTimeL">Time</small><span id="hTime">0:00</span></div>
     <div class="spacer"></div>
     <button class="hudBtn" id="fsBtn" aria-label="Full screen" aria-pressed="false"></button>
@@ -280,7 +280,7 @@ const STAGES = [
   { name: "Moon Field", short: "Moon", color: "#b8c4ff", sky: ["#1c2044", "#07081a"], tile: ["#a3a8cc", "#6c7196"], open: "#22253f", twist: "rocks",
     intro: "<b>Moon rocks</b> sit in the field. They never hide eggs and are never counted, but they block your digging." },
   { name: "Comet Ice", short: "Comet", color: "#7fe8ff", sky: ["#0e2a3c", "#030e16"], tile: ["#8fd8ef", "#3f8fb3"], open: "#0f2636", twist: "ice",
-    intro: "<b>Frozen tiles</b> take two taps: the first cracks the ice, the second digs. Open areas stop at the ice." },
+    intro: "<b>Frozen tiles</b> take two taps: the first cracks the ice, the second digs. Open areas stop at the ice, so you may need to crack a few tiles to keep deducing." },
   { name: "Lava Flats", short: "Lava", color: "#ff8f5d", sky: ["#2c0e08", "#0a0302"], tile: ["#b07560", "#6e3e30"], open: "#2a1410", twist: "heat",
     intro: "<b>The heat is on</b>: the heat bar drains all the time, and every safe dig cools it down. Let it run out and you lose a heart." },
   { name: "Earth, Back Garden", short: "Earth", color: "#5dff9b", sky: ["#0e2a22", "#030a08"], tile: ["#78d184", "#3a8a4a"], open: "#1b2618", twist: "all",
@@ -288,7 +288,7 @@ const STAGES = [
 ];
 function levelInfo(s, l) {
   const i = s * 8 + l;
-  return { short: Math.min(12, 8 + Math.floor(i / 6)), long: Math.min(19, 11 + Math.floor(i / 3.6)), density: 0.115 + i * 0.0024,
+  return { short: Math.min(12, 8 + Math.floor(i / 6)), long: Math.min(19, 11 + Math.floor(i * 5 / 18)), density: 0.115 + i * 0.0024,
     rocks: s === 0 ? 0.07 : s === 3 ? 0.04 : 0, ice: s === 1 ? 0.3 : s === 3 ? 0.15 : 0, heat: s === 2 ? 40 - l * 1.5 : s === 3 ? 45 - l * 1.5 : 0 };
 }
 
@@ -322,21 +322,23 @@ function newField(s, l) {
   const L = levelInfo(s, l); LR = L.long; LC = L.short; N = LR * LC; buildNeighbours();
   const rand = seeded(s * 733 + l * 97 + 11);
   cells = Array.from({ length: N }, () => ({ egg: false, rock: false, ice: 0, open: false, flag: false, n: 0, hit: false, t: 0, defused: false }));
-  // rocks in little clumps, never on the edge rows so the field stays open
+  // rocks in little clumps, never on the edge rows or columns so the field stays open
   let rocks = Math.round(N * L.rocks);
   for (let tries = 0; rocks > 0 && tries < 500; tries++) { const i = Math.floor(rand() * N), r = Math.floor(i / LC), c = i % LC;
-    if (r < 1 || r > LR - 2 || cells[i].rock) continue; cells[i].rock = true; rocks--;
+    if (r < 1 || r > LR - 2 || c < 1 || c > LC - 2 || cells[i].rock) continue; cells[i].rock = true; rocks--;
     if (rocks > 0 && rand() < 0.5) { const j = NB[i][Math.floor(rand() * NB[i].length)]; if (!cells[j].rock) { cells[j].rock = true; rocks--; } } }
   for (let i = 0; i < N; i++) if (!cells[i].rock && rand() < L.ice) cells[i].ice = 2;
   eggs = Math.round((N - cells.filter(c => c.rock).length) * L.density); started = false;
 }
 // Put the eggs in after the first dig, so the first dig is always safe and opens an area.
 // Try many layouts and keep the first one the solver can clear without guessing.
+// The shuffle uses the level's seeded RNG, so a given level always gets the same egg layout.
 function placeEggs(first) {
   const banned = new Set([first, ...NB[first]]), spots = []; for (let i = 0; i < N; i++) if (!cells[i].rock && !banned.has(i)) spots.push(i);
+  const rand = seeded(si * 733 + li * 97 + 11 + N);
   const t0 = performance.now(); let best = null, bestScore = -1;
   for (let attempt = 0; attempt < 400; attempt++) {
-    for (let k = spots.length - 1; k > 0; k--) { const j = Math.floor(Math.random() * (k + 1)); [spots[k], spots[j]] = [spots[j], spots[k]]; }
+    for (let k = spots.length - 1; k > 0; k--) { const j = Math.floor(rand() * (k + 1)); [spots[k], spots[j]] = [spots[j], spots[k]]; }
     const egg = new Uint8Array(N); for (let k = 0; k < eggs; k++) egg[spots[k]] = 1;
     const solved = simulate(egg, first);
     if (solved > bestScore) { bestScore = solved; best = egg; }
@@ -361,7 +363,8 @@ function deduce(isOpen, mine, num) {
       else cons.push({ U, need, set: new Set(U) });
     }
     if (changed) continue;
-    // subset rule: if A's unknowns are all inside B's, the rest of B holds the difference
+    // subset rule: if A's unknowns are all inside B's, the rest of B holds the difference.
+    // Only constraints sharing a cell with A can be a superset of A, so we index by cell.
     const byCell = new Map(); cons.forEach((k, idx) => { for (const j of k.U) { if (!byCell.has(j)) byCell.set(j, []); byCell.get(j).push(idx); } });
     for (const a of cons) { const seen = new Set();
       for (const idx of byCell.get(a.U[0])) { if (seen.has(idx)) continue; seen.add(idx); const b = cons[idx]; if (b === a || b.U.length <= a.U.length) continue;
@@ -378,7 +381,8 @@ function simulate(egg, first) { // play the board by pure logic; return the frac
   for (let i = 0; i < N; i++) if (!cells[i].rock && !egg[i]) safeTotal++;
   const dig = i => { const st = [i]; while (st.length) { const k = st.pop(); if (open[k] || cells[k].rock) continue; open[k] = 1; opened++; if (num[k] === 0) for (const j of NB[k]) if (!open[j] && !egg[j]) st.push(j); } };
   dig(first);
-  for (let guard = 0; guard < 400 && opened < safeTotal; guard++) {
+  // guard is generous: dense late-game boards can need many deduction rounds
+  for (let guard = 0; guard < 2000 && opened < safeTotal; guard++) {
     const safe = deduce(open, mine, num); let any = false;
     for (let i = 0; i < N; i++) if (safe[i] && !open[i]) { dig(i); any = true; }
     if (!any) break;
@@ -391,9 +395,10 @@ function simulate(egg, first) { // play the board by pure logic; return the frac
 // ============================================================
 let si = 0, li = 0, S = STAGES[0], L = levelInfo(0, 0), state = "play", hearts = MAX_HEARTS, flagMode = false, power = 0, shield = false, aimMode = false;
 let time = 0, heatT = 0, endT = 0, resultShown = false, dug = 0, hitsTaken = 0, shake = 0, banner = null, mood = { kind: "", t: 0 }, fx = [], pops = [], tAll = 0;
+let cursor = -1; // keyboard cursor: cell index, or -1 when hidden (any pointer use hides it)
 function loadLevel(s, l) {
   si = s; li = l; S = STAGES[s]; L = levelInfo(s, l); newField(s, l);
-  hearts = MAX_HEARTS; flagMode = false; power = 0; shield = false; aimMode = false; time = 0; heatT = L.heat; endT = 0; resultShown = false; dug = 0; hitsTaken = 0;
+  hearts = MAX_HEARTS; flagMode = false; power = 0; shield = false; aimMode = false; time = 0; heatT = L.heat; endT = 0; resultShown = false; dug = 0; hitsTaken = 0; cursor = -1;
   shake = 0; fx = []; pops = []; mood = { kind: "", t: 0 }; state = "play";
   banner = { text: `${S.short} · Level ${l + 1}`, sub: `${eggs} eggs buried`, t: 0, dur: 1.6 };
   layout(); tiles = null; hud(); modeButtons(); powerButton();
@@ -505,9 +510,9 @@ function update(dt) {
 function hud() {
   $("hStage").textContent = S.short; $("hLevel").textContent = `Level ${li + 1}`;
   $("hHearts").innerHTML = "♥".repeat(Math.max(0, hearts)) + `<i>${"♥".repeat(Math.max(0, MAX_HEARTS - hearts))}</i>`;
-  let f = 0; for (const c of cells) if (c.flag || c.hit) f++; $("hEggs").textContent = String(eggs - f); hudTime();
+  let f = 0; for (const c of cells) if (c.flag || c.hit) f++; $("hEggs").textContent = String(Math.max(0, eggs - f)); hudTime();
 }
-function hudTime() { const hot = !!L.heat; $("hTimeL").textContent = hot ? "Heat" : "Time"; $("hTime").textContent = fmtTime(hot ? Math.max(0, heatT) : time); $("hTime").classList.toggle("hot", hot && heatT < 15); }
+function hudTime() { const hot = !!L.heat; $("hTimeL").textContent = hot ? "Heat" : "Time"; $("hTime").textContent = fmtTime(hot ? Math.max(0, heatT) : time); $("hTime").classList.toggle("hot", hot && heatT < 15); $("timeChip").classList.toggle("heatOn", hot); }
 function modeButtons() { $("digBtn").classList.toggle("on", !flagMode); $("flagBtn").classList.toggle("on", flagMode); }
 function powerButton() {
   const b = $("powBtn"), P = POWERS[SAVE.char], ready = power >= POWER_FULL && started;
@@ -604,6 +609,10 @@ function draw(tt) {
   }
   if (!started && state === "play") { ctx.fillStyle = "rgba(255,255,255,0.9)"; ctx.font = `800 ${Math.max(14, Math.round(CS * 0.45))}px system-ui`; ctx.lineWidth = 4; ctx.strokeStyle = "rgba(10,12,32,0.8)"; ctx.strokeText("Tap anywhere to start digging", BX + BW / 2, BY + BH / 2); ctx.fillText("Tap anywhere to start digging", BX + BW / 2, BY + BH / 2); }
   if (aimMode) { ctx.strokeStyle = `rgba(255,210,93,${0.5 + 0.4 * Math.sin(tt * 8)})`; ctx.lineWidth = 3; rrect(ctx, BX - 3, BY - 3, BW + 6, BH + 6, 8); ctx.stroke(); }
+  if (cursor >= 0 && state === "play") { // keyboard cursor highlight
+    const [cx, cy] = cellXY(cursor); ctx.strokeStyle = `rgba(255,255,255,${0.65 + 0.3 * Math.sin(tt * 6)})`; ctx.lineWidth = 3;
+    rrect(ctx, cx + 2, cy + 2, CS - 4, CS - 4, CS * 0.16); ctx.stroke();
+  }
   ctx.restore();
   // heat timer bar along the top of the field
   if (L.heat && state === "play" && started) { const k = clamp(heatT / L.heat, 0, 1); ctx.fillStyle = "rgba(0,0,0,0.4)"; rrect(ctx, BX, Math.max(2, BY - 12), BW, 6, 3); ctx.fill();
@@ -636,7 +645,7 @@ document.addEventListener("visibilitychange", () => { if (document.hidden && !pa
 const press = { down: false, id: -1, x: 0, y: 0, t0: 0, moved: false, done: false };
 function pt(e) { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; }
 cv.addEventListener("contextmenu", e => e.preventDefault());
-cv.addEventListener("pointerdown", e => { audio(); if (paused || press.down) return; e.preventDefault(); [press.x, press.y] = pt(e); press.down = true; press.id = e.pointerId; press.t0 = tAll; press.moved = false; press.done = false; press.right = e.button === 2; try { cv.setPointerCapture(e.pointerId); } catch (er) {} });
+cv.addEventListener("pointerdown", e => { audio(); cursor = -1; if (paused || press.down) return; e.preventDefault(); [press.x, press.y] = pt(e); press.down = true; press.id = e.pointerId; press.t0 = tAll; press.moved = false; press.done = false; press.right = e.button === 2; try { cv.setPointerCapture(e.pointerId); } catch (er) {} });
 cv.addEventListener("pointermove", e => { if (!press.down || e.pointerId !== press.id) return; const [x, y] = pt(e); if (Math.hypot(x - press.x, y - press.y) > 12) press.moved = true; });
 cv.addEventListener("pointerup", e => { if (!press.down || e.pointerId !== press.id) return; press.down = false; if (press.done || press.moved || paused) return;
   const i = cellAt(press.x, press.y); if (i < 0) return;
@@ -646,7 +655,26 @@ cv.addEventListener("pointercancel", () => { press.down = false; });
 $("digBtn").onclick = () => { audio(); flagMode = false; modeButtons(); };
 $("flagBtn").onclick = () => { audio(); flagMode = true; modeButtons(); };
 $("powBtn").onclick = () => { audio(); if (!paused) usePower(); };
-addEventListener("keydown", e => { if (e.key === "f") { flagMode = !flagMode; modeButtons(); } else if (e.key === "Escape" || e.key === "p") { if (!paused && state === "play") pauseMenu(); else if (menuName === "pause") closeMenu(); } else if (e.key === " ") { e.preventDefault(); usePower(); } });
+addEventListener("keydown", e => {
+  // don't hijack keys while a menu button/link has focus (space/enter should activate it)
+  const onControl = e.target instanceof HTMLElement && e.target.closest("button, a, input, select, textarea");
+  const arrows = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] };
+  if (arrows[e.key]) { // move the keyboard cursor; the field is turned on its side in landscape
+    if (paused || onControl) return;
+    e.preventDefault(); audio();
+    let [dr, dc] = arrows[e.key]; if (land) [dr, dc] = [dc, dr];
+    const r = cursor < 0 ? Math.floor(LR / 2) : Math.floor(cursor / LC) + dr;
+    const c = cursor < 0 ? Math.floor(LC / 2) : (cursor % LC) + dc;
+    cursor = clamp(r, 0, LR - 1) * LC + clamp(c, 0, LC - 1);
+    return;
+  }
+  if (e.key === "Enter" && cursor >= 0 && !paused && !onControl && state === "play") {
+    e.preventDefault(); audio(); if (aimMode) powerAt(cursor); else dig(cursor); return;
+  }
+  if (e.key === "f") { if (!paused && !onControl) { if (cursor >= 0 && state === "play") toggleFlag(cursor); else { flagMode = !flagMode; modeButtons(); } } }
+  else if (e.key === "Escape" || e.key === "p") { if (!paused && state === "play") pauseMenu(); else if (menuName === "pause") closeMenu(); }
+  else if (e.key === " ") { if (!paused && !onControl) { e.preventDefault(); usePower(); } }
+});
 
 // ============================================================
 //  SOUND (iPhone-proof start-up, like Alien Bowling)
@@ -741,7 +769,7 @@ function charMenu(w, l) {
   const P = POWERS[SAVE.char];
   openMenu(`<p class="kicker">Choose your alien</p><h2>Who's digging?</h2>
     <p>Digging safe tiles charges your alien's <b style="color:#5dff9b">power</b>. Tap the power button when it's full.</p>
-    <div class="chars">${CHARS.list.map(ch => `<button class="charBtn ${ch.id === SAVE.char ? "on" : ""}" aria-pressed="${ch.id === SAVE.char}" data-act="pick" data-arg="${w}|${l}|${ch.id}"><canvas data-char="${ch.id}"></canvas>${ch.name}<small>${POWERS[ch.id].name}</small></button>`).join("")}</div>
+    <div class="chars">${["blip", "jelly", "runner"].map(id => CHARS.list.find(ch => ch.id === id)).filter(Boolean).concat(CHARS.list.filter(ch => !["blip", "jelly", "runner"].includes(ch.id))).map(ch => `<button class="charBtn ${ch.id === SAVE.char ? "on" : ""}" aria-pressed="${ch.id === SAVE.char}" data-act="pick" data-arg="${w}|${l}|${ch.id}"><canvas data-char="${ch.id}"></canvas>${ch.name}<small>${POWERS[ch.id].name}</small></button>`).join("")}</div>
     <p class="powerDesc"><b>${P.name}:</b> ${P.text}</p>
     <button class="big main" data-act="setup" data-arg="${w}|${l}">Done</button>`,
     tt => { for (const cvs of $("box").querySelectorAll("canvas[data-char]")) { const [c, w, h] = fitCanvas(cvs); c.clearRect(0, 0, w, h); const on = cvs.dataset.char === SAVE.char;
@@ -773,7 +801,8 @@ function resultMenu() {
     openMenu(`<p class="kicker">${S.short} · Field ${li + 1}</p><h2>The eggs hatched!</h2>
       <p>Out of hearts. Tip: a number tells you how many eggs touch that tile, diagonals too. If a <b>1</b> touches only one hidden tile, that tile is an egg: flag it. Every field can be solved without guessing.</p>
       <button class="big main" data-act="play" data-arg="${si}|${li}">Try again</button>
-      <button class="big" data-act="stage" data-arg="${si}">All fields</button>`, null, "result");
+      <button class="big" data-act="stage" data-arg="${si}">All fields</button>
+      <button class="big" data-act="title">Main menu</button>`, null, "result");
   }
 }
 function pauseMenu() {
@@ -790,8 +819,8 @@ function pauseMenu() {
 const HOWTO = [
   { title: "Dig", lines: ["<b>Tap</b> a tile to dig it. Your first dig is <b class='g'>always safe</b>", "A <b class='c'>number</b> = how many eggs touch that tile, <b>diagonals too</b>", "Blank tiles open up everything around them"], demo: demoDig },
   { title: "Flag the eggs", lines: ["<b>Hold</b> a tile (or use <b>🚩 Flag</b> mode) to plant a flag", "A <b class='c'>1</b> touching just one hidden tile? That's an egg!", "Flags stop you digging there by accident"], demo: demoFlag },
-  { title: "Quick clear", lines: ["Tap a <b class='c'>number</b> once all its eggs are flagged", "Every other tile around it is dug at once", "Wrong flags mean a hatched egg, so be sure!"], demo: demoChord },
-  { title: "Hearts", lines: ["Dig an egg and it <b class='r'>hatches</b>: −1 <b class='r'>♥</b>", "Lose all <b>3</b> and the field is lost", "Every field can be solved <b class='g'>without guessing</b>"], demo: demoHearts },
+  { title: "Quick clear", lines: ["Tap a <b class='c'>number</b> once all its eggs are flagged", "Every other tile around it is dug at once", "Wrong flags mean a hatched egg, so be sure!", "On a keyboard: <b class='y'>arrows</b> move the cursor, <b class='y'>Enter</b> digs, <b class='y'>F</b> flags"], demo: demoChord },
+  { title: "Hearts", lines: ["Dig an egg and it <b class='r'>hatches</b>: −1 <b class='r'>♥</b>", "Lose all <b>3</b> and the field is lost", "Every field can be solved <b class='g'>without guessing</b> (frozen tiles just take an extra tap)"], demo: demoHearts },
   { title: "Alien power", lines: ["Digging safe tiles charges the <b class='p'>power button</b>", "Blip <b>Scan</b> · Runner <b>Dash</b> · Goo <b>Shield</b>", "Jelly <b>Sonar</b> · Chonk <b>Stomp</b> · Mother Blob <b>Sixth Sense</b>"], demo: demoPower },
   { title: "Worlds and stars", lines: ["<b class='c'>Moon</b> rocks · <b class='c'>Comet</b> ice (2 taps) · <b class='o'>Lava</b> heat (keep digging to cool it) · <b class='g'>Earth</b> all three", "Clear with <b>3 ♥</b> = <b class='y'>★★★</b> · 2 ♥ = <b class='y'>★★</b> · 1 ♥ = <b class='y'>★</b>"], demo: demoStars },
 ];
