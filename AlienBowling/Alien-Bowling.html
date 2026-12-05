@@ -51,6 +51,11 @@ h2{margin:3px 0;font-size:1.55rem;letter-spacing:-.04em}.panel p{font-size:.88re
 .how{list-style:none;padding:0;margin:6px 0;display:grid;gap:5px;text-align:left}.how li{font-size:.86rem;line-height:1.3;padding:6px 9px;background:#171832;border-radius:8px}
 .how b{color:var(--accent)}.how b.r{color:#ff8f9f}.how b.y{color:#ffd25d}
 .dots{display:flex;justify-content:center;gap:6px;margin:6px 0 8px}.dots i{width:7px;height:7px;border-radius:50%;background:#424464}.dots i.on{background:var(--accent)}
+/* boot splash: the animated title screen that plays while the page starts (same style as Alien Defense) */
+#splash{position:fixed;inset:0;z-index:40;background:radial-gradient(ellipse at 50% 18%,#2b1e4d,#0b0d22 74%);overflow:hidden}
+#splashCv{position:absolute;inset:0;width:100%;height:100%;display:block}
+#splashSound{position:absolute;top:calc(12px + env(safe-area-inset-top));right:12px;z-index:2}
+#splashSkip{position:absolute;top:calc(12px + env(safe-area-inset-top));left:12px;z-index:2}
 .topRight{display:flex;align-items:center;gap:8px}#fsBtn{min-width:44px;padding:4px 8px}
 #fsSheet{position:fixed;inset:0;z-index:20;display:flex;align-items:flex-end;justify-content:center;background:#04071099;padding:12px}
 #fsSheet .box{width:100%;max-width:420px;background:#25233e;border:1px solid #6d658a;border-radius:16px;padding:16px 14px calc(14px + env(safe-area-inset-bottom))}
@@ -301,6 +306,11 @@ body.bigView .top>div:first-child{display:none}body.bigView .top{justify-content
   <button data-act="straight" aria-pressed="true">↑ Straight</button>
   <button data-act="hookRight" aria-pressed="false">↷ Hook right</button>
   <button data-act="pause">Pause</button>
+</div>
+<div id="splash" hidden>
+  <canvas id="splashCv" aria-hidden="true"></canvas>
+  <button id="splashSound" type="button">🔇 Sound: Off</button>
+  <button id="splashSkip" type="button">Skip intro</button>
 </div>
 </main>
 <script src="../lib/three.min.js"></script>
@@ -1478,6 +1488,7 @@ document.addEventListener("click",e=>{
   if(button)act(button.dataset.act,Number(button.dataset.index));
 });
 document.addEventListener("keydown",e=>{
+  if(SPLASH.on){if(e.code==="Escape"||e.code==="Enter"||e.code==="Space"){$("splashSkip").click();e.preventDefault();}return;} // the splash has its own keys
   poked();
   if(e.code==="Escape"){
     if(state==="pause")act("resume");else if(state==="setup")worldsMenu();else if(state==="help")act("helpBack");else pause();
@@ -1488,9 +1499,233 @@ document.addEventListener("keydown",e=>{
   if(!action)return;
   e.preventDefault();if(action!=="roll"||!e.repeat)act(action);
 });
-window.addEventListener("blur",pause);
+window.addEventListener("blur",()=>{if(!SPLASH.on)pause();});
 window.addEventListener("resize",resize);
 const compactBowling=matchMedia("(max-width: 600px), (pointer: coarse) and (max-width: 950px)");
+// ---------- boot splash: animated title screen with the same cartoon style and music as Alien Defense ----------
+const SPLASH_DURATION=6.2;
+const SPLASH_CHARS=["blip","runner","goo","jelly","chonk","mother"];
+// each world: sky colors, ribbon color, the ball that rolls, and the alien pair that gets smashed
+const SPLASH_LEVELS=[
+  {name:"WORLD 1 · OORT GATE",sky:["#0b1736","#1f3f7a","#5a93cf"],banner:"#4fa8ff",ball:1,foes:["blip","jelly"],theme:"ice"},
+  {name:"WORLD 2 · JUPITER",sky:["#341b43","#79435b","#c8834a"],banner:"#ff9a3c",ball:3,foes:["runner","goo"],theme:"jupiter"},
+  {name:"WORLD 3 · MARS",sky:["#1e0808","#621a12","#c4502e"],banner:"#ff5d4a",ball:2,foes:["chonk","mother"],theme:"mars"},
+  {name:"WORLD 4 · EARTH",sky:["#090c28","#1c2d68","#3f6fc9"],banner:"#38c46a",ball:0,foes:["mother","blip"],theme:"earth"},
+];
+const SPLASH_TIPS=["Swipe up to roll. Swipe sideways for a hook.","Wait for the swing ring to line up off the front alien.","Black Hole smashes everything. Ice Moon is easiest to aim.","Each world unlocks at the next one's score goal.","Strike all ten in one roll for an X."];
+const hash=k=>{const v=Math.sin(k*127.1+311.7)*43758.5453;return v-Math.floor(v);};
+const INK="#160d2b",BUBBLE_FONT='"Arial Rounded MT Bold","Trebuchet MS",system-ui,sans-serif';
+const easeOutBack=x=>1+2.7*Math.pow(x-1,3)+1.7*Math.pow(x-1,2);
+function easeOutBounce(x){const n=7.5625,d=2.75;if(x<1/d)return n*x*x;if(x<2/d)return n*(x-=1.5/d)*x+.75;if(x<2.5/d)return n*(x-=2.25/d)*x+.9375;return n*(x-=2.625/d)*x+.984375;}
+function splashText(c,str,x,y,size,col,opts={}){ // bubbly outlined text, like the Defense title
+  c.save();c.font=`${opts.weight||900} ${size}px ${BUBBLE_FONT}`;c.textAlign=opts.align||"center";c.textBaseline="middle";c.lineJoin="round";
+  if(opts.max){const w=c.measureText(str).width;if(w>opts.max){const k=opts.max/w;c.translate(x,y);c.scale(k,k);x=0;y=0;}}
+  c.lineWidth=size*(opts.outline??.24);c.strokeStyle=INK;c.strokeText(str,x,y+size*.07);c.strokeText(str,x,y);
+  const g=c.createLinearGradient(0,y-size/2,0,y+size/2);g.addColorStop(0,col[0]);g.addColorStop(1,col[1]||col[0]);
+  c.fillStyle=g;c.fillText(str,x,y);c.restore();
+}
+// letters drop in one by one, bounce, then keep wobbling; calls onLand(i) once per letter
+function bounceWord(c,word,cx,y,size,t,start,col,onLand){
+  c.save();c.font=`900 ${size}px ${BUBBLE_FONT}`;const sp=size*.04;
+  const widths=[...word].map(ch=>c.measureText(ch).width+sp),total=widths.reduce((a,b)=>a+b,0);c.restore();
+  let x=cx-total/2;
+  [...word].forEach((ch,i)=>{
+    const lt=t-start-i*.07,w=widths[i];
+    if(lt>0){
+      const k=Math.min(1,lt/.55),drop=(1-easeOutBounce(k))*size*2.2,sq=lt<.6?1+.18*Math.sin(Math.min(1,lt/.6)*PI*3)*(1-k):1;
+      if(lt>=.2&&onLand)onLand(i);
+      c.save();c.translate(x+w/2,y-drop+Math.sin(t*3+i*.8)*size*.03);c.rotate(Math.sin(t*2+i)*.04);c.scale(1/sq,sq);
+      splashText(c,ch,0,0,size,col);c.restore();
+    }
+    x+=w;
+  });
+}
+function splashRibbon(c,x,y,w,h,label,col){
+  c.save();c.lineJoin="round";c.lineWidth=h*.14;c.strokeStyle=INK;
+  for(const sg of[-1,1]){c.beginPath();c.moveTo(x+sg*w/2,y-h*.3);c.lineTo(x+sg*(w/2+h*.6),y-h*.3);c.lineTo(x+sg*(w/2+h*.4),y+h*.1);c.lineTo(x+sg*(w/2+h*.6),y+h*.5);c.lineTo(x+sg*w/2,y+h*.5);c.closePath();c.fillStyle=CHARS.shade(col,-.3);c.fill();c.stroke();}
+  c.beginPath();c.roundRect(x-w/2,y-h/2,w,h,h*.2);c.fillStyle=col;c.fill();c.stroke();c.restore();
+  splashText(c,label,x,y,h*.6,["#ffffff","#ffe3ea"],{outline:.2,max:w-h*.4});
+}
+function splashBar(c,x,y,w,h,p,t){
+  c.beginPath();c.roundRect(x,y+h*.15,w,h,h/2);c.fillStyle="rgba(0,0,0,0.35)";c.fill();
+  c.beginPath();c.roundRect(x,y,w,h,h/2);c.fillStyle=INK;c.fill();
+  const ix=x+h*.16,iy=y+h*.16,iw=w-h*.32,ih=h*.68,fw=Math.max(ih,iw*p);
+  c.save();c.beginPath();c.roundRect(ix,iy,fw,ih,ih/2);c.clip();
+  const g=c.createLinearGradient(0,iy,0,iy+ih);g.addColorStop(0,"#ffe45d");g.addColorStop(1,"#ff8a1f");c.fillStyle=g;c.fillRect(ix,iy,fw,ih);
+  c.fillStyle="rgba(255,255,255,0.22)";for(let sx=ix-ih*2+((t*40)%(ih*1.4));sx<ix+fw;sx+=ih*1.4){c.beginPath();c.moveTo(sx,iy+ih);c.lineTo(sx+ih*.7,iy+ih);c.lineTo(sx+ih*1.4,iy);c.lineTo(sx+ih*.7,iy);c.fill();}
+  c.restore();
+  splashText(c,Math.round(p*100)+"%",x+w/2,y+h/2,h*.62,["#ffffff","#e3e9ff"],{outline:.28});
+}
+function splashPlanet(c,x,y,r,t,kind){
+  const skies=[["#9fd4ff","#2a5f9e"],["#f6cc9d","#874265"],["#ff9276","#70283d"],["#92efb3","#2552a0"]];
+  const g=c.createRadialGradient(x-r*.3,y-r*.35,r*.1,x,y,r*1.05);g.addColorStop(0,skies[kind][0]);g.addColorStop(1,skies[kind][1]);
+  c.fillStyle=g;c.beginPath();c.arc(x,y,r,0,TAU);c.fill();
+  if(kind===1){c.fillStyle="#d05a5a";c.beginPath();c.ellipse(x+r*.3,y+r*.15,r*.22,r*.13,0,0,TAU);c.fill();}
+  if(kind===3){c.fillStyle="#d8dbe8";c.beginPath();c.arc(x+r*1.9,y-r*.8,r*.22,0,TAU);c.fill();}
+  c.lineWidth=Math.max(2,r*.1);c.strokeStyle=INK;c.beginPath();c.arc(x,y,r,0,TAU);c.stroke();
+  c.fillStyle="rgba(255,255,255,0.35)";c.beginPath();c.ellipse(x-r*.4,y-r*.45,r*.28,r*.15,-.6,0,TAU);c.fill();
+}
+// Rocket Hop: the same chiptune loop Alien Defense's splash plays, on a dedicated bus
+const ROCKET_HOP={bpm:126,lead:"sawtooth",bass:[43,null,43,50,null,50,47,null,48,null,48,55,null,55,50,null,43,null,43,50,null,50,47,null,45,null,47,null,48,null,50,null],
+  melody:[79,null,83,null,86,null,83,81,79,null,null,76,78,null,79,null,81,null,83,null,86,null,88,86,83,null,81,null,79,null,null,null],kick:[0,8,10,16,24,26],snare:[4,12,20,28],hat:2};
+const midiHz=note=>440*Math.pow(2,(note-69)/12);
+let splashBus=null;
+function splashNote(type,f0,f1,dur,level,when,filterType){
+  const o=audioCtx.createOscillator(),g=audioCtx.createGain();
+  o.type=type;o.frequency.setValueAtTime(f0,when);
+  if(f1!==f0)o.frequency.exponentialRampToValueAtTime(f1,when+dur);
+  g.gain.setValueAtTime(.0001,when);g.gain.exponentialRampToValueAtTime(level,when+.012);g.gain.exponentialRampToValueAtTime(.0001,when+dur);
+  o.connect(g).connect(splashBus);o.start(when);o.stop(when+dur+.02);
+}
+function splashNoise(dur,level,when,f0,f1,filterType="highpass"){
+  if(!splashBus.noise){const buf=audioCtx.createBuffer(1,Math.ceil(audioCtx.sampleRate*.3),audioCtx.sampleRate),d=buf.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;splashBus.noise=buf;}
+  const src=audioCtx.createBufferSource();src.buffer=splashBus.noise;
+  const f=audioCtx.createBiquadFilter();f.type=filterType;f.frequency.setValueAtTime(f0,when);f.frequency.exponentialRampToValueAtTime(f1,when+dur);
+  const g=audioCtx.createGain();g.gain.setValueAtTime(level,when);g.gain.exponentialRampToValueAtTime(.0001,when+dur);
+  src.connect(f);f.connect(g);g.connect(splashBus);src.start(when);src.stop(when+dur+.02);
+}
+function splashBeat(track,now){
+  if(!audioCtx||!soundOn||!splashBus){track.next=now+0.1;return;}
+  if(track.next<now)track.next=now+.05; // never queue up notes from a background tab
+  const {lead,bass,melody,kick,snare,hat}=ROCKET_HOP,step=60/ROCKET_HOP.bpm/4;
+  while(track.next<now+.12){
+    const k=track.step%bass.length;
+    if(bass[k]!=null)splashNote("triangle",midiHz(bass[k]),midiHz(bass[k]),step*1.8,.28,track.next);
+    if(melody[k]!=null){const f=midiHz(melody[k]);splashNote(lead,f,f,step*1.5,.05,track.next);splashNote("sine",2*f,2*f,step,.03,track.next);}
+    if(kick.includes(k))splashNote("sine",150,45,.18,.5,track.next);
+    if(snare.includes(k))splashNoise(.12,.22,track.next,1500,1200);
+    if(k%hat===0)splashNoise(.03,.08,track.next,7000,7000);
+    track.step++;track.next+=step;
+  }
+}
+const SPLASH={on:false,start:0,raf:0,track:{step:0,next:0},done:new Set(),st:{lv:null,lvT:-1,prev:0}};
+function splashSfx(name){
+  if(SPLASH.done.has(name))return;
+  SPLASH.done.add(name);
+  if(document.hidden||!audioCtx||!soundOn)return;
+  if(name==="crash")playSound(140,.22,"sawtooth",60);
+  else if(name==="whoosh")playSound(200,.3,"sine",640);
+  else if(name==="boing")playSound(220,.2,"triangle",660);
+  else if(name==="plink")playSound(880+Math.random()*220,.07,"triangle",1400);
+  else if(name==="tick")playSound(1250,.04,"square",1100);
+}
+function splashOnce(key,fn){if(!SPLASH.done.has(key)){SPLASH.done.add(key);fn();}}
+function splashStar(c,x,y,r,col){c.beginPath();for(let k=0;k<8;k++){const a=k*PI/4-PI/2,rr=k%2?r*.4:r;c.lineTo(x+Math.cos(a)*rr,y+Math.sin(a)*rr);}c.closePath();c.fillStyle=col;c.fill();}
+// comic POW star-burst; k = 0..1 age
+function splashBurst(c,x,y,r,k){
+  const s=easeOutBack(Math.min(1,k*3))*(1-Math.max(0,k-.6)/.4);
+  if(s<=0)return;
+  c.save();c.translate(x,y);c.rotate(k*.6);c.scale(s,s);
+  splashStar(c,0,0,r,"#ffe45d");c.lineWidth=r*.12;c.strokeStyle=INK;c.stroke();
+  splashStar(c,0,0,r*.58,"#ffffff");
+  c.restore();
+  splashText(c,"POW!",x,y-r*.05,r*.5,["#ff5d7a","#c92a4f"],{outline:.2});
+}
+function splashBallArt(c,x,y,r,t){
+  const col=BALLS[SPLASH_LEVELS[SPLASH.st.lv??0].ball].colors;
+  c.fillStyle="rgba(0,0,0,0.3)";c.beginPath();c.ellipse(x,y+r*.85,r*.9,r*.25,0,0,TAU);c.fill();
+  const g=c.createRadialGradient(x-r*.3,y-r*.35,r*.1,x,y,r);g.addColorStop(0,col[0]);g.addColorStop(.45,col[1]);g.addColorStop(1,col[2]);
+  c.fillStyle=g;c.beginPath();c.arc(x,y,r,0,TAU);c.fill();
+  c.lineWidth=Math.max(1.5,r*.09);c.strokeStyle=INK;c.stroke();
+  c.fillStyle="#25304b";for(let i=0;i<3;i++){const a=t*6+i*TAU/3;c.beginPath();c.arc(x+Math.cos(a)*r*.4,y+Math.sin(a)*r*.4,r*.14,0,TAU);c.fill();}
+}
+function drawSplashScene(c,t,W,H){
+  const p=Math.min(1,t/5),lv=clamp(Math.floor(p*4),0,3),L=SPLASH_LEVELS[lv];
+  // world swap: the old sky sinks away as the new one fades in, like Defense's fleet scene
+  if(SPLASH.st.lv==null){SPLASH.st.lv=lv;SPLASH.st.prev=lv;SPLASH.st.lvT=t;}
+  if(lv!==SPLASH.st.lv){SPLASH.st.prev=SPLASH.st.lv;SPLASH.st.lv=lv;SPLASH.st.lvT=t;splashSfx("whoosh");splashSfx("boing");}
+  const swap=SPLASH.st.lvT<0?1:Math.min(1,(t-SPLASH.st.lvT)/.7);
+  const skyFill=(cols,a)=>{const g=c.createLinearGradient(0,0,0,H);g.addColorStop(0,cols[0]);g.addColorStop(.6,cols[1]);g.addColorStop(1,cols[2]);c.globalAlpha=a;c.fillStyle=g;c.fillRect(0,0,W,H);c.globalAlpha=1;};
+  skyFill(SPLASH_LEVELS[SPLASH.st.prev].sky,1);
+  if(swap<1)skyFill(L.sky,swap);
+  // stars: some twinkle as four-point sparkles
+  for(let i=0;i<40;i++){const tw=.5+.5*Math.sin(t*3+i);c.globalAlpha=.35+.6*tw;c.fillStyle="#fff6d8";
+    const x=hash(i)*W,y=hash(i+50)*H*.7;
+    if(hash(i+99)<.2){const r=2+2*hash(i+7);c.beginPath();for(let k=0;k<8;k++){const a=k*PI/4,rr=k%2?r*.35:r;c.lineTo(x+Math.cos(a)*rr,y+Math.sin(a)*rr);}c.closePath();c.fill();}
+    else c.fillRect(x,y,1.5,1.5);}
+  c.globalAlpha=1;
+  // four worlds along the horizon; the current one glows and grows
+  const horizon=H*.66;
+  for(let k=0;k<4;k++){const mx=W*(.14+.24*k),my=horizon-H*.09-Math.abs(k-1.5)*H*.012,mr=Math.min(W,H)*.035*(k===lv?1.35:1);
+    if(k===lv){c.fillStyle="rgba(255,255,255,0.18)";c.beginPath();c.arc(mx,my,mr*1.7,0,TAU);c.fill();}
+    c.globalAlpha=k<=lv?1:.45;splashPlanet(c,mx,my,mr,t,k);c.globalAlpha=1;}
+  // ground planet: the old one sinks as the new one bounces up (Defense does this with the terrain)
+  const R=Math.max(W*.9,H*.5),ex=W/2,GROUNDS={ice:"#20315c",jupiter:"#5c3a52",mars:"#6e2c33",earth:"#274b74"};
+  const ground=(theme,off)=>{const top=horizon+off,ey=top+R;
+    c.save();c.beginPath();c.arc(ex,ey,R,0,TAU);c.clip();
+    c.fillStyle=GROUNDS[theme]||GROUNDS.ice;c.fillRect(ex-R,top,R*2,R*2);
+    c.fillStyle="rgba(255,255,255,0.08)";c.beginPath();c.ellipse(ex-R*.3,top+R*.1,R*.5,R*.07,-.1,0,TAU);c.fill();
+    c.restore();c.lineWidth=7;c.strokeStyle=INK;c.beginPath();c.arc(ex,ey,R,0,TAU);c.stroke();
+    return top;};
+  if(swap<1)ground(SPLASH_LEVELS[SPLASH.st.prev].theme,swap*H*.35);
+  const rise=swap<1?(1-easeOutBack(swap))*H*.3:0,top=ground(L.theme,rise);
+  const deck=top+H*.02;
+  // two rivals stand on the deck, bouncing nervously; the ball rolls in and bowls them over
+  const beat=(p*4)%1,cs=Math.min(W,H)*.05,hitAt=.62;
+  L.foes.forEach((id,i)=>{
+    const x=W*(i===0?.38:.62),y=deck-cs*.9;
+    if(beat<hitAt){
+      const panic=beat>.45?Math.sin(t*20+i)*cs*.08:0;
+      CHARS.draw(c,id,x+panic,y,cs,t+i,Math.abs(Math.sin(t*4+i))*cs*.15,beat>.45?Math.sin(t*14+i)*.12:0,0);
+    }else{ // knocked over, seeing stars
+      const k=Math.min(1,(beat-hitAt)/.3);
+      c.save();c.translate(x+(i?1:-1)*k*cs*.6,deck-cs*.4-k*cs*.3);c.rotate((i?1:-1)*k*PI/2);
+      CHARS.draw(c,id,0,0,cs,t+i,0,0,1);c.restore();
+      if(k>=1)for(let s2=0;s2<3;s2++){const a=t*5+s2*TAU/3;splashStar(c,x+Math.cos(a)*cs*.5,deck-cs*1.5+Math.sin(a)*cs*.15,cs*.12,"#ffd25d");}
+    }
+  });
+  if(beat<hitAt){ // the ball rolls in from the left
+    const k=beat/hitAt,bx=W*(-.06+k*.4),r=cs*.5;
+    splashBallArt(c,bx,deck-r-k*Math.abs(Math.sin(t*8))*r*.2,r,t);
+  }else{
+    splashOnce("hit"+lv,()=>splashSfx("crash"));
+    splashBurst(c,W*.38,deck-cs*1.2,cs*1.1,(beat-hitAt)/.38);
+  }
+  // title, world ribbon (pops in on each swap), loading bar with a bouncing alien
+  const size=Math.min(W*.16,H*.075);
+  bounceWord(c,"ALIEN",W/2,H*.13,size,t,.15,["#ffe45d","#ff9a1f"],()=>splashSfx("plink"));
+  bounceWord(c,"BOWLING",W/2,H*.13+size*1.02,size*.92,t,.55,["#f2ffd0","#8fd44f"],()=>splashSfx("plink"));
+  const bs=easeOutBack(Math.min(1,swap<1?swap*1.4:1));
+  c.save();c.translate(W/2,H*.13+size*1.95);c.scale(bs,bs);splashRibbon(c,0,0,Math.min(W*.62,330),Math.max(26,size*.42),L.name,L.banner);c.restore();
+  if(p<1){
+    const bw=Math.min(W*.82,440),bh=Math.max(30,H*.045),bx=(W-bw)/2,by=H*.84;
+    splashBar(c,bx,by,bw,bh,p,t);
+    // the runner rides just above the bar's leading edge, small enough to keep the % readable
+    CHARS.draw(c,SPLASH_CHARS[lv],bx+bh*.4+(bw-bh*.8)*p,by-bh*.75-Math.abs(Math.sin(t*9))*6,bh*.95,t,0,0,0);
+    splashOnce("tk"+Math.floor(p*10),()=>splashSfx("tick"));
+    splashText(c,SPLASH_TIPS[Math.floor(t/2.5)%SPLASH_TIPS.length],W/2,by+bh*1.75,Math.max(13,size*.22),["#ffffff","#d7dcff"],{outline:.2,max:W*.9});
+  }else{ // loaded: STRIKE! burst over the finished bar
+    splashOnce("strike",()=>splashSfx("boing"));
+    const k=((t-5)%1.2)/1.2;
+    splashBurst(c,W/2,H*.72,Math.min(W,H)*.12,k);
+    splashText(c,"STRIKE!",W/2,H*.72,Math.min(W,H)*.07,["#f2ff92","#8fd44f"],{outline:.22});
+  }
+}
+function splashFrame(now){
+  if(!SPLASH.on)return;
+  const cvs=$("splashCv"),d=Math.min(2,devicePixelRatio||1),W=innerWidth,H=innerHeight;
+  if(cvs.width!==Math.round(W*d)||cvs.height!==Math.round(H*d)){cvs.width=Math.round(W*d);cvs.height=Math.round(H*d);}
+  const c=cvs.getContext("2d");c.setTransform(d,0,0,d,0,0);
+  const t=(now-SPLASH.start)/1000;
+  drawSplashScene(c,t,W,H);
+  if(audioCtx&&soundOn){
+    if(!splashBus){try{splashBus=audioCtx.createGain();splashBus.gain.value=.5;splashBus.connect(audioCtx.destination);}catch{splashBus=null;}}
+    splashBeat(SPLASH.track,audioCtx.currentTime);
+  }
+  if(t>=SPLASH_DURATION||matchMedia("(prefers-reduced-motion: reduce)").matches)splashEnd(true);
+  SPLASH.raf=requestAnimationFrame(splashFrame);
+}
+function splashStart(){
+  SPLASH.on=true;SPLASH.start=performance.now();SPLASH.done=new Set();SPLASH.track={step:0,next:0};
+  $("splash").hidden=false;
+  SPLASH.raf=requestAnimationFrame(splashFrame);
+}
+function splashEnd(){
+  SPLASH.on=false;$("splash").hidden=true;
+  cancelAnimationFrame(SPLASH.raf);
+}
+$("splashSkip").onclick=()=>splashEnd();
+$("splashSound").onclick=()=>{enableSound();toggleSound();$("splashSound").textContent=soundLabel();showSound();};
 function deliveryRate(){
   // on compact screens the orbit ball rolls at 80% speed so the shot is easier to read
   return edition==="orbit"&&state==="roll" ? (compactBowling.matches ? 0.8 : 1) : 1;
@@ -1546,5 +1781,12 @@ function animate(now){
   btn.addEventListener("click",()=>{enableSound();const r=isFull()?(document.exitFullscreen||document.webkitExitFullscreen).call(document):req.call(root);if(r&&r.catch)r.catch(()=>{});});
   document.addEventListener("fullscreenchange",sync);document.addEventListener("webkitfullscreenchange",sync);sync();
 })();
-resize();showSound();editionMenu();requestAnimationFrame(animate);
+resize();showSound();
+// The game loop and menu start right away; the animated splash plays every time
+// the file loads, kicked off by the page's load event once everything is ready.
+requestAnimationFrame(animate);
+editionMenu();
+const startIntro=()=>{splashStart();$("splashSound").textContent=soundLabel();};
+if(document.readyState==="complete")startIntro();
+else addEventListener("load",startIntro,{once:true});
 </script></body></html>
