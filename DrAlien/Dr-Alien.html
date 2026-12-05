@@ -1,0 +1,1764 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#070b16">
+<title>Dr. Alien · Hive Containment</title>
+<style>
+  :root {
+    color-scheme: dark;
+    --bg: #070b16;
+    --panel: #0e1530;
+    --line: #2a3a66;
+    --ink: #e6ecff;
+    --dim: #8f9cc4;
+    --cyan: #4fd1ff;
+    --mint: #5dff9b;
+  }
+  * { box-sizing: border-box; }
+  /* iOS: kill text selection, the press-and-hold callout, and the grey tap flash
+     (rapid-tapping the down arrow was selecting/highlighting the pieces). */
+  html, body, main, main * {
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+    -webkit-tap-highlight-color: transparent;
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    margin: 0; min-height: 100vh; color: var(--ink);
+    background: radial-gradient(ellipse at 50% 0, #1b2751, transparent 64%), var(--bg);
+  }
+  main { max-width: 970px; margin: auto; padding: 22px 20px; }
+  @supports (padding: max(0px)) {
+    main {
+      padding-left: max(20px, env(safe-area-inset-left));
+      padding-right: max(20px, env(safe-area-inset-right));
+      padding-top: max(22px, env(safe-area-inset-top));
+      padding-bottom: max(22px, env(safe-area-inset-bottom));
+    }
+  }
+  main:has(.lab:not(.menu-layout)) { min-height: 100dvh; touch-action: none; }
+  header { display: flex; align-items: end; justify-content: space-between; gap: 12px; margin-bottom: 20px; }
+  h1, h2, p { margin: 0; }
+  h1 { font-size: clamp(36px, 6vw, 59px); line-height: 1; letter-spacing: -.055em; }
+  .tag {
+    color: var(--cyan); font: 700 11px/1.4 ui-monospace, monospace;
+    text-transform: uppercase; letter-spacing: .17em;
+  }
+  .lab { display: grid; grid-template-columns: minmax(160px, 1fr) auto minmax(160px, 1fr); gap: 18px; align-items: start; }
+  .panel {
+    padding: 16px; border: 1px solid var(--line); border-radius: 16px;
+    background: linear-gradient(155deg, #151f3b, var(--panel) 75%); min-width: 0;
+  }
+  .queen-art {
+    display: block; width: 100%; max-width: 210px; margin: 10px auto;
+    background: radial-gradient(circle, #512237 0%, #1b1a34 46%, transparent 70%);
+  }
+  .queen { position: relative; }
+  .lab:not(.menu-layout) .queen.reacting .queen-art { filter: drop-shadow(0 0 9px #5dff9b88); }
+  .lab:not(.menu-layout) .queen.reacting.chain-reaction .queen-art { filter: drop-shadow(0 0 13px #ffd25dbb); }
+  .queen-reaction {
+    position: absolute; top: 4px; right: 4px; z-index: 1; pointer-events: none;
+    padding: 3px 7px; border: 1px solid var(--mint); border-radius: 8px;
+    background: #102a28; color: var(--mint);
+    font: 800 clamp(9px, 2.5vw, 13px)/1.2 ui-monospace, monospace;
+  }
+  .queen-reaction:empty, .menu-layout .queen-reaction { display: none; }
+  .chain-reaction .queen-reaction { border-color: #ffd25d; background: #30250e; color: #ffd25d; }
+  .queen h2 { margin: 6px 0; font-size: 22px; letter-spacing: -.04em; }
+  .muted { color: var(--dim); font-size: 13px; line-height: 1.5; }
+  .chamber { width: clamp(132px, min(35vw, calc((var(--visible-height, 100vh) - 195px) / 2)), 282px); margin: auto; }
+  .chamber-label { display: flex; justify-content: space-between; margin: 0 4px 7px; gap: 6px; }
+  .chamber-label span:last-child { color: var(--mint); }
+  .tank {
+    position: relative; padding: 6px; border-radius: 16px; border: 1px solid #52648e;
+    background: #161e35; box-shadow: 0 0 30px #4fd1ff13, inset 0 0 10px #4fd1ff30;
+  }
+  #board {
+    overflow: hidden; border-radius: 10px; display: grid; grid-template-columns: repeat(8, 1fr);
+    background: #080f20; border: 1px solid #2b4468;
+  }
+  .cell {
+    display: grid; place-items: center; position: relative; aspect-ratio: 1;
+    border-right: 1px solid #15233a; border-bottom: 1px solid #15233a;
+  }
+  #board .cell:nth-child(4), #board .cell:nth-child(5) { background: #4fd1ff18; }
+  .piece {
+    width: 85%; height: 85%; border-radius: 42%; display: grid; place-items: center;
+    background: linear-gradient(145deg, #ffffffa8, transparent 45%), var(--color);
+    color: #101329; font: 900 clamp(10px, 2.1vw, 18px)/1 system-ui, sans-serif;
+    box-shadow: inset 0 -4px #0004, 0 0 7px color-mix(in srgb, var(--color) 38%, transparent);
+  }
+  .red { --color: #ff5d7a; }
+  .yellow { --color: #ffd25d; }
+  .blue { --color: #4fd1ff; }
+  .right { border-radius: 42% 12% 12% 42%; width: 100%; margin-left: 12%; }
+  .left { border-radius: 12% 42% 42% 12%; width: 100%; margin-right: 12%; }
+  .down { border-radius: 42% 42% 12% 12%; height: 100%; margin-top: 12%; }
+  .up { border-radius: 12% 12% 42% 42%; height: 100%; margin-bottom: 12%; }
+  .spore {
+    border-radius: 25% 50% 26% 50%; border: 2px solid var(--color);
+    background: color-mix(in srgb, var(--color) 24%, #0b1022); color: var(--color);
+    box-shadow: inset 0 0 7px #0009;
+  }
+  .clearing { filter: brightness(2); opacity: .55; }
+  .chamber .tank {
+    margin-top: 8px;
+    border-radius: 24px 24px 16px 16px;
+  }
+  .chamber .tank::before {
+    content: ""; position: absolute; bottom: 100%; left: 34%; width: 32%; height: 9px;
+    border: 1px solid #52648e; border-bottom: 0; border-radius: 5px 5px 0 0;
+    background: linear-gradient(90deg, #263d60, #48678d, #263d60);
+    pointer-events: none;
+  }
+  .spore {
+    font-size: 0;
+    width: 100%; height: 100%;
+    border: 0; border-radius: 0;
+    background: var(--virus-art) center / 100% 100% no-repeat;
+    box-shadow: none;
+  }
+  .spore.red { --virus-art: var(--virus-red); }
+  .spore.yellow { --virus-art: var(--virus-yellow); }
+  .spore.blue { --virus-art: var(--virus-blue); }
+  #milestone-scene { display: flex; justify-content: center; gap: 8px; }
+  #milestone-scene .spore { width: 22px; height: 22px; animation: spore-retreat .65s ease-in-out 2 alternate; }
+  @keyframes spore-retreat { to { transform: translateY(-8px) rotate(12deg); } }
+  @media (prefers-reduced-motion: reduce) {
+    #milestone-scene .spore { animation: none; }
+  }
+  .overlay {
+    position: absolute; inset: 7px; display: grid; place-content: center; text-align: center;
+    border-radius: 10px; background: #080f20d9; padding: 12px; gap: 12px;
+  }
+  .overlay h2 { font-size: 24px; letter-spacing: -.035em; }
+  /* Level-20 surprise video: full-screen canvas, 16:9 letterboxed. */
+  #surprise { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; background: #03050c; touch-action: none; }
+  #surprise[hidden] { display: none; }
+  #surprise canvas { width: min(100vw, calc(100dvh * 16 / 9)); aspect-ratio: 16 / 9; display: block; }
+  #surprise-skip { position: absolute; right: max(14px, env(safe-area-inset-right)); bottom: max(14px, env(safe-area-inset-bottom));
+    padding: 8px 16px; border: 1px solid #3d5a92; border-radius: 10px; background: #16264acc; color: var(--ink); font: 700 14px system-ui, sans-serif; }
+  .overlay[hidden] { display: none; }
+  button, select {
+    min-height: 38px; padding: 7px 10px; border-radius: 8px; border: 1px solid #42537b;
+    background: #1a2748; color: var(--ink); font: inherit; font-size: 13px; font-weight: 700;
+    touch-action: manipulation;
+  }
+  button { cursor: pointer; }
+  /* "Back to Alien Arcade" link, styled like the other buttons */
+  a.arcade { display: flex; align-items: center; justify-content: center; min-height: 38px; padding: 7px 10px; border-radius: 8px; border: 1px solid #42537b;
+    background: #1a2748; color: var(--ink); font-size: 13px; font-weight: 700; text-decoration: none; touch-action: manipulation; }
+  a.arcade:hover { border-color: var(--cyan); }
+  a.arcade:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
+  .menu a.arcade { min-height: 52px; font-size: 16px; }
+  .overlay a.arcade { margin-top: 2px; }
+  button:hover:not(:disabled), select:hover { border-color: var(--cyan); }
+  button:focus-visible, select:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
+  button:disabled { opacity: .45; cursor: default; }
+  #action { color: #071a17; background: var(--mint); border-color: var(--mint); }
+  #next { display: flex; padding: 10px 3px 13px; }
+  #next .piece { width: 30px; height: 29px; margin: 0; }
+  dl { margin: 0 0 14px; border-top: 1px solid var(--line); }
+  dl div { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid var(--line); }
+  dt { color: var(--dim); font-size: 13px; }
+  dd { margin: 0; font: 700 15px ui-monospace, monospace; }
+  .settings { display: grid; gap: 8px; }
+  .hud .settings { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; }
+  /* Restart lives in the menu (no accidental taps). No holes: with Full Screen showing,
+     the rows are Pause | Menu, Full Screen | Show arrows. */
+  .hud .settings:has(#fullscreen:not([hidden])) #control-mode { grid-column: auto; }
+  .settings label { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+  #play-controls { grid-column: 2; grid-row: 2; margin: -10px 0 0; }
+  .menu-layout #play-controls { display: none; }
+  #play-controls button {
+    width: 100%; min-height: 56px; padding: 4px; font-size: 20px;
+    border-color: #5386a6; background: #183456; touch-action: none;
+  }
+  #play-controls button, #play-controls button::before {
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+  }
+  /* Draw arrows in CSS so a long press has no arrow text to select. */
+  #play-controls [data-drop]::before { content: "↓"; }
+  #play-controls [data-move="left"]::before { content: "←"; }
+  #play-controls [data-move="cw"]::before { content: "↻"; }
+  #play-controls [data-move="right"]::before { content: "→"; }
+  #soft-drop::before { margin-inline-end: .3em; }
+  #play-controls button:active { background: #24527a; }
+  #arrow-controls { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
+  #arrow-controls [data-move="left"] { grid-column: 1 / 2; }
+  #arrow-controls [data-drop] { grid-column: 2 / 3; }
+  #arrow-controls [data-move="right"] { grid-column: 3 / 4; }
+  #control-mode { grid-column: 1 / -1; min-height: 40px; }
+  [hidden] { display: none !important; }
+  .menu-layout { grid-template-columns: minmax(0, 450px); justify-content: center; gap: 0; }
+  main:has(.menu-layout) header { justify-content: center; text-align: center; }
+  main:has(.menu-layout) header > p { display: none; }
+  main:has(.menu-layout) h1 {
+    background: linear-gradient(90deg, var(--mint), var(--cyan) 65%, #c77dff);
+    background-clip: text; color: transparent;
+  }
+  .menu-layout .queen { padding: 8px 16px; text-align: center; border-radius: 16px 16px 0 0; border-bottom: 0; }
+  .menu-layout .queen-art { max-width: 144px; margin: 0 auto; }
+  .menu-layout .queen h2 { margin: 0; font-size: 16px; }
+  .menu-layout .queen > .tag, .menu-layout #queen-line { display: none; }
+  .menu { text-align: center; padding: clamp(12px, 4vw, 22px); }
+  .menu#menu { border-radius: 0 0 16px 16px; border-top: 0; }
+  .menu h2 { font-size: clamp(24px, 6vw, 34px); letter-spacing: -.035em; margin: 4px 0 8px; }
+  .menu p:not(.tag) { color: var(--dim); font-size: 16px; line-height: 1.45; }
+  .menu p b { color: var(--ink); }
+  .menu button { min-height: 52px; font-size: 16px; }
+  .menu button.primary { color: #071a17; background: var(--mint); border-color: var(--mint); }
+  .menu-actions, .menu-row { display: grid; gap: 9px; }
+  .menu-actions { margin-top: 16px; }
+  .start-level-row {
+    grid-column: 1 / -1; display: flex; align-items: center;
+    justify-content: space-between; gap: 8px;
+  }
+  .menu-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .menu .settings { margin: 16px 0; gap: 6px; text-align: left; }
+  .menu .settings label { min-height: 48px; font-size: 16px; }
+  .menu select { min-height: 44px; font-size: 16px; }
+  .menu input { accent-color: var(--mint); width: 22px; height: 22px; }
+  #settings-back { width: 100%; }
+  .demo {
+    --tile: clamp(28px, 9vw, 42px);
+    display: grid; grid-template: repeat(4, var(--tile)) / repeat(7, var(--tile));
+    justify-content: center; padding: 8px 0; overflow: hidden; margin: 12px 0;
+    border: 1px solid var(--line); border-radius: 12px; background: #080f20;
+  }
+  .demo .cell { grid-row: var(--row); grid-column: var(--col); border: 0; align-self: center; }
+  .demo .piece { font-size: 16px; }
+  .demo-capsule {
+    grid-area: 2 / 3 / 3 / 5; display: grid; grid-template-columns: 1fr 1fr;
+    transform-origin: 25% 50%; animation: demo-steer 3.8s steps(1) infinite;
+  }
+  .demo-capsule .cell { grid-area: auto; }
+  .demo-gesture {
+    grid-area: 1 / 1 / 2 / -1; place-self: center;
+    padding: 2px 8px; border-radius: 8px; background: #183456;
+    color: var(--cyan); font-size: clamp(10px, 3vw, 14px); font-weight: 800;
+    animation: 3.8s steps(1) infinite;
+  }
+  .demo-tap { animation-name: show-tap; }
+  .demo-swipe-right { visibility: hidden; animation-name: show-swipe-right; }
+  .demo-swipe-down { visibility: hidden; animation-name: show-swipe-down; }
+  @keyframes show-tap { 50%, 100% { visibility: hidden; } }
+  @keyframes show-swipe-right { 50% { visibility: visible; } 75%, 100% { visibility: hidden; } }
+  @keyframes show-swipe-down { 75%, 100% { visibility: visible; } }
+  .demo-match { animation: demo-match 3.8s linear infinite; }
+  .demo-drop { animation: demo-drop 3.8s linear infinite; }
+  .demo-chain { animation: demo-chain 3.8s linear infinite; }
+  .demo-second { animation: demo-second 3.8s linear infinite; }
+  .demo-first { animation-name: demo-first; }
+  @keyframes demo-steer {
+    25% { transform: rotate(90deg); }
+    50% { transform: translateX(var(--tile)) rotate(90deg); }
+    75% { transform: translate(var(--tile), var(--tile)) rotate(90deg); }
+  }
+  @keyframes demo-match { 55% { opacity: 1; } 62%, 99% { opacity: .12; } }
+  @keyframes demo-first { 14% { opacity: 1; } 27%, 99% { opacity: .12; } }
+  @keyframes demo-drop {
+    22% { transform: translateY(0); }
+    42%, 55% { transform: translateY(calc(2 * var(--tile))); opacity: 1; }
+    62%, 99% { transform: translateY(calc(2 * var(--tile))); opacity: .12; }
+  }
+  @keyframes demo-chain {
+    27% { transform: translateY(0); }
+    52%, 65% { transform: translateY(calc(2 * var(--tile))); opacity: 1; }
+    72%, 99% { transform: translateY(calc(2 * var(--tile))); opacity: .12; }
+  }
+  @keyframes demo-second { 65% { opacity: 1; } 75%, 99% { opacity: .12; } }
+  @media (prefers-reduced-motion: reduce) {
+    .demo * { animation: none !important; }
+    .demo-drop, .demo-chain { transform: translateY(calc(2 * var(--tile))); }
+  }
+  @media (max-width: 670px) {
+    main {
+      padding: max(10px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right))
+        max(10px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
+    }
+    header { align-items: start; margin-bottom: 10px; }
+    .lab { grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
+    .lab:not(.menu-layout) { grid-template-rows: auto minmax(0, 1fr) auto; }
+    .lab:not(.menu-layout) .hud { grid-area: 2 / 1 / 4 / 2; }
+    #play-controls { grid-area: 3 / 2; margin: 0; }
+    .chamber {
+      grid-area: 1 / 2 / 3 / 3; align-self: start; margin: 0;
+      width: clamp(132px, min(calc(100vw - 116px), calc((var(--visible-height, 100dvh)
+        - max(10px, env(safe-area-inset-top)) - max(10px, env(safe-area-inset-bottom)) - 129px) / 2)), 320px);
+    }
+    .lab:not(.menu-layout) .panel { padding: 8px; }
+    .lab:not(.menu-layout) .queen-art { margin: 2px auto; max-width: 94px; }
+    .lab:not(.menu-layout) .queen h2 { font-size: 14px; }
+    .lab:not(.menu-layout) #queen-line { display: none; }
+    .hud .tag { letter-spacing: .07em; }
+    .hud dl { margin-bottom: 8px; }
+    .hud dl div { padding: 6px 0; }
+    .hud button { padding: 3px; min-height: 36px; font-size: clamp(10px, 2.8vw, 13px); }
+    .menu-layout { grid-template-columns: minmax(0, 450px); }
+    .menu-layout .queen-art { max-width: 110px; }
+  }
+  @media (max-width: 670px) and (max-height: 620px) {
+    .lab:not(.menu-layout) .queen-art { max-width: 74px; }
+    .hud dl div { padding: 4px 0; }
+    #next { padding: 6px 0 8px; }
+    .hud button, .hud #control-mode { min-height: 32px; }
+  }
+  @media (orientation: portrait) and (max-width: 670px) {
+    main:has(.lab:not(.menu-layout)) {
+      height: var(--visible-height, 100vh);
+      min-height: 0;
+      padding-top: calc(max(10px, env(safe-area-inset-top)) + 24px);
+      padding-bottom: calc(max(10px, env(safe-area-inset-bottom)) + 12px);
+      overflow-y: auto;
+      touch-action: auto;
+    }
+    main:has(.lab:not(.menu-layout)) header { display: none; }
+    .lab:not(.menu-layout) {
+      height: 100%;
+      grid-template-columns: minmax(80px, 0.3fr) minmax(0, 1fr);
+      grid-template-rows: auto minmax(120px, 1fr) auto auto;
+      row-gap: 4px;
+    }
+    .lab:not(.menu-layout) .chamber, .lab:not(.menu-layout) #play-controls {
+      justify-self: center;
+      width: min(86vw, 100%);
+    }
+    .lab:not(.menu-layout) .chamber {
+      width: min(76vw, 100%);
+      grid-area: 2 / 1 / 3 / 3;
+      display: flex; flex-direction: column;
+      align-self: stretch;
+      min-height: 0;
+      touch-action: none;
+    }
+    .lab:not(.menu-layout) .tank { flex: 1 1 0; min-height: 0; }
+    .lab:not(.menu-layout) #board {
+      height: 100%; max-height: 152vw;
+      grid-template-rows: repeat(16, minmax(0, 1fr));
+    }
+    .lab:not(.menu-layout) #board .cell { aspect-ratio: auto; min-height: 0; }
+    .lab:not(.menu-layout) #play-controls { grid-area: 3 / 1 / 4 / 3; }
+    .lab:not(.menu-layout) .queen {
+      grid-area: 1 / 1; align-self: center; padding: 0; border: 0; background: none;
+    }
+    .lab:not(.menu-layout) .queen-art { max-width: 44px; margin: 0; }
+    .lab:not(.menu-layout) .queen > :not(canvas) { display: none; }
+    .lab:not(.menu-layout) .hud { display: contents; }
+    .lab:not(.menu-layout) .hud > .tag { display: none; }
+    .lab:not(.menu-layout) .hud #next {
+      grid-area: 1 / 1; align-self: center; justify-self: end; margin: 0; padding: 0;
+      transform: translateX(12px);
+    }
+    .lab:not(.menu-layout) .hud dl {
+      grid-area: 1 / 2; align-self: center;
+      display: flex; justify-content: flex-end; gap: clamp(4px, 1.5vw, 12px);
+      margin: 0; text-align: center;
+    }
+    .lab:not(.menu-layout) .hud dl div { display: grid; padding: 0 2px; }
+    .lab:not(.menu-layout) .hud dt { font-size: 10px; }
+    .lab:not(.menu-layout) .hud .settings {
+      grid-area: 4 / 1 / 5 / 3;
+      align-self: start; justify-self: center;
+      width: min(86vw, 100%);
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+    }
+    .lab:not(.menu-layout) #control-mode,
+    .lab:not(.menu-layout) .hud .settings:has(#fullscreen:not([hidden])) #control-mode { grid-column: span 2; }
+    .lab:not(.menu-layout) .hud .settings:not(:has(#fullscreen:not([hidden]))) {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+  }
+  #fullscreen { line-height: 1.05; }
+  #capsule-toss {
+    position: fixed; top: 0; left: 0; z-index: 5; display: flex;
+    pointer-events: none;
+  }
+  #capsule-toss .piece { width: 50%; height: 100%; margin: 0; }
+  #fullscreen[aria-pressed="true"] { border-color: var(--cyan); }
+  @media (orientation: landscape) {
+    main:has(.lab:not(.menu-layout)) {
+      --top: max(8px, env(safe-area-inset-top));
+      --bottom: max(8px, env(safe-area-inset-bottom));
+      --play-height: calc(var(--visible-height, 100vh) - var(--top) - var(--bottom));
+      max-width: none;
+      padding: var(--top) max(12px, env(safe-area-inset-right))
+        var(--bottom) max(12px, env(safe-area-inset-left));
+    }
+    main:has(.lab:not(.menu-layout)) header { display: none; }
+    .lab:not(.menu-layout) {
+      height: var(--play-height);
+      grid-template-columns: minmax(0, 1fr) min(40vw, calc((var(--play-height) - 22px) / 2)) minmax(0, 1fr);
+      grid-template-rows: 18px minmax(0, 1fr) auto;
+      gap: 4px clamp(8px, 2vw, 30px);
+    }
+    .lab:not(.menu-layout) .chamber {
+      grid-area: 1 / 2 / 4 / 3; display: flex; flex-direction: column;
+      width: 100%; height: 100%; min-height: 0; gap: 4px;
+    }
+    .lab:not(.menu-layout) .queen {
+      grid-area: 1 / 1 / 4 / 2; align-self: center; justify-self: center;
+      width: min(100%, 330px); padding: clamp(8px, 2.5vh, 20px); text-align: center;
+    }
+    .lab:not(.menu-layout) .queen-art { max-width: min(100%, 36dvh, 250px); }
+    .lab:not(.menu-layout) .queen h2 { font-size: clamp(14px, 3dvh, 28px); }
+    .chamber-label { grid-area: 1 / 2; margin: 0; font-size: clamp(8px, 1.5vw, 11px); letter-spacing: .07em; }
+    .tank { flex: 1; min-height: 0; padding: 4px; }
+    #board {
+      height: 100%; grid-template-columns: repeat(8, minmax(0, 1fr));
+      grid-template-rows: repeat(16, minmax(0, 1fr));
+    }
+    #board .cell { aspect-ratio: auto; min-height: 0; min-width: 0; }
+    #board .piece { font-size: clamp(7px, 2.5dvh, 23px); }
+    .hud {
+      grid-area: 1 / 3 / 3 / 4; align-self: center; justify-self: center;
+      width: min(100%, 330px); max-height: 100%; min-height: 0;
+      padding: clamp(6px, 2dvh, 16px); overflow: auto; touch-action: pan-y;
+    }
+    .hud button { min-height: 36px; padding: 4px; }
+    .hud dl { margin-bottom: 8px; }
+    .hud dl div { padding: 5px 0; }
+    #play-controls {
+      grid-area: 3 / 3; justify-self: center;
+      width: min(100%, 330px); margin: 0;
+    }
+    #play-controls button { min-height: clamp(46px, 13dvh, 82px); font-size: clamp(19px, 4dvh, 26px); }
+  }
+  @media (orientation: landscape) and (max-height: 500px) {
+    .hud dl { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); text-align: center; }
+    .hud dl div { display: grid; gap: 2px; }
+    .hud dt { font-size: 11px; }
+    .hud dd { font-size: 13px; }
+    #next { padding: 3px 0 5px; }
+    #next .piece { width: 25px; height: 23px; }
+    .overlay { padding: 4px; gap: 6px; }
+    .overlay > .tag { display: none; }
+    .overlay h2 { font-size: clamp(14px, 5dvh, 24px); }
+    .overlay .muted { font-size: 11px; }
+    main:has(.menu-layout) { padding-top: max(6px, env(safe-area-inset-top)); }
+    main:has(.menu-layout) header { margin-bottom: 6px; }
+    main:has(.menu-layout) h1 { font-size: clamp(30px, 11dvh, 46px); }
+    .menu-layout { grid-template-columns: minmax(115px, 170px) minmax(0, 400px); }
+    .menu-layout .queen { border: 1px solid var(--line); border-radius: 16px 0 0 16px; align-self: stretch; align-content: center; }
+    .menu-layout .menu#menu { border: 1px solid var(--line); border-radius: 0 16px 16px 0; }
+    main:has(#guide-menu:not([hidden]), #settings-menu:not([hidden])) header { display: none; }
+    #guide-menu, #settings-menu { grid-column: 1 / -1; }
+    #guide-menu { padding: 8px 12px; }
+    .menu .settings { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 20px; margin: 8px 0; }
+    .menu button, .menu a.arcade { min-height: 44px; }
+    .demo { --tile: clamp(18px, 8dvh, 35px); margin: 6px 0; padding: 4px 0; }
+    #guide-menu:not([hidden]) {
+      display: grid; grid-template-columns: minmax(145px, 1fr) 1fr;
+      gap: 4px 12px; align-items: center;
+    }
+    #guide-step, #guide-title, #guide-menu .menu-actions { grid-column: 1 / -1; }
+    #guide-title { margin: 0; }
+    #guide-copy { font-size: 14px; line-height: 1.35; text-align: left; }
+    #guide-menu .menu-actions { margin-top: 8px; }
+  }
+  @media (orientation: landscape) and (max-height: 330px) {
+    main:has(.menu-layout) { padding-bottom: max(6px, env(safe-area-inset-bottom)); }
+    main:has(.menu-layout) header .tag { display: none; }
+    .menu { padding: 8px 12px; }
+    .menu .menu-actions { margin-top: 8px; gap: 5px; }
+    #menu .menu-actions:has(#resume-game:not([hidden])) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    #menu .menu-actions > .menu-row { grid-column: 1 / -1; gap: 5px; }
+    #menu .menu-actions > a.arcade { grid-column: 1 / -1; }
+    .menu .settings label { min-height: 40px; }
+    .menu select { min-height: 36px; }
+    .lab:not(.menu-layout) #queen-line { display: none; }
+    .hud .settings button { min-height: 28px; font-size: 11px; }
+    .hud #control-mode { min-height: 32px; }
+    .hud > .tag, #next { display: inline-flex; vertical-align: middle; }
+    .hud > .tag { font-size: 9px; letter-spacing: .04em; }
+    #next { padding: 0 0 3px; }
+    #next .piece { width: 22px; height: 21px; }
+    .hud dl { margin-bottom: 4px; }
+    .hud dl div { padding: 3px 0; }
+    #guide-menu:not([hidden]) { grid-template-columns: minmax(135px, 42%) minmax(0, 1fr); }
+    #guide-title { font-size: 24px; }
+    #guide-copy { font-size: 13px; line-height: 1.25; }
+    #guide-menu .menu-actions { margin-top: 3px; }
+  }
+  @media (orientation: landscape) and (max-height: 260px) {
+    .hud { padding: 5px; }
+    .hud .settings { gap: 2px; }
+    .hud .settings button { min-height: 24px; padding: 2px; }
+    .hud #control-mode { min-height: 28px; }
+    .hud dl { margin-bottom: 2px; }
+    .hud dl div { padding: 2px 0; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div><p class="tag">Alien Defense // Bio Lab</p><h1>Dr. Alien</h1></div>
+    <p class="tag">Hive<br>Containment</p>
+  </header>
+  <div class="lab menu-layout" id="lab">
+    <section class="panel queen" aria-labelledby="queen-name">
+      <p class="tag">Chief physician</p>
+      <canvas class="queen-art" id="queen" width="420" height="344" aria-label="Animated portrait of the Hive Queen in a lab coat, medical cap, and stethoscope"></canvas>
+      <h2 id="queen-name">Dr. Hive Queen</h2>
+      <div class="queen-reaction" id="queen-reaction" role="status"></div>
+      <p class="muted" id="queen-line">“Spores in my lab? Load the capsules.”</p>
+    </section>
+    <section class="panel menu" id="menu" aria-label="Main menu">
+      <p>Drop capsules with Dr. Hive Queen and clear the spores before the feed jams.</p>
+      <div class="menu-actions">
+        <label class="start-level-row">Start level <select id="start-level"></select></label>
+        <label class="start-level-row">Music <select id="music">
+          <option value="off">Off</option>
+          <option value="orbit">Orbit</option>
+          <option value="pulse" selected>Pulse</option>
+          <option value="drift">Drift</option>
+          <option value="uplink">Uplink</option>
+        </select></label>
+        <button class="primary" id="resume-game" type="button" hidden>Resume mission</button>
+        <button class="primary" id="play" type="button">Start mission</button>
+        <div class="menu-row">
+          <button id="open-guide" type="button">How to play</button>
+          <button id="open-settings" type="button">Settings</button>
+        </div>
+        <a class="arcade" href="../AlienGameLauncher/AlienGameLauncher.html">← Back to Alien Arcade</a>
+      </div>
+    </section>
+    <section class="panel menu" id="settings-menu" aria-labelledby="settings-title" hidden>
+      <h2 id="settings-title" tabindex="-1">Settings</h2>
+      <div class="settings">
+        <label>Speed <select id="speed">
+          <option value="0">Low</option><option value="1" selected>Medium</option><option value="2">High</option>
+        </select></label>
+        <label>Sound effects <input id="effects" type="checkbox" checked></label>
+      </div>
+      <button id="settings-back" type="button">Back to menu</button>
+    </section>
+    <section class="panel menu" id="guide-menu" aria-labelledby="guide-title" hidden>
+      <p class="tag" id="guide-step"></p>
+      <h2 id="guide-title" tabindex="-1"></h2>
+      <div class="demo" id="guide-demo" aria-hidden="true"></div>
+      <p id="guide-copy"></p>
+      <div class="menu-actions menu-row">
+        <button id="guide-back" type="button">Back</button>
+        <button class="primary" id="guide-next" type="button">Next</button>
+      </div>
+    </section>
+    <section class="chamber" id="chamber" aria-label="Containment chamber" hidden>
+      <p class="chamber-label tag"><span>Chamber 01</span><span id="signal">Standby</span></p>
+      <div class="tank">
+        <div id="board" tabindex="-1" role="img" aria-label="Eight-column, sixteen-row playfield"></div>
+        <div class="overlay" id="overlay">
+          <p class="tag">Hive bio lab</p>
+          <h2 id="overlay-title">Contain the breach</h2>
+          <div id="milestone-scene" aria-hidden="true" hidden>
+            <span class="piece spore red"></span><span class="piece spore yellow"></span><span class="piece spore blue"></span>
+          </div>
+          <p class="muted" id="overlay-copy">Match four or more of one color in a row or column. Clear every spore.</p>
+          <button id="action" type="button">Start mission</button>
+          <button id="overlay-menu" type="button" hidden>Main Menu</button>
+          <a class="arcade" href="../AlienGameLauncher/AlienGameLauncher.html">← Back to Alien Arcade</a>
+        </div>
+      </div>
+    </section>
+    <div id="play-controls" aria-label="Capsule controls" hidden>
+        <button id="soft-drop" type="button" data-drop aria-label="Soft Drop">Soft Drop</button>
+        <div id="arrow-controls" hidden>
+          <button type="button" data-move="left" aria-label="Move left"></button>
+          <button type="button" data-drop aria-label="Soft drop"></button>
+          <button type="button" data-move="right" aria-label="Move right"></button>
+        </div>
+    </div>
+    <section class="panel hud" id="hud" aria-label="Mission data" hidden>
+      <p class="tag">Next capsule</p><div id="next" aria-label="Next capsule">—</div>
+      <dl>
+        <div><dt>Level</dt><dd id="level">00</dd></div>
+        <div><dt>Spores</dt><dd id="spores">—</dd></div>
+        <div><dt>Score</dt><dd id="score">0</dd></div>
+        <div><dt>High Score</dt><dd id="high-score">0</dd></div>
+      </dl>
+      <div class="settings">
+        <button id="pause" type="button" disabled>Pause</button>
+        <button id="main-menu" type="button">Menu</button>
+        <button id="fullscreen" type="button" aria-label="Enter fullscreen" aria-pressed="false" hidden>Full Screen</button>
+        <button id="control-mode" type="button" aria-label="Show arrow controls">Show arrows</button>
+      </div>
+    </section>
+  </div>
+</main>
+<div id="surprise" role="dialog" aria-label="Surprise: bonus levels unlocked" hidden>
+  <canvas id="surprise-canvas" width="640" height="360"></canvas>
+  <button id="surprise-skip" type="button">Skip ▸</button>
+</div>
+<script>
+"use strict";
+// Hive Queen portrait and drawing primitives from Alien Defense.
+const TAU = Math.PI * 2;
+
+// Character art from Alien Ball.
+const virusCharacters = (() => {
+  function shade(hex, f) { const n = parseInt(hex.slice(1), 16); let r = n >> 16, g = (n >> 8) & 255, b = n & 255; const m = f < 0 ? 0 : 255, a = Math.abs(f);
+    r = Math.round(r + (m - r) * a); g = Math.round(g + (m - g) * a); b = Math.round(b + (m - b) * a); return `rgb(${r},${g},${b})`; }
+  const circle = (c, x, y, r) => { c.beginPath(); c.arc(x, y, r, 0, TAU); };
+  const oval = (c, x, y, rx, ry, rot = 0) => { c.beginPath(); c.ellipse(x, y, rx, ry, rot, 0, TAU); };
+  function shadow(c, s, y = 1.0, w = 0.9) { c.fillStyle = "rgba(0,0,0,0.35)"; oval(c, 0, s * y, s * w, s * 0.22); c.fill(); }
+  function eye(c, x, y, r, pupil = "#10131f", lx = 0.25, ly = 0) {
+    c.fillStyle = "#ffffff"; circle(c, x, y, r); c.fill();
+    c.fillStyle = pupil; circle(c, x + r * lx, y + r * ly, r * 0.52); c.fill();
+    c.fillStyle = "#ffffff"; circle(c, x + r * lx - r * 0.18, y + r * ly - r * 0.2, r * 0.16); c.fill();
+  }
+  const Y = "#ffe35d", B = "#7ab8ff", R = "#ff5d7a";
+  const list = [
+    { id: "runner", name: "Runner", color: Y, fit: 1, desc: "Skinny legs, wobbly eye stalks, always in a hurry.",
+      draw(c, t, s) {
+        c.translate(0, -s * 0.1);
+        c.strokeStyle = "rgba(255,227,93,0.35)"; c.lineWidth = s * 0.07; c.lineCap = "round";
+        for (let k = 0; k < 3; k++) { const y = -s * 0.3 + k * s * 0.3; c.beginPath(); c.moveTo(-s * 0.7, y); c.lineTo(-s * (1.05 + 0.2 * Math.sin(t * 20 + k)), y); c.stroke(); }
+        c.strokeStyle = shade(Y, -0.4); c.lineWidth = s * 0.12;
+        for (const ph of [0, Math.PI]) { const a = t * 16 + ph, fx = Math.sin(a) * s * 0.5, fy = s * 1.0 - Math.max(0, Math.cos(a)) * s * 0.3;
+          c.beginPath(); c.moveTo(0, s * 0.3); c.lineTo(fx * 0.5 + s * 0.1, s * 0.65); c.lineTo(fx, fy); c.stroke(); }
+        c.fillStyle = Y; oval(c, s * 0.05, 0, s * 0.55, s * 0.48, 0.15); c.fill();
+        c.fillStyle = shade(Y, 0.45); oval(c, -s * 0.15, -s * 0.2, s * 0.15, s * 0.08, -0.5); c.fill();
+        c.strokeStyle = shade(Y, -0.2); c.lineWidth = s * 0.08;
+        for (const [ex, ey, ph] of [[s * 0.1, -s * 0.95, 0], [s * 0.5, -s * 0.85, 1.5]]) { const w = Math.sin(t * 6 + ph) * s * 0.06;
+          c.beginPath(); c.moveTo(s * 0.15, -s * 0.35); c.quadraticCurveTo(ex - s * 0.1, ey + s * 0.3, ex + w, ey); c.stroke();
+          eye(c, ex + w, ey, s * 0.17, "#2a1a00", 0.4, 0.1); }
+        c.strokeStyle = "#2a1a00"; c.lineWidth = s * 0.05; c.beginPath(); c.arc(s * 0.3, s * 0.1, s * 0.1, 0.2, Math.PI - 0.4); c.stroke();
+      } },
+    { id: "jelly", name: "Jelly", color: B, fit: 1, desc: "Floating jellyfish that drifts along, tentacles waving.",
+      draw(c, t, s, hit = 0) {
+        shadow(c, s, 1.0, 0.7); c.translate(0, Math.sin(t * 2.5) * s * 0.12 - s * 0.25);
+        c.strokeStyle = shade(B, 0.2); c.lineWidth = s * 0.08; c.lineCap = "round";
+        for (let k = 0; k < 5; k++) { const x = -s * 0.5 + k * s * 0.25; c.beginPath(); c.moveTo(x, s * 0.1);
+          c.quadraticCurveTo(x + Math.sin(t * 4 + k) * s * 0.2, s * (0.6 - hit * 0.27), x * (1 - hit * 0.4) + Math.sin(t * 4 + k + 1) * s * 0.15, s * (1 - hit * 0.57)); c.stroke(); }
+        const pul = 1 + 0.06 * Math.sin(t * 5);
+        const g = c.createRadialGradient(-s * 0.2, -s * 0.4, s * 0.1, 0, -s * 0.1, s * 0.8); g.addColorStop(0, shade(B, 0.55)); g.addColorStop(1, shade(B, -0.1));
+        c.fillStyle = g; c.beginPath(); c.ellipse(0, 0, s * 0.75 * pul, s * 0.7 / pul, 0, Math.PI, TAU);
+        c.quadraticCurveTo(s * 0.4, s * 0.25, 0, s * 0.12); c.quadraticCurveTo(-s * 0.4, s * 0.25, -s * 0.75 * pul, 0); c.fill();
+        c.fillStyle = "#0d1830"; circle(c, -s * 0.2, -s * 0.25, s * 0.09); c.fill(); circle(c, s * 0.2, -s * 0.25, s * 0.09); c.fill();
+      } },
+    { id: "mother", name: "Mother Blob", color: R, fit: 0.85, desc: "Huge blob covered in eyes that all look in different directions.",
+      draw(c, t, s) {
+        const w = Math.sin(t * 2); c.scale(1 + 0.04 * w, 1 - 0.04 * w);
+        const g = c.createRadialGradient(-s * 0.3, -s * 0.35, s * 0.1, 0, 0, s * 1.05); g.addColorStop(0, shade(R, 0.35)); g.addColorStop(1, shade(R, -0.25));
+        c.fillStyle = g; c.beginPath(); c.moveTo(-s * 1.05, s * 0.75);
+        c.bezierCurveTo(-s * 1.2, -s * 0.4, -s * 0.6, -s * 1.0, 0, -s * 1.0); c.bezierCurveTo(s * 0.6, -s * 1.0, s * 1.2, -s * 0.4, s * 1.05, s * 0.75);
+        c.quadraticCurveTo(0, s * 0.95, -s * 1.05, s * 0.75); c.fill();
+        const eyes = [[0, -0.35, 0.24], [-0.5, -0.2, 0.16], [0.5, -0.2, 0.16], [-0.3, -0.7, 0.12], [0.3, -0.7, 0.12], [-0.62, 0.22, 0.1], [0.62, 0.22, 0.1]];
+        eyes.forEach(([x, y, r], i) => {
+          if (Math.sin(t * 1.7 + i * 1.9) > 0.95) { c.strokeStyle = "#3a0a12"; c.lineWidth = s * 0.05; c.beginPath(); c.moveTo((x - r) * s, y * s); c.lineTo((x + r) * s, y * s); c.stroke(); }
+          else eye(c, x * s, y * s, r * s, "#3a0a12", Math.cos(t + i) * 0.3, Math.sin(t * 1.3 + i) * 0.3);
+        });
+        c.fillStyle = "#3a0a12"; oval(c, 0, s * 0.45, s * 0.35, s * 0.12); c.fill();
+      } },
+  ];
+  return { list, shade, byId: id => list.find(ch => ch.id === id) || list[0],
+    draw(c, id, x, y, s, t, hop = 0, tilt = 0, hit = 0) { const ch = this.byId(id); c.save(); c.translate(x, y - hop); c.rotate(tilt); c.scale(ch.fit, ch.fit); c.lineCap = "round"; ch.draw(c, t, s, hit); c.restore(); } };
+})();
+
+const R = "#ff5d7a";
+function shade(hex, f) {
+  const n = parseInt(hex.slice(1), 16);
+  let r = n >> 16, g = (n >> 8) & 255, b = n & 255;
+  const m = f < 0 ? 0 : 255, a = Math.abs(f);
+  r = Math.round(r + (m - r) * a); g = Math.round(g + (m - g) * a); b = Math.round(b + (m - b) * a);
+  return `rgb(${r},${g},${b})`;
+}
+const circle = (c, x, y, r) => { c.beginPath(); c.arc(x, y, r, 0, TAU); };
+const oval = (c, x, y, rx, ry, rot = 0) => { c.beginPath(); c.ellipse(x, y, rx, ry, rot, 0, TAU); };
+function poly(c, pts) { c.beginPath(); pts.forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y)); c.closePath(); }
+function drawQueen(c, t, s, excitement) {
+  c.lineCap = "round";
+  for (let k = 0; k < 8; k++) {
+    const a = k * TAU / 8 + 0.2, x = Math.cos(a) * s * 0.6, y = Math.sin(a) * s * 0.6, L = s * 0.95, w = Math.sin(t * 3 + k) * (0.6 + 0.25 * excitement);
+    c.strokeStyle = shade(R, -0.45 - 0.1 * (k % 2)); c.lineWidth = s * 0.16;
+    const ex = x + Math.cos(a + w) * L, ey = y + Math.sin(a + w) * L;
+    c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x + Math.cos(a + w * 0.5) * L * 0.5, y + Math.sin(a + w * 0.5) * L * 0.5, ex, ey); c.stroke();
+    c.fillStyle = "#ffd0d8"; poly(c, [[ex - s * 0.04, ey], [ex + Math.cos(a + w) * s * 0.14, ey + Math.sin(a + w) * s * 0.14], [ex + s * 0.04, ey]]); c.fill();
+  }
+  const g = c.createRadialGradient(-s * 0.15, -s * 0.2, s * 0.1, 0, 0, s * 0.78); g.addColorStop(0, shade(R, 0.1)); g.addColorStop(1, shade(R, -0.55));
+  c.fillStyle = g; circle(c, 0, 0, s * 0.75); c.fill();
+  c.fillStyle = "#fff1f3"; circle(c, 0, -s * 0.18, s * 0.34); c.fill();
+  const lx = Math.cos(t * 0.9) * s * 0.11, ly = Math.sin(t * 1.3) * s * 0.08 - s * 0.18;
+  c.fillStyle = "#c41f3d"; circle(c, lx, ly, s * 0.18); c.fill(); c.fillStyle = "#120206"; oval(c, lx, ly, s * 0.05, s * 0.13); c.fill();
+  const m = 0.08 + 0.07 * Math.max(0, Math.sin(t * 2)) + 0.045 * excitement;
+  c.fillStyle = "#1a0408"; oval(c, 0, s * 0.38, s * 0.36, s * m * 2.2); c.fill();
+  c.save();
+  c.clip(); // Keep the teeth inside the animated mouth.
+  c.fillStyle = "#ffffff";
+  for (let k = 0; k < 6; k++) { const x = -s * 0.28 + k * s * 0.112; poly(c, [[x, s * 0.38 - s * m * 2], [x + s * 0.05, s * 0.38 - s * m * 0.6], [x + s * 0.1, s * 0.38 - s * m * 2]]); c.fill(); }
+  c.restore();
+  drawDoctorOutfit(c, s);
+}
+
+function drawDoctorOutfit(c, size) {
+  c.save();
+  c.scale(size, size);
+  c.lineWidth = 0.025;
+  c.strokeStyle = "#415476";
+  c.fillStyle = "#e6f6ff";
+  c.beginPath();
+  c.moveTo(-0.53, 0.49);
+  c.quadraticCurveTo(-0.82, 0.58, -0.9, 1.04);
+  c.quadraticCurveTo(0, 1.25, 0.9, 1.04);
+  c.quadraticCurveTo(0.82, 0.58, 0.53, 0.49);
+  c.lineTo(0, 0.85);
+  c.closePath();
+  c.fill();
+  c.stroke();
+  c.fillStyle = "#a5cbe0";
+  poly(c, [[-0.53, 0.49], [-0.63, 0.77], [-0.39, 0.75], [0, 1.12], [0, 0.85]]);
+  c.fill();
+  poly(c, [[0.53, 0.49], [0.63, 0.77], [0.39, 0.75], [0, 1.12], [0, 0.85]]);
+  c.fill();
+  c.strokeStyle = "#25405c";
+  c.lineWidth = 0.043;
+  c.beginPath();
+  c.moveTo(-0.52, 0.57);
+  c.bezierCurveTo(-0.8, 0.99, -0.22, 1.1, -0.2, 0.83);
+  c.bezierCurveTo(-0.13, 0.62, 0.25, 1.15, 0.53, 0.93);
+  c.stroke();
+  c.fillStyle = "#476783";
+  circle(c, 0.53, 0.93, 0.084);
+  c.fill();
+  c.fillStyle = "#b9eeff";
+  circle(c, 0.53, 0.93, 0.049);
+  c.fill();
+
+  c.translate(-0.08, -0.72);
+  c.rotate(-0.12);
+  c.fillStyle = "#e6f6ff";
+  c.strokeStyle = "#415476";
+  c.lineWidth = 0.025;
+  c.beginPath();
+  c.roundRect(-0.47, -0.36, 0.94, 0.43, [0.14, 0.14, 0.06, 0.06]);
+  c.fill();
+  c.stroke();
+  c.fillStyle = "#cf2f51";
+  c.fillRect(-0.04, -0.28, 0.08, 0.25);
+  c.fillRect(-0.125, -0.195, 0.25, 0.08);
+  c.restore();
+}
+
+const COLS = 8;
+const ROWS = 16;
+const colors = ["red", "yellow", "blue"];
+const marks = ["●", "▲", "◆"];
+const colorNames = ["Rose", "Gold", "Cyan"];
+const directions = [[1, 0], [0, 1], [-1, 0], [0, -1]];
+const directionNames = ["right", "down", "left", "up"];
+const speeds = [1050, 680, 420];
+const byId = id => document.getElementById(id);
+const cells = Array.from({ length: COLS * ROWS }, () => {
+  const cell = document.createElement("div");
+  cell.className = "cell";
+  byId("board").append(cell);
+  return cell;
+});
+// Levels 21-25 are bonus levels, unlocked (and saved) the first time level 20 is beaten.
+const MAIN_LEVELS = 20, BONUS_LEVELS = 25, BONUS_KEY = "dralien-bonus";
+let bonusUnlocked = false;
+try { bonusUnlocked = localStorage.getItem(BONUS_KEY) === "1"; } catch { /* storage can be unavailable */ }
+const maxLevel = () => bonusUnlocked ? BONUS_LEVELS : MAIN_LEVELS;
+function fillLevelSelect() {
+  const select = byId("start-level"), value = select.value;
+  select.length = 0;
+  for (let i = 0; i <= maxLevel(); i++) select.add(new Option(i > MAIN_LEVELS ? `${i} ★ bonus` : i, i));
+  if (value !== "") select.value = Math.min(Number(value), maxLevel());
+}
+function unlockBonus() {
+  bonusUnlocked = true;
+  try { localStorage.setItem(BONUS_KEY, "1"); } catch { /* keep it for this session */ }
+  fillLevelSelect();
+}
+// Bonus levels drop capsules a bit faster each level (about 30% faster by level 25).
+const fallDelay = () => Math.round(speeds[speed] * 0.93 ** Math.max(0, level - MAIN_LEVELS));
+fillLevelSelect();
+byId("start-level").addEventListener("change", () => {
+  byId("play").textContent = "Start mission";
+});
+
+let board = emptyBoard();
+let level = 0;
+let speed = 1;
+let score = 0;
+let spores = 0;
+let capsule;
+let next;
+let matches = new Set();
+let chain = 0;
+let phase = "ready";
+let paused = false;
+let remaining = 0;
+let menuOpen = true;
+let audioContext;
+let nextNote = 0;
+let musicStep = 0;
+const tracks = {
+  orbit: { notes: [48, 55, 60, 55, 51, 58, 63, 58, 46, 53, 58, 53, 43, 50, 55, 50], beat: .34, voice: "sine" },
+  pulse: { notes: [60, 60, 67, 63, 65, 63, 58, 55, 60, 65, 67, 70, 68, 65, 63, 55], beat: .22, voice: "triangle" },
+  drift: { notes: [57, 64, 72, 71, 60, 67, 76, 74, 55, 62, 71, 69, 53, 60, 69, 64], beat: .46, voice: "sine" },
+  uplink: { notes: [52, 64, 67, 71, 52, 64, 67, 76, 50, 62, 66, 69, 47, 59, 63, 66], beat: .16, voice: "triangle" }
+};
+const music = byId("music");
+try {
+  const saved = localStorage.getItem("dralien-music");
+  if (saved === "true") music.value = "orbit";
+  else if (saved === "off" || saved === "false") music.value = "off";
+  else if (Object.hasOwn(tracks, saved)) music.value = saved;
+} catch { /* storage can be unavailable */ }
+music.addEventListener("change", () => {
+  musicStep = 0;
+  nextNote = 0;
+  try { localStorage.setItem("dralien-music", music.value); } catch { /* keep the session setting */ }
+  if (music.value !== "off") unlockAudio();
+});
+
+for (const name of ["effects"]) {
+  const control = byId(name);
+  try {
+    const saved = localStorage.getItem(`dralien-${name}`);
+    if (saved !== null) control.checked = saved === "true";
+  } catch {
+    // Storage can be disabled for local files.
+  }
+  control.addEventListener("change", () => {
+    try {
+      localStorage.setItem(`dralien-${name}`, control.checked);
+    } catch {
+      // The current menu setting still applies.
+    }
+    if (control.checked) unlockAudio();
+  });
+}
+
+function unlockAudio() {
+  if (!byId("effects").checked && music.value === "off") return;
+  const Audio = window.AudioContext || window.webkitAudioContext;
+  if (!Audio) return;
+  try {
+    if (!audioContext || audioContext.state === "closed") {
+      audioContext = new Audio();
+      nextNote = 0;
+    }
+    if (audioContext.state !== "running") audioContext.resume().catch(() => {});
+  } catch { /* Audio may be unavailable. */ }
+}
+
+function tone(note, delay, duration, volume, type) {
+  if (audioContext?.state !== "running") return;
+  const time = audioContext.currentTime + delay;
+  const oscillator = audioContext.createOscillator();
+  const envelope = audioContext.createGain();
+  oscillator.type = type;
+  oscillator.frequency.value = 440 * 2 ** ((note - 69) / 12);
+  envelope.gain.setValueAtTime(0.0001, time);
+  envelope.gain.exponentialRampToValueAtTime(volume, time + 0.012);
+  envelope.gain.exponentialRampToValueAtTime(0.0001, time + duration);
+  oscillator.connect(envelope);
+  envelope.connect(audioContext.destination);
+  oscillator.start(time);
+  oscillator.stop(time + duration);
+  oscillator.onended = () => {
+    oscillator.disconnect();
+    envelope.disconnect();
+  };
+}
+
+function effect(notes) {
+  if (!byId("effects").checked) return;
+  notes.forEach((note, i) => tone(note, i * 0.075, 0.13, 0.045, "triangle"));
+}
+
+function updateMusic() {
+  if (music.value === "off" || audioContext?.state !== "running") return;
+  if (audioContext.currentTime < nextNote) return;
+  const track = tracks[music.value];
+  tone(track.notes[musicStep], 0, track.beat * .9, .027, track.voice);
+  musicStep = (musicStep + 1) % track.notes.length;
+  nextNote = audioContext.currentTime + track.beat;
+}
+
+function showMenu(open) {
+  resetTouch();
+  menuOpen = open;
+  byId("lab").classList.toggle("menu-layout", open);
+  showMenuPanel(open ? "menu" : null);
+  byId("chamber").hidden = open;
+  byId("hud").hidden = open;
+  byId("play-controls").hidden = open;
+  if (!open) syncPlayViewport();
+  byId("resume-game").hidden = phase === "ready";
+  const saved = loadProgress();
+  byId("start-level").value = Math.max(0, Math.min(maxLevel(), phase === "ready" ? saved?.level ?? 0 : level));
+  byId("play").textContent = phase === "ready" ? (saved && saved.level > 0 ? `Continue · Level ${saved.level}` : "Start mission") : `Restart level ${level}`;
+  const focusTarget = phase === "ready" ? "play" : "resume-game";
+  byId(open ? focusTarget : "board").focus({ preventScroll: true });
+}
+
+function showMenuPanel(id, focusId) {
+  for (const panel of ["menu", "settings-menu", "guide-menu"]) byId(panel).hidden = panel !== id;
+  document.querySelector(".queen").hidden = id === "settings-menu" || id === "guide-menu";
+  if (focusId) byId(focusId).focus();
+}
+
+function demoPiece(row, col, piece, animation = "") {
+  return `<div class="cell ${animation}" style="--row:${row};--col:${col}">${pieceHTML(piece)}</div>`;
+}
+
+const guidePages = [
+  {
+    title: "Tap & swipe",
+    copy: "<b>Tap the screen</b> to rotate.<br><b>Swipe left or right</b> to move.<br><b>Swipe down</b> to drop faster.<br>Or hold <b>Soft Drop</b>.<br><small>Keyboard: ← / → move, ↓ drop, Z / X rotate.</small>",
+    demo: () => `<span class="demo-gesture demo-tap">Tap ↻</span>
+      <span class="demo-gesture demo-swipe-right">Swipe →</span>
+      <span class="demo-gesture demo-swipe-down">Swipe ↓</span>
+      <div class="demo-capsule">${demoPiece(1, 1, { color: 0, link: 0 })}${demoPiece(1, 2, { color: 1, link: 2 })}</div>`
+  },
+  {
+    title: "Match four",
+    copy: "Line up <b>four or more of the same color</b> in a row or column. Capsule halves and spores both count. Every piece in the line disappears.",
+    demo: () => [2, 3, 4].map(col => demoPiece(4, col, { color: 2, spore: col === 2 }, "demo-match")).join("")
+      + demoPiece(2, 5, { color: 2 }, "demo-drop")
+  },
+  {
+    title: "Chain clears",
+    copy: "Loose capsule halves fall after a match and can <b>start another clear</b>. Clear every spore to advance. If the stack blocks the feed at the top, the mission ends.",
+    demo: () => [2, 3, 4, 5].map(col => demoPiece(3, col, { color: 0, spore: col === 2 }, "demo-match demo-first")).join("")
+      + [2, 3, 4].map(col => demoPiece(4, col, { color: 2, spore: col === 3 }, "demo-second")).join("")
+      + demoPiece(2, 5, { color: 2 }, "demo-chain")
+  }
+];
+let guidePage = 0;
+
+function showGuide(page) {
+  guidePage = page;
+  const lesson = guidePages[page];
+  byId("guide-step").textContent = `How to play · ${page + 1} of ${guidePages.length}`;
+  byId("guide-title").textContent = lesson.title;
+  byId("guide-demo").innerHTML = lesson.demo();
+  byId("guide-copy").innerHTML = lesson.copy;
+  byId("guide-back").textContent = page === 0 ? "Close" : "← Back";
+  byId("guide-next").textContent = page === guidePages.length - 1 ? "Done" : "Next →";
+  showMenuPanel("guide-menu", "guide-title");
+}
+
+byId("open-guide").addEventListener("click", () => showGuide(0));
+byId("guide-back").addEventListener("click", () => {
+  if (guidePage === 0) showMenuPanel("menu", "open-guide");
+  else showGuide(guidePage - 1);
+});
+byId("guide-next").addEventListener("click", () => {
+  if (guidePage === guidePages.length - 1) showMenuPanel("menu", "open-guide");
+  else showGuide(guidePage + 1);
+});
+byId("open-settings").addEventListener("click", () => showMenuPanel("settings-menu", "settings-title"));
+byId("settings-back").addEventListener("click", () => showMenuPanel("menu", "open-settings"));
+
+
+function emptyBoard() {
+  return Array.from({ length: ROWS }, () => Array(COLS).fill(null));
+}
+
+function pieceHTML(piece, flashing = false) {
+  const shape = piece.spore ? "spore" : directionNames[piece.link] || "";
+  return `<span class="piece ${colors[piece.color]} ${shape}${flashing ? " clearing" : ""}">${marks[piece.color]}</span>`;
+}
+
+const renderedCells = [];
+
+function render() {
+  const falling = new Map();
+  if (capsule && phase !== "toss") {
+    positions(capsule).forEach(([x, y], i) => {
+      falling.set(y * COLS + x, { color: capsule.colors[i], link: (capsule.rotation + i * 2) % 4 });
+    });
+  }
+
+  cells.forEach((cell, index) => {
+    const piece = falling.get(index) || board[Math.floor(index / COLS)][index % COLS];
+    const markup = piece ? pieceHTML(piece, matches.has(index)) : "";
+    if (renderedCells[index] !== markup) {
+      cell.innerHTML = markup;
+      renderedCells[index] = markup;
+    }
+  });
+  byId("next").innerHTML = next ? next.map((color, i) => pieceHTML({ color, link: i * 2 })).join("") : "—";
+  byId("next").setAttribute("aria-label", next ? `Next capsule: ${next.map(color => colorNames[color]).join(" and ")}` : "Next capsule");
+  byId("level").textContent = String(level).padStart(2, "0");
+  byId("spores").textContent = phase === "ready" ? "—" : spores;
+  byId("score").textContent = score.toLocaleString();
+  byId("high-score").textContent = highScore.toLocaleString();
+}
+
+function shuffle(items) {
+  for (let i = items.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [items[i], items[j]] = [items[j], items[i]];
+  }
+  return items;
+}
+
+function seedSpores() {
+  const ceiling = Math.max(3, 7 - Math.floor(level / 5));
+  const slots = [];
+  for (let y = ceiling; y < ROWS; y++) {
+    for (let x = 0; x < COLS; x++) slots.push(y * COLS + x);
+  }
+  // Bonus levels add 2 spores each instead of 4, so the board never fills up (level 25: 94 of 104 slots).
+  spores = level <= MAIN_LEVELS ? 4 * (level + 1) : 4 * (MAIN_LEVELS + 1) + 2 * (level - MAIN_LEVELS);
+  const occupied = new Set(shuffle(slots).slice(0, spores));
+  // Fill in reading order and rule out pre-existing matches.
+  for (let y = ceiling; y < ROWS; y++) {
+    for (let x = 0; x < COLS; x++) {
+      if (!occupied.has(y * COLS + x)) continue;
+      const choices = colors.map((_, color) => color).filter(color => (
+        ![1, 2, 3].every(offset => board[y][x - offset]?.color === color) &&
+        ![1, 2, 3].every(offset => board[y - offset]?.[x]?.color === color)
+      ));
+      board[y][x] = { color: choices[Math.floor(Math.random() * choices.length)], spore: true };
+    }
+  }
+}
+
+function randomCapsule() {
+  return Array.from({ length: 2 }, () => Math.floor(Math.random() * colors.length));
+}
+
+function positions({ x, y, rotation }) {
+  const [dx, dy] = directions[rotation];
+  return [[x, y], [x + dx, y + dy]];
+}
+
+function fits(candidate) {
+  return positions(candidate).every(([x, y]) => (
+    x >= 0 && x < COLS && y >= 0 && y < ROWS && !board[y][x]
+  ));
+}
+
+function setOverlay(title, copy, action, milestone = false) {
+  byId("milestone-scene").hidden = !milestone;
+  byId("overlay-title").textContent = title;
+  byId("overlay-copy").textContent = copy;
+  byId("action").textContent = action;
+  // offer a way back to the menu whenever the overlay interrupts a game (paused, won, or lost)
+  byId("overlay-menu").hidden = !(paused || phase === "won" || phase === "lost");
+  byId("overlay").hidden = false;
+}
+
+// Progress is saved on this device: the level you're on, your speed and score. Losing through level 7 knocks you back one level.
+const PROGRESS_KEY = "dralien-progress";
+const HIGH_SCORE_KEY = "dralien-high-score";
+let highScore = Number(loadProgress()?.score) || 0;
+try { highScore = Math.max(highScore, Number(localStorage.getItem(HIGH_SCORE_KEY)) || 0); } catch { /* storage can be unavailable */ }
+function loadProgress() {
+  try { const p = JSON.parse(localStorage.getItem(PROGRESS_KEY)); return p && Number.isFinite(p.level) ? p : null; } catch { return null; }
+}
+function saveProgress(atLevel = level) {
+  try { localStorage.setItem(PROGRESS_KEY, JSON.stringify({ level: atLevel, speed, score })); } catch { /* storage can be off for local files */ }
+}
+function clearProgress() { try { localStorage.removeItem(PROGRESS_KEY); } catch { /* ignore */ } }
+
+function start(newRun) {
+  clearQueenReaction();
+  if (newRun) {
+    const selectedLevel = Number(byId("start-level").value);
+    const progress = loadProgress();
+    const saved = progress?.level === selectedLevel ? progress : null;
+    if (saved) { level = Math.max(0, Math.min(maxLevel(), saved.level)); speed = saved.speed ?? Number(byId("speed").value); score = saved.score || 0; }
+    else { level = selectedLevel; speed = Number(byId("speed").value); score = 0; }
+  }
+  saveProgress();
+  board = emptyBoard();
+  matches.clear();
+  paused = false;
+  seedSpores();
+  next = randomCapsule();
+  byId("overlay").hidden = true;
+  byId("pause").disabled = false;
+  byId("pause").textContent = "Pause";
+  byId("queen-line").textContent = "“Keep the feed clear. I’ll send the capsules.”";
+  spawn();
+  render();
+}
+
+function finish(won) {
+  phase = won ? "won" : "lost";
+  effect(won ? [64, 67, 72] : [55, 49, 43]);
+  byId("pause").disabled = true;
+  byId("signal").textContent = won ? "Secured" : "Feed blocked";
+  byId("queen-line").textContent = won
+    ? "“Chamber clean. Bring me the next batch.”"
+    : "“The feed is jammed. Vent the chamber.”";
+  if (won) {
+    if (level === MAIN_LEVELS) {
+      unlockBonus();
+      saveProgress(level + 1); // the next level is waiting if you close the game now
+      setOverlay("Bonus levels unlocked!", "Mother Blob escaped into the Bonus Labs. Levels 21–25 are open.",
+        "Bonus level 21", true);
+      byId("overlay").hidden = true;
+      surpriseVideo.play(() => { byId("overlay").hidden = false; byId("action").focus({ preventScroll: true }); });
+      return;
+    }
+    saveProgress(Math.min(maxLevel(), level + 1)); // the next level is waiting if you close the game now
+    const milestone = speed > 0 && level > 0 && level % 5 === 0;
+    const finale = level === BONUS_LEVELS;
+    setOverlay(finale ? "All bonus labs secured!" : milestone ? `Level ${level} cleared` : "Chamber secured",
+      finale ? "Mother Blob is back in her tank. You beat every level." : milestone ? "The spore colony retreats." : "Every spore cleared.",
+      finale ? "New mission" : level >= MAIN_LEVELS ? `Bonus level ${level + 1}` : "Next level", milestone);
+  } else {
+    const was = level;
+    if (level <= 7) level = Math.max(0, level - 1);
+    saveProgress();
+    setOverlay("Containment failed",
+      was > level ? `Capsules reached the feed port. Back to level ${level}.` : "Capsules reached the feed port.",
+      `Retry level ${level}`);
+  }
+}
+
+function spawn() {
+  capsule = { x: 3, y: 0, rotation: 0, colors: next };
+  next = randomCapsule();
+  chain = 0;
+  if (!fits(capsule)) {
+    capsule = null;
+    finish(false);
+    return;
+  }
+  phase = stillPortrait.matches ? "fall" : "toss";
+  remaining = phase === "toss" ? tossDuration : fallDelay();
+  if (phase === "toss") {
+    capsuleToss.innerHTML = capsule.colors.map((color, i) => pieceHTML({ color, link: i * 2 })).join("");
+    drawCapsuleToss();
+  }
+  byId("signal").textContent = "Live";
+}
+
+function findMatches() {
+  const found = new Set();
+  for (let y = 0; y < ROWS; y++) {
+    for (let x = 0; x < COLS; x++) {
+      const piece = board[y][x];
+      if (!piece) continue;
+      for (const [dx, dy] of [directions[0], directions[1]]) {
+        if (board[y - dy]?.[x - dx]?.color === piece.color) continue;
+        let length = 1;
+        while (board[y + dy * length]?.[x + dx * length]?.color === piece.color) length++;
+        if (length < 4) continue;
+        for (let i = 0; i < length; i++) found.add((y + i * dy) * COLS + x + i * dx);
+      }
+    }
+  }
+  return found;
+}
+
+function resolve() {
+  matches = findMatches();
+  if (!matches.size) {
+    if (spores === 0) finish(true);
+    else spawn();
+    return;
+  }
+  chain++;
+  effect([65, 69, 72].map(note => note + Math.min(chain - 1, 8)));
+  phase = "flash";
+  remaining = 170;
+  byId("signal").textContent = chain > 1 ? `Chain ×${chain}` : "Match";
+}
+
+function clearMatches() {
+  let clearedSpores = 0;
+  for (const index of matches) {
+    const y = Math.floor(index / COLS);
+    const x = index % COLS;
+    const piece = board[y][x];
+    if (piece.spore) clearedSpores++;
+    if (piece.link !== undefined) {
+      const [dx, dy] = directions[piece.link];
+      const partner = board[y + dy]?.[x + dx];
+      if (partner?.link === (piece.link + 2) % 4) delete partner.link;
+    }
+    board[y][x] = null;
+  }
+  reactToClear();
+  spores -= clearedSpores;
+  if (clearedSpores > 0) {
+    const multiplier = 2 ** Math.max(0, clearedSpores - 1);
+    score += 100 * (speed + 1) * multiplier;
+  }
+  if (score > highScore) {
+    highScore = score;
+    try { localStorage.setItem(HIGH_SCORE_KEY, String(highScore)); } catch { /* keep the session high score */ }
+  }
+  matches.clear();
+  phase = "settle";
+  remaining = 75;
+}
+
+function gravityStep() {
+  let moved = false;
+  for (let y = ROWS - 2; y >= 0; y--) {
+    for (let x = 0; x < COLS; x++) {
+      const piece = board[y][x];
+      if (!piece || piece.spore || piece.link === 1 || piece.link === 2 || board[y + 1][x]) continue;
+
+      // Visit horizontal pairs from the left and vertical pairs from the bottom.
+      if (piece.link === 0 && board[y + 1][x + 1]) continue;
+      board[y + 1][x] = piece;
+      board[y][x] = null;
+      if (piece.link === 0) {
+        board[y + 1][x + 1] = board[y][x + 1];
+        board[y][x + 1] = null;
+      }
+      // Only pull from y-1 when it exists; at row 0 there is nothing above.
+      if (piece.link === 3 && y > 0) {
+        board[y][x] = board[y - 1][x];
+        board[y - 1][x] = null;
+      }
+      moved = true;
+    }
+  }
+  return moved;
+}
+
+function drop() {
+  const candidate = { ...capsule, y: capsule.y + 1 };
+  if (fits(candidate)) {
+    capsule = candidate;
+    remaining = fallDelay();
+    return;
+  }
+  positions(capsule).forEach(([x, y], i) => {
+    board[y][x] = { color: capsule.colors[i], link: (capsule.rotation + i * 2) % 4 };
+  });
+  capsule = null;
+  effect([47]);
+  resolve();
+}
+
+function command(name) {
+  if (menuOpen || paused || phase !== "fall") return;
+  if (name === "down") {
+    drop();
+  } else if (name === "left" || name === "right") {
+    const candidate = { ...capsule, x: capsule.x + (name === "left" ? -1 : 1) };
+    if (fits(candidate)) capsule = candidate;
+  } else {
+    const rotation = (capsule.rotation + (name === "cw" ? 1 : 3)) % 4;
+    for (const [dx, dy] of [[0, 0], [1, 0], [-1, 0], [0, -1], [0, 1]]) {
+      const candidate = { ...capsule, rotation, x: capsule.x + dx, y: capsule.y + dy };
+      if (!fits(candidate)) continue;
+      capsule = candidate;
+      effect([61]);
+      break;
+    }
+  }
+  render();
+}
+
+function togglePause() {
+  if (phase === "ready" || phase === "won" || phase === "lost") return;
+  resetTouch();
+  paused = !paused;
+  byId("pause").textContent = paused ? "Resume" : "Pause";
+  byId("signal").textContent = paused ? "Paused" : "Live";
+  if (paused) setOverlay("Mission paused", "The chamber is on standby.", "Resume");
+  else {
+    byId("overlay").hidden = true;
+    renderControlMode();
+    syncPlayViewport();
+    byId("board").focus({ preventScroll: true });
+  }
+}
+
+const fullscreenButton = byId("fullscreen");
+const fullscreenRoot = document.documentElement;
+const canFullscreen = Boolean(document.fullscreenEnabled && fullscreenRoot.requestFullscreen);
+fullscreenButton.hidden = !canFullscreen;
+
+function enterFullscreen() {
+  if (canFullscreen && !document.fullscreenElement) fullscreenRoot.requestFullscreen().catch(() => {});
+}
+
+fullscreenButton.addEventListener("click", () => {
+  if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+  else enterFullscreen();
+});
+document.addEventListener("fullscreenchange", () => {
+  const active = Boolean(document.fullscreenElement);
+  fullscreenButton.textContent = active ? "Exit Full Screen" : "Full Screen";
+  fullscreenButton.setAttribute("aria-label", active ? "Exit fullscreen" : "Enter fullscreen");
+  fullscreenButton.setAttribute("aria-pressed", String(active));
+  syncPlayViewport();
+});
+
+byId("play").addEventListener("click", () => {
+  unlockAudio();
+  if (matchMedia("(orientation: landscape) and (pointer: coarse)").matches) enterFullscreen();
+  start(true);
+  showMenu(false);
+});
+byId("resume-game").addEventListener("click", () => {
+  unlockAudio();
+  showMenu(false);
+  if (paused) togglePause();
+});
+byId("main-menu").addEventListener("click", () => showMenu(true));
+byId("overlay-menu").addEventListener("click", () => showMenu(true));
+byId("action").addEventListener("click", () => {
+  if (paused) togglePause();
+  else if (phase === "won" && level < maxLevel()) {
+    level++;
+    start(false);
+  } else if (phase === "lost") start(false);
+  else {
+    clearProgress();
+    byId("start-level").value = 0;
+    start(true);
+  }
+});
+byId("pause").addEventListener("click", togglePause);
+let dropTimer;
+
+function stopSoftDrop() {
+  clearTimeout(dropTimer);
+}
+
+function repeatSoftDrop() {
+  if (menuOpen || paused || document.hidden) return;
+  command("down");
+  dropTimer = setTimeout(repeatSoftDrop, 80);
+}
+
+for (const button of document.querySelectorAll("[data-drop]")) {
+  button.addEventListener("pointerdown", event => {
+    if (!event.isPrimary || event.button !== 0) return;
+    button.setPointerCapture(event.pointerId);
+    command("down");
+    stopSoftDrop();
+    dropTimer = setTimeout(repeatSoftDrop, 220);
+  });
+  for (const event of ["pointerup", "pointercancel", "lostpointercapture"]) {
+    button.addEventListener(event, stopSoftDrop);
+  }
+  button.addEventListener("click", event => {
+    if (event.detail === 0) command("down");
+  });
+}
+for (const button of document.querySelectorAll("[data-move]")) {
+  button.addEventListener("click", () => command(button.dataset.move));
+}
+
+const controlMode = byId("control-mode");
+let showArrows = false;
+try {
+  showArrows = localStorage.getItem("dralien-controls") === "arrows";
+} catch {
+  // Default to Soft Drop when storage is unavailable.
+}
+
+function renderControlMode() {
+  byId("soft-drop").hidden = showArrows;
+  byId("arrow-controls").hidden = !showArrows;
+  controlMode.textContent = showArrows ? "Show Soft Drop" : "Show arrows";
+  controlMode.setAttribute("aria-label", showArrows ? "Show Soft Drop button" : "Show arrow controls");
+}
+
+controlMode.addEventListener("click", () => {
+  stopSoftDrop();
+  showArrows = !showArrows;
+  renderControlMode();
+  try {
+    localStorage.setItem("dralien-controls", showArrows ? "arrows" : "drop");
+  } catch {
+    // The selection still applies to this session.
+  }
+});
+renderControlMode();
+const playScreen = document.querySelector("main");
+let gesture;
+
+function resetTouch() {
+  stopSoftDrop();
+  if (gesture && playScreen.hasPointerCapture(gesture.id)) playScreen.releasePointerCapture(gesture.id);
+  gesture = null;
+}
+
+function syncPlayViewport() {
+  const viewport = window.visualViewport;
+  const layoutHeight = Math.min(window.innerHeight, document.documentElement.clientHeight);
+  const height = viewport && viewport.scale === 1 ? Math.min(viewport.height, layoutHeight) : layoutHeight;
+  if (height > 0) playScreen.style.setProperty("--visible-height", `${height}px`);
+}
+
+window.addEventListener("blur", resetTouch);
+window.addEventListener("pagehide", resetTouch);
+window.addEventListener("pageshow", () => {
+  resetTouch();
+  renderControlMode();
+  syncPlayViewport();
+});
+window.addEventListener("resize", syncPlayViewport);
+window.visualViewport?.addEventListener("resize", syncPlayViewport);
+syncPlayViewport();
+
+playScreen.addEventListener("pointerdown", event => {
+  if (event.pointerType === "mouse" || !event.isPrimary || menuOpen || paused || phase !== "fall") return;
+  if (event.target.closest("button, select, input, .overlay")) return;
+  gesture = { id: event.pointerId, x: event.clientX, y: event.clientY };
+  playScreen.setPointerCapture(event.pointerId);
+});
+
+playScreen.addEventListener("pointerup", event => {
+  if (gesture?.id !== event.pointerId) return;
+  const dx = event.clientX - gesture.x;
+  const dy = event.clientY - gesture.y;
+  gesture = null;
+
+  const threshold = 14;
+  if (Math.max(Math.abs(dx), Math.abs(dy)) < threshold) command("cw");
+  else if (Math.abs(dx) > Math.abs(dy)) command(dx < 0 ? "left" : "right");
+  else if (dy >= threshold) command("down");
+});
+
+playScreen.addEventListener("lostpointercapture", event => {
+  if (gesture?.id === event.pointerId) gesture = null;
+});
+
+const keys = {
+  ArrowLeft: "left", ArrowRight: "right", ArrowDown: "down",
+  z: "ccw", x: "cw", ArrowUp: "cw"
+};
+window.addEventListener("keydown", event => {
+  if (menuOpen || event.target instanceof HTMLSelectElement || event.ctrlKey || event.metaKey || event.altKey) return;
+  const key = event.key.toLowerCase();
+  if ((key === "p" || key === "escape") && !event.repeat) {
+    togglePause();
+    return;
+  }
+  const action = keys[event.key] || keys[key];
+  if (!action || paused || phase !== "fall") return;
+  event.preventDefault();
+  if (!event.repeat || action === "down" || action === "left" || action === "right") command(action);
+});
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) {
+    resetTouch();
+    if (!menuOpen && !paused) togglePause();
+  } else {
+    if (audioContext) unlockAudio();
+    renderControlMode();
+    syncPlayViewport();
+  }
+});
+
+// A fresh gesture can resume audio after the browser interrupts it.
+document.addEventListener("pointerdown", unlockAudio);
+document.addEventListener("keydown", unlockAudio);
+
+const queenCanvas = byId("queen");
+const queenContext = queenCanvas.getContext("2d");
+const queenPanel = queenCanvas.closest(".queen");
+const queenReaction = byId("queen-reaction");
+let reactionTime = 0;
+let reactionDuration = 0;
+let reactionStrength = 0;
+
+function clearQueenReaction() {
+  reactionTime = 0;
+  queenPanel.classList.remove("reacting", "chain-reaction");
+  queenReaction.textContent = "";
+}
+
+function reactToClear() {
+  const chained = chain > 1;
+  reactionDuration = chained ? 1250 : 900;
+  reactionTime = reactionDuration;
+  reactionStrength = chained ? 1 : 0.6;
+  queenPanel.classList.add("reacting");
+  queenPanel.classList.toggle("chain-reaction", chained);
+  queenReaction.textContent = chained ? `Chain ×${chain}!` : "Match!";
+}
+
+const stillPortrait = matchMedia("(prefers-reduced-motion: reduce)");
+const tossDuration = 320;
+const capsuleToss = document.createElement("div");
+capsuleToss.id = "capsule-toss";
+capsuleToss.hidden = true;
+capsuleToss.setAttribute("aria-hidden", "true");
+document.body.append(capsuleToss);
+
+function drawCapsuleToss() {
+  capsuleToss.hidden = phase !== "toss" || menuOpen || paused || !capsule;
+  if (capsuleToss.hidden) return;
+
+  const queen = queenCanvas.getBoundingClientRect();
+  const target = cells[capsule.x].getBoundingClientRect();
+  const progress = Math.min(1, 1 - remaining / tossDuration);
+  const startX = queen.right - target.width;
+  const startY = queen.top + queen.height / 2;
+  const x = startX + (target.left - startX) * progress;
+  const y = startY + (target.top - startY) * progress - 24 * Math.sin(Math.PI * progress);
+  capsuleToss.style.width = `${2 * target.width}px`;
+  capsuleToss.style.height = `${target.height}px`;
+  capsuleToss.style.transform = `translate(${x}px, ${y}px)`;
+}
+
+const virusCanvas = document.createElement("canvas");
+virusCanvas.width = virusCanvas.height = 64;
+const virusContext = virusCanvas.getContext("2d");
+const virusIds = ["mother", "runner", "jelly"];
+const virusFrames = colors.map(() => []);
+let lastVirusFrame = -Infinity;
+let lastFrame = performance.now();
+function frame(now) {
+  const elapsed = Math.min(now - lastFrame, 50);
+  lastFrame = now;
+  if (lastVirusFrame === -Infinity || (!stillPortrait.matches && !paused && now - lastVirusFrame >= 125)) {
+    lastVirusFrame = now;
+    colors.forEach((color, index) => {
+      // Reuse a short animation loop instead of encoding new PNGs throughout a run.
+      const frameIndex = stillPortrait.matches ? 0 : Math.floor(now / 125) % 48;
+      const frames = virusFrames[index];
+      if (!frames[frameIndex]) {
+        virusContext.clearRect(0, 0, 64, 64);
+        virusCharacters.draw(virusContext, virusIds[index], 32, 32, 23, frameIndex / 8 + index);
+        frames[frameIndex] = `url("${virusCanvas.toDataURL()}")`;
+      }
+      document.documentElement.style.setProperty(`--virus-${color}`, frames[frameIndex]);
+    });
+  }
+  if (reactionTime > 0 && !menuOpen && !paused) {
+    reactionTime -= elapsed;
+    if (reactionTime <= 0) clearQueenReaction();
+  }
+  const excitement = reactionTime > 0 && !menuOpen && !stillPortrait.matches
+    ? reactionStrength * reactionTime / reactionDuration
+    : 0;
+  const bounce = Math.sin((reactionDuration - reactionTime) / 55) * excitement;
+  queenContext.clearRect(0, 0, queenCanvas.width, queenCanvas.height);
+  queenContext.save();
+  queenContext.translate(queenCanvas.width / 2, queenCanvas.height / 2 - bounce * 7);
+  drawQueen(queenContext, stillPortrait.matches ? 0 : now / 1000, 97 + bounce * 4, excitement);
+  queenContext.restore();
+
+  if (!document.hidden && (menuOpen || !paused)) updateMusic();
+
+  if (!menuOpen && !paused && ["toss", "fall", "flash", "settle"].includes(phase)) {
+    remaining -= elapsed;
+    if (remaining <= 0) {
+      if (phase === "toss") {
+        phase = "fall";
+        remaining = fallDelay();
+      } else if (phase === "fall") drop();
+      else if (phase === "flash") clearMatches();
+      else if (gravityStep()) remaining = 75;
+      else resolve();
+      render();
+    }
+  }
+  if (phase === "toss" || !capsuleToss.hidden) drawCapsuleToss();
+  requestAnimationFrame(frame);
+}
+// ---------- Level 20 surprise video: "The Great Escape" ----------
+// Mother Blob bursts out of her tank and flees; bonus chambers 21-25 light up. Drawn live on a canvas.
+const surpriseVideo = (() => {
+  const W = 640, H = 360, DUR = 9.5, END_AT = 6.4;
+  const RED = "#ff5d7a", GOLD = "#ffd25d", CYAN = "#4fd1ff", MINT = "#5dff9b", VIOLET = "#c77dff";
+  const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
+  const seg = (t, a, b) => clamp((t - a) / (b - a));
+  const ease = p => 1 - (1 - clamp(p)) ** 3;
+  const easeIn = p => clamp(p) ** 2;
+  const pop = p => { p = clamp(p); return p === 0 ? 0 : 1 + 2.2 * (p - 1) ** 3 + 1.2 * (p - 1) ** 2; };
+  function rng(seed) { return () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646; }
+  
+  function labBg(c) {
+    const g = c.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, "#16224a"); g.addColorStop(1, "#070b16");
+    c.fillStyle = g; c.fillRect(0, 0, W, H);
+    c.strokeStyle = "rgba(79,209,255,0.05)"; c.lineWidth = 1;
+    for (let x = 20; x < W; x += 40) { c.beginPath(); c.moveTo(x, 0); c.lineTo(x, 300); c.stroke(); }
+    c.fillStyle = "#0b1226"; c.fillRect(0, 300, W, 60);
+    c.strokeStyle = "rgba(79,209,255,0.45)"; c.beginPath(); c.moveTo(0, 300.5); c.lineTo(W, 300.5); c.stroke();
+    c.strokeStyle = "#22345e"; c.lineWidth = 8; c.beginPath(); c.moveTo(0, 30); c.lineTo(W, 30); c.stroke();
+  }
+  function pill(c, x, y, r, rot, a, b) {
+    c.save(); c.translate(x, y); c.rotate(rot);
+    c.fillStyle = a; c.beginPath(); c.roundRect(-2 * r, -r, 2 * r, 2 * r, [r, 0, 0, r]); c.fill();
+    c.fillStyle = b; c.beginPath(); c.roundRect(0, -r, 2 * r, 2 * r, [0, r, r, 0]); c.fill();
+    c.fillStyle = "rgba(255,255,255,0.35)"; c.beginPath(); c.ellipse(-r * 0.6, -r * 0.45, r * 0.9, r * 0.25, 0, 0, TAU); c.fill();
+    c.restore();
+  }
+  const PILL_COLORS = [RED, GOLD, CYAN];
+  function tankPills(c, x, y, w) {
+    const set = [[0, 0, 1], [1, 2, 2], [2, 1, 0], [0, 2, 1], [1, 0, 2]];
+    set.forEach(([a, b], i) => pill(c, x + 22 + (i % 3) * 40, y - 10 - Math.floor(i / 3) * 20, 9, 0, PILL_COLORS[a], PILL_COLORS[b]));
+  }
+  function tankGlass(c, x, y, w, h, front) {
+    c.save();
+    if (!front) { c.fillStyle = "rgba(79,209,255,0.07)"; c.beginPath(); c.roundRect(x, y, w, h, 12); c.fill(); }
+    else {
+      c.strokeStyle = "rgba(79,209,255,0.7)"; c.lineWidth = 3; c.beginPath(); c.roundRect(x, y, w, h, 12); c.stroke();
+      c.fillStyle = "rgba(255,255,255,0.08)"; c.fillRect(x + 10, y + 12, 8, h - 24);
+    }
+    c.restore();
+  }
+  function queen(c, x, y, s, t, exc = 0, rot = 0, extra) {
+    c.save(); c.translate(x, y); c.rotate(rot); drawQueen(c, t, s, exc); if (extra) extra(c, s); c.restore();
+  }
+  function virus(c, id, x, y, s, t, hop = 0, tilt = 0) { virusCharacters.draw(c, id, x, y, s, t, hop, tilt); }
+  function text(c, str, x, y, size, color = "#fff", alpha = 1, glow = CYAN, weight = 800) {
+    if (alpha <= 0) return;
+    c.save(); c.globalAlpha = clamp(alpha); c.font = `${weight} ${size}px system-ui, sans-serif`;
+    c.textAlign = "center"; c.textBaseline = "middle"; c.shadowColor = glow; c.shadowBlur = 16;
+    c.fillStyle = color; c.fillText(str, x, y); c.restore();
+  }
+  function caption(c, t, str = "LEVEL 20 CLEARED") {
+    const a = seg(t, 0.15, 0.5) * (1 - seg(t, 1.3, 1.7));
+    text(c, str, W / 2, 70, 34, "#fff", a, MINT);
+  }
+  function bubble(c, x, y, str, alpha, tailLeft = true) {
+    if (alpha <= 0) return;
+    c.save(); c.globalAlpha = clamp(alpha); c.font = "800 17px system-ui, sans-serif";
+    const w = c.measureText(str).width + 26, h = 36, bx = tailLeft ? x : x - w;
+    c.fillStyle = "#f4f7ff"; c.beginPath(); c.roundRect(bx, y - h, w, h, 12); c.fill();
+    c.beginPath(); c.moveTo(x + (tailLeft ? 14 : -14), y - 2); c.lineTo(x + (tailLeft ? 4 : -4), y + 12); c.lineTo(x + (tailLeft ? 30 : -30), y - 2); c.fill();
+    c.fillStyle = "#121a33"; c.textBaseline = "middle"; c.fillText(str, bx + 13, y - h / 2 + 1);
+    c.restore();
+  }
+  
+  // Shared ending: five bonus chambers light up one by one (lt = seconds into the ending; < 0 = still locked).
+  const TUBE_COLORS = [MINT, CYAN, GOLD, VIOLET, RED];
+  const TUBE_IDS = ["runner", "jelly", "mother", "runner", "jelly"];
+  function endCard(c, lt, t, opts = {}) {
+    if (!opts.noDim) { c.fillStyle = `rgba(5,8,18,${0.82 * ease(seg(lt, 0, 0.4))})`; c.fillRect(0, 0, W, H); }
+    const ids = opts.lastId ? [...TUBE_IDS.slice(0, 4), opts.lastId] : TUBE_IDS;
+    for (let i = 0; i < 5; i++) {
+      const x = 128 + i * 96, top = 140, h = 120, a = 0.35 + i * 0.28, p = seg(lt, a, a + 0.3), on = p > 0;
+      const col = TUBE_COLORS[i];
+      c.save();
+      c.fillStyle = "#0b1226"; c.beginPath(); c.roundRect(x - 32, top, 64, h, 16); c.fill();
+      if (on) {
+        const lv = ease(p) * (h - 16);
+        c.save(); c.beginPath(); c.roundRect(x - 32, top, 64, h, 16); c.clip();
+        c.globalAlpha = 0.32; c.fillStyle = col; c.fillRect(x - 32, top + h - lv, 64, lv); c.restore();
+        virus(c, ids[i], x, top + h - 44 + Math.sin(t * 3 + i) * 4, 19 * pop(p), t + i);
+      } else text(c, "?", x, top + h / 2, 34, "#3a4b78", 1, "transparent");
+      c.strokeStyle = on ? col : "#2a3a66"; c.lineWidth = 3; c.shadowColor = col; c.shadowBlur = on ? 18 : 0;
+      c.beginPath(); c.roundRect(x - 32, top, 64, h, 16); c.stroke();
+      c.restore();
+      c.fillStyle = "#22345e"; c.fillRect(x - 38, top - 10, 76, 12); c.fillRect(x - 38, top + h - 2, 76, 12);
+      text(c, String(21 + i), x, top + h + 34, 24 * (on ? pop(p) : 1), on ? "#fff" : "#3a4b78", 1, on ? col : "transparent");
+      if (p > 0 && p < 1) { c.save(); c.globalAlpha = 1 - p; c.strokeStyle = col; c.lineWidth = 4; c.beginPath(); c.arc(x, top + h / 2, 40 + p * 50, 0, TAU); c.stroke(); c.restore(); }
+    }
+    if (lt >= 0) {
+      if (opts.kicker) text(c, opts.kicker, W / 2, 50, 15, CYAN, seg(lt, 0.1, 0.4), CYAN, 700);
+      const s = pop(seg(lt, 0.15, 0.55));
+      c.save(); c.translate(W / 2, 88); c.scale(s, s); text(c, "BONUS LEVELS UNLOCKED", 0, 0, 34, "#fff", 1, MINT); c.restore();
+      text(c, "Pick them from the Start level menu", W / 2, 330, 15, "#c3cdee", seg(lt, 2.1, 2.5), "transparent", 600);
+    }
+  }
+  
+  // ---------- A: The Great Escape ----------
+  const shardRng = rng(7), SHARDS = Array.from({ length: 22 }, () => ({ a: shardRng() * TAU, v: 120 + shardRng() * 260, spin: (shardRng() - 0.5) * 12, s: 6 + shardRng() * 12 }));
+  const CRACKS = [[[400, 120], [420, 150], [412, 180], [436, 210]], [[420, 150], [450, 160]], [[380, 200], [366, 232], [380, 260]], [[412, 180], [390, 196]], [[436, 210], [452, 250], [446, 280]]];
+  function sceneA(c, t) {
+    labBg(c);
+    const tx = 340, ty = 70, tw = 150, th = 228, cx = tx + tw / 2;
+    const grow = ease(seg(t, 1.2, 3));
+    const shake = t > 1.2 && t < 3 ? Math.sin(t * 60) * 3 * grow : 0;
+    if (t < 3) {
+      tankGlass(c, tx, ty, tw, th, false); tankPills(c, tx, ty + th, tw);
+      const s = 26 + grow * 42;
+      virus(c, "mother", cx + shake, ty + th - 30 - s * 0.65, s, t);
+      tankGlass(c, tx, ty, tw, th, true);
+      c.save(); c.strokeStyle = "rgba(230,245,255,0.9)"; c.lineWidth = 2;
+      CRACKS.forEach((line, i) => { if (grow > i / CRACKS.length) { c.beginPath(); line.forEach(([x, y], k) => k ? c.lineTo(x, y) : c.moveTo(x, y)); c.stroke(); } });
+      c.restore();
+    } else {
+      const k = t - 3;
+      c.strokeStyle = "rgba(79,209,255,0.6)"; c.lineWidth = 3;
+      c.beginPath(); c.moveTo(tx, ty + th - 50); c.lineTo(tx, ty + th); c.lineTo(tx + tw, ty + th); c.lineTo(tx + tw, ty + th - 70); c.stroke();
+      SHARDS.forEach(sh => {
+        const x = cx + Math.cos(sh.a) * sh.v * k, y = ty + th / 2 + Math.sin(sh.a) * sh.v * k + 300 * k * k;
+        if (y > 300) return;
+        c.save(); c.translate(x, y); c.rotate(sh.spin * k); c.globalAlpha = clamp(1.6 - k);
+        c.fillStyle = "rgba(180,235,255,0.75)"; poly(c, [[0, -sh.s], [sh.s * 0.6, sh.s * 0.5], [-sh.s * 0.5, sh.s * 0.3]]); c.fill(); c.restore();
+      });
+      const run = easeIn(seg(t, 3.3, 5.8)), bx = cx + run * 420, hop = Math.abs(Math.sin(k * 9)) * 34 * (k > 0.3 ? 1 : 0);
+      c.fillStyle = "rgba(255,93,122,0.35)";
+      for (let gx = cx; gx < Math.min(bx, W); gx += 46) { c.beginPath(); c.ellipse(gx, 302, 14, 4, 0, 0, TAU); c.fill(); }
+      virus(c, "mother", bx, 250, 60, t * 2, hop, Math.sin(k * 9) * 0.15);
+    }
+    const qx = 130 + ease(seg(t, 4.4, 6.2)) * 210, qShake = t > 3 && t < 4.4 ? Math.sin(t * 50) * 3 : 0;
+    queen(c, qx + qShake, 232, 48, t * (t > 3 ? 2.2 : 1), t > 3 ? 1 : 0.2, t > 4.4 ? 0.12 : 0);
+    if (t > 2.95 && t < 3.25) { c.fillStyle = `rgba(255,255,255,${0.7 * (1 - seg(t, 2.95, 3.25))})`; c.fillRect(0, 0, W, H); }
+    bubble(c, 170, 150, "Hey! Back in your tank!", seg(t, 3.3, 3.5) * (1 - seg(t, 5.6, 5.9)));
+    caption(c, t);
+    if (t > END_AT) endCard(c, t - END_AT, t, { kicker: "SHE ESCAPED INTO THE BONUS LABS", lastId: "mother" });
+  }
+
+  const root = byId("surprise"), canvas = byId("surprise-canvas"), skip = byId("surprise-skip"), ctx = canvas.getContext("2d");
+  let raf = 0, onDone = null;
+  function sound() {
+    if (!byId("effects").checked) return;
+    unlockAudio();
+    [1.5, 2.1, 2.6].forEach(at => tone(41, at, 0.22, 0.12, "square"));
+    for (let i = 0; i < 8; i++) tone(102 - i * 2, 3 + i * 0.03, 0.12, 0.03, "square");
+    for (let i = 0; i < 9; i++) tone(i % 2 ? 62 : 57, 3.4 + i * 0.3, 0.16, 0.04, "sine");
+    [72, 76, 79].forEach((n, i) => tone(n, 0.15 + i * 0.15, 0.3, 0.05, "triangle"));
+    [72, 76, 79, 84, 88].forEach((n, i) => tone(n, END_AT + 0.35 + i * 0.28, 0.35, 0.06, "triangle"));
+    [72, 76, 79].forEach(n => tone(n, END_AT + 1.9, 1.1, 0.035, "sine"));
+  }
+  function close() {
+    cancelAnimationFrame(raf);
+    root.hidden = true;
+    window.removeEventListener("keydown", onKey, true);
+    const done = onDone; onDone = null;
+    if (done) done();
+  }
+  function onKey(event) {
+    event.stopPropagation();
+    if (event.key === "Enter" || event.key === " " || event.key === "Escape") { event.preventDefault(); close(); }
+  }
+  skip.addEventListener("click", close);
+  function play(done) {
+    onDone = done;
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    canvas.width = W * dpr; canvas.height = H * dpr;
+    root.hidden = false;
+    skip.focus({ preventScroll: true });
+    window.addEventListener("keydown", onKey, true);
+    sound();
+    const t0 = performance.now();
+    const frame = now => {
+      const t = Math.min((now - t0) / 1000, DUR);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, H); sceneA(ctx, t);
+      if (t < DUR) raf = requestAnimationFrame(frame); else close();
+    };
+    raf = requestAnimationFrame(frame);
+  }
+  return { play };
+})();
+
+showMenu(true);
+render();
+requestAnimationFrame(frame);
+
+// Catch any unhandled errors so the game doesn't silently freeze.
+window.addEventListener("error", (e) => {
+  e.preventDefault();
+  console.error("[DrAlien] Unhandled error:", e.error);
+});
+window.addEventListener("unhandledrejection", (e) => {
+  e.preventDefault();
+  console.error("[DrAlien] Unhandled rejection:", e.reason);
+});
+</script>
+</body>
+</html>

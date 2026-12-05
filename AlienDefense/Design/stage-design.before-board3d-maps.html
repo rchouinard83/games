@@ -1,0 +1,1077 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stage Designs</title>
+<style>
+  :root { --bg: #0b0f1a; --panel: #141a2b; --panel-2: #1c2440; --line: #2c3760; --text: #e6ecff; --muted: #8a94b8;
+    --accent: #4fd1ff; --good: #5dff9b; --bad: #ff5d7a; --gold: #ffd25d; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 1040px; margin: 0 auto; padding: 16px; }
+  h1 { font-size: 22px; margin: 4px 0 6px; }
+  h2 { font-size: 20px; margin: 30px 0 4px; }
+  .lead, .meta { color: var(--muted); font-size: 14px; line-height: 1.45; margin: 0 0 10px; }
+  .styles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+  .maps { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 10px; }
+  .card.pick { cursor: pointer; }
+  .card.sel { outline: 2px solid var(--accent); background: #18213d; }
+  .card canvas { width: 100%; display: block; border-radius: 8px; aspect-ratio: 10 / 15; }
+  .card .t { font-weight: 800; font-size: 15px; margin-top: 8px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .card .d { color: var(--muted); font-size: 12px; line-height: 1.35; margin-top: 3px; }
+  .card .s { font-size: 12px; margin-top: 4px; color: var(--text); }
+  .badge { font-size: 10px; font-weight: 800; letter-spacing: 0.06em; padding: 2px 7px; border-radius: 999px; }
+  .easy { background: rgba(93,255,155,0.15); color: var(--good); }
+  .medium { background: rgba(255,210,93,0.15); color: var(--gold); }
+  .hard { background: rgba(255,93,122,0.15); color: var(--bad); }
+  .new { background: rgba(79,209,255,0.15); color: var(--accent); }
+  .editor { display: grid; grid-template-columns: minmax(0, 360px) 1fr; gap: 16px; align-items: start; }
+  .editor canvas { width: 100%; aspect-ratio: 10 / 15; border-radius: 8px; touch-action: none; cursor: crosshair; display: block; }
+  .tools { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+  button { font: inherit; color: var(--text); background: var(--panel-2); border: 1px solid var(--line); border-radius: 10px;
+    padding: 8px 12px; font-weight: 700; cursor: pointer; }
+  button.on { outline: 2px solid var(--accent); background: #243058; }
+  .status { font-size: 15px; font-weight: 800; margin: 8px 0; }
+  .status.ok { color: var(--good); } .status.bad { color: var(--bad); }
+  ul { color: var(--muted); font-size: 13px; line-height: 1.5; padding-left: 18px; margin: 6px 0; }
+  .markers { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; margin-bottom: 8px; }
+  .markers.icons { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .markers .card { padding: 7px; }
+  .markers .card canvas { aspect-ratio: 3 / 1; border-radius: 6px; }
+  .markers .card .t { font-size: 13px; margin-top: 5px; }
+  .markers .card .d { font-size: 11px; margin-top: 1px; }
+  .markers.looks .card canvas { aspect-ratio: 10 / 6; }
+  .rowlabel { font-size: 12px; font-weight: 800; color: var(--muted); letter-spacing: 0.06em; text-transform: uppercase; margin: 10px 0 5px; }
+  @media (max-width: 760px) {
+    .markers { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .markers.icons { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .styles { grid-template-columns: repeat(2, 1fr); }
+    .maps { grid-template-columns: repeat(2, 1fr); }
+    .editor { grid-template-columns: 1fr; }
+  }
+  #basePreview, #portalPreview, #boardPreview { display: grid; gap: 10px; }
+  .b3Row { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 10px; }
+  .b3Row h3 { margin: 0 0 6px; font-size: 15px; } .b3Pair { display: flex; gap: 12px; flex-wrap: wrap; }
+  .b3Pair figure { margin: 0; } .b3Pair figcaption { color: var(--muted); font-size: 11px; margin-top: 3px; text-align: center; }
+  .b3Pair canvas { display: block; border-radius: 8px; max-width: 100%; }
+  .ppRow { display: grid; grid-template-columns: 120px repeat(3, minmax(0, 150px)) auto; gap: 10px; align-items: center; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 10px; }
+  .ppRow h3 { margin: 0; font-size: 15px; } .ppRow small { color: var(--muted); font-size: 12px; display: block; }
+  .ppRow figure { margin: 0; text-align: center; } .ppRow figcaption { color: var(--muted); font-size: 11px; margin-top: 3px; }
+  .ppRow canvas { display: block; width: 100%; aspect-ratio: 1; border-radius: 10px; }
+  .ppRow .bpGame canvas, .bpRow .bpGame canvas { width: 120px; height: 120px; aspect-ratio: auto; margin: 0 auto; }
+  @media (max-width: 760px) { .ppRow { grid-template-columns: repeat(3, 1fr); } .ppRow > div:first-child, .ppRow .bpGame { grid-column: 1 / -1; } }
+  .bpRow { display: grid; grid-template-columns: 120px 1.3fr 2.4fr auto; gap: 10px; align-items: center; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 10px; }
+  .bpRow h3 { margin: 0; font-size: 15px; } .bpRow small { color: var(--muted); font-size: 12px; display: block; }
+  .bpRow figure { margin: 0; text-align: center; } .bpRow figcaption { color: var(--muted); font-size: 11px; margin-top: 3px; }
+  .bpRow canvas { display: block; width: 100%; aspect-ratio: 1; border-radius: 10px; }
+  .bpStates { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+  .bpPair { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .bpGame canvas { width: 120px; height: 120px; aspect-ratio: auto; }
+  @media (max-width: 760px) { .bpRow { grid-template-columns: 1fr; } .bpGame canvas { margin: 0 auto; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Alien Defense: stage designs</h1>
+  <p class="lead">Review the five playable layouts for each world. The game picks one at random when you deploy or retry.</p>
+
+  <h2>0 · Markers: colours and icons</h2>
+  <p class="meta">Each world has its own markers. Pick a world, then its colour scheme, portal, base and object-square style. In the schemes, blockers take the object colour, hazards take the portal colour and buildable scenery takes the base colour. Picks are remembered on this device.</p>
+  <div class="tools" id="worldTabs"></div>
+  <div class="rowlabel">Colour scheme</div>
+  <div class="markers" id="schemes"></div>
+  <div class="rowlabel">Portal icon (where the aliens come in)</div>
+  <div class="markers icons" id="portals"></div>
+  <div class="rowlabel">Base icon (what you defend)</div>
+  <div class="markers icons" id="bases"></div>
+  <div class="rowlabel">Object squares (rocks, buildings, hazards, scenery)</div>
+  <div class="markers icons" id="objects"></div>
+
+  <h2>0b · Bases: relay stations (preview)</h2>
+  <p class="meta">Each world's base redrawn in the three-quarter view, as the relay station you're guarding, in that world's base colour. Damage shows on the base itself: cracks at 60%, smoke and sparks at 30%, fire at 10%. A shield bubble flashes when an alien gets through (every few seconds here).</p>
+  <div id="basePreview"></div>
+
+  <h2>0c · Portals: where the aliens come in (preview)</h2>
+  <p class="meta">Each world's start icon redrawn in the three-quarter view, in that world's portal colour. It flares when an alien comes through (every few seconds here).</p>
+  <div id="portalPreview"></div>
+
+  <h2>0d · Board objects in 3D (preview)</h2>
+  <p class="meta">Obstacles get height (a raised top and a front face) but stay inside their own cells, so towers and aliens are never hidden. Earth's parks become flat lawn so they read as buildable; a tower is standing on one. Left: now. Right: 3D.</p>
+  <div id="boardPreview"></div>
+
+  <h2>1 · Campaign layouts</h2>
+  <div class="tools"><button id="zigBtn">Show example zig-zag</button></div>
+  <p class="meta">Dots show a shortest ground route before you build. "Show example zig-zag" places a ghost maze of towers (a wall on every other row, one gap each) to prove each layout can be zig-zagged. Each card lists the route length and the number of buildable cells. Ice cracks, debris, and parks are scenery you can build over. The portal and base use the markers you picked above.</p>
+  <div id="maps"></div>
+
+  <h2>2 · Alternate battlefield looks</h2>
+  <p class="meta">Tap a style to use it in the custom field editor below.</p>
+  <div class="styles" id="styles"></div>
+
+  <h2>3 · Custom field (working preview)</h2>
+  <p class="meta">How "Customize field" would work when starting a game. Choose a tool and tap or drag on the grid.</p>
+  <div class="editor">
+    <div><canvas id="ed"></canvas></div>
+    <div>
+      <div class="tools" id="tools"></div>
+      <div class="status" id="status"></div>
+      <ul>
+        <li><b>Rock</b> and <b>Water</b> block both walking and building.</li>
+        <li>The <b>portal</b> and <b>base</b> must sit on the edge of the field.</li>
+        <li>You can't save a field that walls the base off completely.</li>
+        <li>In the game you'd name it and save it, then pick it under New Game next to the set stages.</li>
+      </ul>
+      <div class="tools"><button id="loadBtn">Load Oort Gate · Layout 1</button><button id="clearBtn">Clear all</button></div>
+    </div>
+  </div>
+</main>
+
+<script src="stage-layouts.js"></script>
+<script>
+// Board objects with height: obstacles get a raised top and a front face, but stay inside their own
+// cells, so towers and aliens (drawn afterwards) are never hidden. Buildable scenery stays flat.
+// Needs from stage-layouts / the game: THEMES, hash2, lump, rrc, TAU0, COLS.
+const BOARD3D = (() => {
+  const H = { earth: 0.36, earthGreen: 0.36, earthHome: 0.32, earthNeon: 0.38, mars: 0.3 }; // wall height per theme (cells)
+  const lin = (c, x0, y0, x1, y1, a, b) => { const g = c.createLinearGradient(x0, y0, x1, y1); g.addColorStop(0, a); g.addColorStop(1, b); return g; };
+
+  // raised block: the theme's own art squashed into the top, a front face below it
+  function extrude(c, x0, y, n, h, drawTop, front) {
+    c.fillStyle = "rgba(0,0,0,0.35)"; c.fillRect(x0 + 0.06, y + 1 - 0.06, n - 0.06, 0.06); // contact shadow on the ground edge
+    c.save(); c.beginPath(); c.rect(x0, y, n, 1 - h); c.clip();
+    c.translate(x0, y); c.scale(1, 1 - h); c.translate(-x0, -y); drawTop(); c.restore();
+    c.save(); c.beginPath(); c.rect(x0 + 0.04, y + 1 - h - 0.02, n - 0.08, h - 0.02); c.clip(); front(x0 + 0.04, y + 1 - h - 0.02, n - 0.08, h - 0.02); c.restore();
+    c.strokeStyle = "#070a12"; c.lineWidth = 0.03; c.strokeRect(x0 + 0.04, y + 1 - h - 0.02, n - 0.08, h - 0.02);
+    c.strokeStyle = "rgba(255,255,255,0.14)"; c.lineWidth = 0.02; c.beginPath(); c.moveTo(x0 + 0.06, y + 1 - h - 0.01); c.lineTo(x0 + n - 0.06, y + 1 - h - 0.01); c.stroke();
+  }
+  // ---- fronts ----
+  function facade(c, x, y, w, h, x0, row, theme) { // a building's front wall: windows, some lit, vines on the ruined look
+    const wall = theme === "earthNeon" ? ["#2a3048", "#141826"] : theme === "earthHome" ? ["#c8b89a", "#8a7a62"] : ["#6a7266", "#3a4038"];
+    c.fillStyle = lin(c, x, y, x, y + h, wall[0], wall[1]); c.fillRect(x, y, w, h);
+    const cells = Math.round(w + 0.08);
+    for (let k = 0; k < cells; k++) for (const wx of [0.18, 0.56]) {
+      const lit = hash2(x0 + k, row, 610 + wx * 10) < (theme === "earthNeon" ? 0.55 : 0.22);
+      c.fillStyle = lit ? (theme === "earthNeon" ? "#ffd27a" : "#e6c27a") : (theme === "earthHome" ? "#4a5a6a" : "#141a20");
+      c.fillRect(x + k + wx, y + h * 0.22, 0.24, h * 0.42);
+      if (!lit && theme === "earthGreen" && hash2(x0 + k, row, 630 + wx) < 0.4) { c.strokeStyle = "rgba(0,0,0,0.6)"; c.lineWidth = 0.012; c.beginPath(); c.moveTo(x + k + wx, y + h * 0.22); c.lineTo(x + k + wx + 0.24, y + h * 0.64); c.stroke(); } // broken pane
+    }
+    if (theme === "earthGreen") for (let k = 0; k < cells * 2; k++) { const vx = x + 0.1 + (w - 0.2) * hash2(x0, row, 650 + k), vl = h * (0.3 + 0.6 * hash2(x0, row, 670 + k)); // hanging vines
+      c.strokeStyle = "#4f8a3e"; c.lineWidth = 0.035; c.beginPath(); c.moveTo(vx, y); c.quadraticCurveTo(vx + 0.03, y + vl * 0.5, vx - 0.01, y + vl); c.stroke(); }
+    c.fillStyle = "rgba(0,0,0,0.25)"; c.fillRect(x, y + h - 0.04, w, 0.04);
+  }
+  function strata(c, x, y, w, h, x0, row) { // canyon rock face with layered bands
+    c.fillStyle = lin(c, x, y, x, y + h, "#9a4a2e", "#4a1c10"); c.fillRect(x, y, w, h);
+    c.strokeStyle = "rgba(40,12,6,0.55)"; c.lineWidth = 0.02;
+    for (let k = 1; k < 3; k++) { c.beginPath(); for (let xx = 0; xx <= w + 0.01; xx += 0.1) c.lineTo(x + xx, y + h * k / 3 + Math.sin((x0 + xx) * 7 + k) * 0.015); c.stroke(); }
+    c.fillStyle = "rgba(255,190,150,0.12)"; c.fillRect(x, y, w, 0.03);
+  }
+  // ---- boulders: a dark underside under a lit top, all inside the cell ----
+  function boulder(c, x, y, k, rx, ry, top, under, ridge) {
+    c.fillStyle = "rgba(0,0,0,0.38)"; c.beginPath(); c.ellipse(x + 0.55, y + 0.86, rx * 0.95, 0.11, 0, 0, TAU0); c.fill();
+    c.fillStyle = under; lump(c, x, y + 0.1, k, rx, ry * 0.92); c.fill();
+    c.strokeStyle = "#070a12"; c.lineWidth = 0.03; c.stroke();
+    c.fillStyle = top; lump(c, x, y - 0.03, k, rx, ry * 0.9); c.fill(); c.stroke();
+    if (ridge) ridge();
+  }
+  return {
+    // draw one obstacle run (n cells from x0 on row y) for a theme key; returns false if the theme has no 3D version
+    obstacle(c, themeKey, x0, y, n) {
+      const T = THEMES[themeKey];
+      if (themeKey.startsWith("earth") && T.rockRun) { extrude(c, x0, y, n, H[themeKey] ?? 0.36, () => T.rockRun(c, x0, y, n), (x, yy, w, h) => facade(c, x, yy, w, h, x0, y, themeKey)); return true; }
+      if (themeKey === "mars") { for (let k = 0; k < n; k++) extrude(c, x0 + k, y, 1, H.mars, () => T.rock(c, x0 + k, y), (x, yy, w, h) => strata(c, x, yy, w, h, x0 + k, y)); return true; }
+      if (themeKey === "ice") { for (let k = 0; k < n; k++) { const x = x0 + k;
+        boulder(c, x, y, 0, 0.42, 0.36, lin(c, x, y, x + 1, y + 1, "#eef6ff", "#5a80ae"), "#2a3e5c", () => { c.strokeStyle = "rgba(255,255,255,0.55)"; c.lineWidth = 0.03; c.beginPath(); c.moveTo(x + 0.28, y + 0.3); c.lineTo(x + 0.5, y + 0.44); c.lineTo(x + 0.7, y + 0.33); c.stroke(); }); } return true; }
+      if (themeKey === "jupiter") { for (let k = 0; k < n; k++) { const x = x0 + k;
+        boulder(c, x, y, 3, 0.41, 0.35, lin(c, x, y, x + 1, y + 1, "#b4bdcc", "#4e566a"), "#262b38", () => { for (let j = 0; j < 2; j++) { const cx = x + 0.38 + 0.26 * hash2(x, y, j + 40), cy = y + 0.3 + 0.16 * hash2(x, y, j + 44);
+          c.fillStyle = "rgba(25,28,40,0.5)"; c.beginPath(); c.ellipse(cx, cy, 0.07, 0.05, 0, 0, TAU0); c.fill(); } }); } return true; }
+      return false;
+    },
+    // Earth's buildable parks: flat, mown lawn with a flowerbed, so it clearly reads as ground you can build on
+    lawn(c, x, y) {
+      c.save(); c.beginPath(); c.rect(x, y, 1, 1); c.clip();
+      c.fillStyle = "#2c4a2a"; c.fillRect(x, y, 1, 1);
+      for (let k = 0; k < 4; k++) if (k % 2) { c.fillStyle = "rgba(150,200,110,0.08)"; c.fillRect(x + k * 0.25, y, 0.25, 1); } // mow stripes
+      c.strokeStyle = "rgba(200,190,150,0.35)"; c.lineWidth = 0.05; c.strokeRect(x + 0.03, y + 0.03, 0.94, 0.94); // path edging
+      if (hash2(x, y, 700) < 0.6) { const fx = x + 0.3 + 0.4 * hash2(x, y, 701), fy = y + 0.3 + 0.4 * hash2(x, y, 702);
+        c.fillStyle = "#5a3e2a"; c.beginPath(); c.ellipse(fx, fy, 0.16, 0.1, 0, 0, TAU0); c.fill();
+        for (let k = 0; k < 6; k++) { c.fillStyle = ["#ffd25d", "#ff8bd0", "#ffffff"][k % 3]; c.beginPath(); c.arc(fx - 0.11 + 0.045 * k, fy - 0.02 + (k % 2) * 0.04, 0.025, 0, TAU0); c.fill(); } }
+      c.restore();
+    },
+  };
+})();
+</script>
+<script src="tower-quarter.js"></script>
+<script>
+"use strict";
+const TAU = Math.PI * 2;
+const sample = variantMap(0, FIRST_CURRENT_VARIANT);
+const empty = { rows: Array.from({ length: ROWS }, (_, y) =>
+  Array.from({ length: COLS }, (_, x) => {
+    if (x === sample.entry.x && y === sample.entry.y) return "S";
+    if (x === sample.exit.x && y === sample.exit.y) return "E";
+    return ".";
+  }).join("")) };
+
+function layoutGrid(map) {
+  const cells = Array(COLS * ROWS).fill(".");
+  for (const [x, y] of map.rocks) cells[y * COLS + x] = "#";
+  for (const [x, y] of map.hazards) cells[y * COLS + x] = "~";
+  return { cells, entries: [map.entry], exit: map.exit, scenery: map.scenery };
+}
+
+// ---------------- map helpers ----------------
+function parse(m) {
+  const g = { cells: [], entries: [], exit: null };
+  m.rows.forEach((row, y) => {
+    if (row.length !== COLS) console.warn(m.name, "row", y, "has", row.length, "cells");
+    for (let x = 0; x < COLS; x++) {
+      const ch = row[x] || ".";
+      g.cells.push(ch === "#" ? "#" : ch === "~" ? "~" : ".");
+      if (ch === "S") g.entries.push({ x, y });
+      if (ch === "E") g.exit = { x, y };
+    }
+  });
+  return g;
+}
+const at = (g, x, y) => g.cells[y * COLS + x];
+function bfs(g) { // distance from the base to every open cell
+  const d = new Int32Array(COLS * ROWS).fill(-1);
+  if (!g.exit) return d;
+  const q = [g.exit.y * COLS + g.exit.x]; d[q[0]] = 0;
+  for (let h = 0; h < q.length; h++) {
+    const i = q[h], x = i % COLS, y = (i / COLS) | 0;
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const nx = x + dx, ny = y + dy;
+      if (nx < 0 || ny < 0 || nx >= COLS || ny >= ROWS) continue;
+      const j = ny * COLS + nx;
+      if (d[j] !== -1 || g.cells[j] !== ".") continue;
+      d[j] = d[i] + 1; q.push(j);
+    }
+  }
+  return d;
+}
+// clean zig-zag: a wall of towers on every other row, one gap per wall, gaps chosen to make the longest route
+const zigCache = new WeakMap();
+function zigFor(g) {
+  if (zigCache.has(g)) return zigCache.get(g);
+  const s0 = g.entries[0].y * COLS + g.entries[0].x, e0 = g.exit.y * COLS + g.exit.x, open = i => g.cells[i] === ".";
+  const routeLen = cells => { const d = bfs({ ...g, cells }); return d[s0]; };
+  let best = { len: -1, towers: [] };
+  for (const par of [0, 1]) {
+    const rows = []; for (let y = 1; y < ROWS - 1; y++) if (y % 2 === par) rows.push(y);
+    const build = gp => { const cells = g.cells.slice(); rows.forEach((y, i) => { if (gp[i] === -99) return;
+      for (let x = 0; x < COLS; x++) { const c = y * COLS + x; if (x !== gp[i] && open(c) && c !== s0 && c !== e0) cells[c] = "T"; } }); return cells; };
+    for (const flip of [0, 1]) {
+      const gp = rows.map((y, i) => { const right = (i % 2 === 0) !== !!flip; for (let k = 0; k < COLS; k++) { const x = right ? COLS - 1 - k : k; if (open(y * COLS + x)) return x; } return 0; });
+      let cur = routeLen(build(gp));
+      for (let pass = 0; pass < 6; pass++) { let imp = false;
+        for (let i = 0; i < rows.length; i++) for (let x = -1; x < COLS; x++) {
+          const old = gp[i]; gp[i] = x === -1 ? -99 : x; const v = routeLen(build(gp));
+          if (v > cur) { cur = v; imp = true; } else gp[i] = old; }
+        if (!imp) break; }
+      if (cur > best.len) { const cells = build(gp); best = { len: cur, cells, towers: cells.reduce((a, ch, i) => ch === "T" ? (a.push(i), a) : a, []) }; }
+    }
+  }
+  zigCache.set(g, best); return best;
+}
+let SHOW_ZIG = false;
+function stats(g) {
+  const d = bfs(g);
+  const routes = g.entries.map(e => d[e.y * COLS + e.x]);
+  const open = g.cells.filter(c => c === ".").length - g.entries.length - (g.exit ? 1 : 0);
+  return { d, routes, open, ok: g.exit && g.entries.length && routes.every(r => r >= 0) };
+}
+function hash(x, y, k = 0) { const n = Math.sin(x * 127.1 + y * 311.7 + k * 74.7) * 43758.5453; return n - Math.floor(n); }
+
+// ---------------- ground styles ----------------
+const STYLES = [
+  { id: "neon", name: "Neon Grid", desc: "Today's look: clean, dark and high-contrast.",
+    ground(c, W, H) { c.fillStyle = "#0f1424"; c.fillRect(0, 0, W, H); },
+    grid: "rgba(120,140,200,0.10)",
+    rock(c, x, y, s) {
+      c.fillStyle = "#2a3048"; rr(c, x + s * 0.04, y + s * 0.04, s * 0.92, s * 0.92, s * 0.25); c.fill();
+      c.fillStyle = "#353c58"; rr(c, x + s * 0.18, y + s * 0.14, s * 0.45, s * 0.35, s * 0.15); c.fill();
+    },
+    water(c, x, y, s, t) {
+      c.fillStyle = "#10264a"; c.fillRect(x, y, s, s);
+      c.strokeStyle = "rgba(122,184,255,0.35)"; c.lineWidth = s * 0.05;
+      for (const k of [0.35, 0.7]) { c.beginPath(); c.moveTo(x + s * 0.1, y + s * k); c.quadraticCurveTo(x + s * 0.3, y + s * (k - 0.1), x + s * 0.5, y + s * k); c.quadraticCurveTo(x + s * 0.7, y + s * (k + 0.1), x + s * 0.9, y + s * k); c.stroke(); }
+    } },
+  { id: "lunar", name: "Lunar Outpost", desc: "Grey moon dust, craters and boulders.",
+    ground(c, W, H, s) {
+      c.fillStyle = "#24272f"; c.fillRect(0, 0, W, H);
+      for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) {
+        for (let k = 0; k < 3; k++) { c.fillStyle = hash(x, y, k) > 0.5 ? "#2d3039" : "#1e2128";
+          c.beginPath(); c.arc((x + hash(x, y, k + 3)) * s, (y + hash(x, y, k + 6)) * s, s * (0.04 + 0.05 * hash(x, y, k + 9)), 0, TAU); c.fill(); }
+        if (hash(x, y, 20) < 0.09) { const cx = (x + 0.5) * s, cy = (y + 0.5) * s, r = s * (0.25 + 0.15 * hash(x, y, 21));
+          c.fillStyle = "#1a1c22"; c.beginPath(); c.ellipse(cx, cy, r, r * 0.8, 0, 0, TAU); c.fill();
+          c.strokeStyle = "#3a3e48"; c.lineWidth = s * 0.05; c.beginPath(); c.ellipse(cx, cy, r, r * 0.8, 0, Math.PI * 0.9, Math.PI * 2.1); c.stroke(); }
+      }
+    },
+    grid: "rgba(255,255,255,0.05)",
+    rock(c, x, y, s, t, gx, gy) {
+      c.fillStyle = "rgba(0,0,0,0.35)"; c.beginPath(); c.ellipse(x + s * 0.55, y + s * 0.8, s * 0.42, s * 0.14, 0, 0, TAU); c.fill();
+      const g = c.createLinearGradient(x, y, x + s, y + s); g.addColorStop(0, "#9aa0ad"); g.addColorStop(1, "#464a55");
+      c.fillStyle = g; c.beginPath();
+      for (let k = 0; k < 8; k++) { const a = k / 8 * TAU, r = s * (0.36 + 0.1 * hash(gx, gy, k)); c.lineTo(x + s / 2 + Math.cos(a) * r, y + s / 2 + Math.sin(a) * r * 0.85); }
+      c.closePath(); c.fill();
+      c.fillStyle = "rgba(255,255,255,0.18)"; c.beginPath(); c.ellipse(x + s * 0.4, y + s * 0.35, s * 0.12, s * 0.07, -0.5, 0, TAU); c.fill();
+    },
+    water(c, x, y, s) { // a deep chasm
+      c.fillStyle = "#07080b"; c.fillRect(x, y, s, s);
+      c.strokeStyle = "#3a3f4a"; c.lineWidth = s * 0.04; c.beginPath(); c.moveTo(x, y + s * 0.15); c.lineTo(x + s, y + s * 0.15); c.stroke();
+    } },
+  { id: "jungle", name: "Alien Jungle", desc: "Dark moss, glowing spores and purple crystal clusters.",
+    ground(c, W, H, s) {
+      c.fillStyle = "#0f1f1c"; c.fillRect(0, 0, W, H);
+      for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) {
+        if (hash(x, y, 1) < 0.35) { c.fillStyle = "#13291f"; c.beginPath(); c.ellipse((x + 0.5) * s, (y + 0.5) * s, s * 0.6, s * 0.45, hash(x, y, 2) * 3, 0, TAU); c.fill(); }
+        if (hash(x, y, 3) < 0.25) { c.fillStyle = hash(x, y, 4) > 0.5 ? "rgba(61,255,196,0.55)" : "rgba(199,139,255,0.55)";
+          c.beginPath(); c.arc((x + hash(x, y, 5)) * s, (y + hash(x, y, 6)) * s, s * 0.05, 0, TAU); c.fill(); }
+      }
+    },
+    grid: "rgba(120,255,200,0.06)",
+    rock(c, x, y, s, t, gx, gy) {
+      c.fillStyle = "rgba(0,0,0,0.35)"; c.beginPath(); c.ellipse(x + s * 0.5, y + s * 0.85, s * 0.38, s * 0.12, 0, 0, TAU); c.fill();
+      const shards = [[0.5, 0.9, 0.18, 0.75], [0.3, 0.9, 0.12, 0.5], [0.72, 0.9, 0.12, 0.55]];
+      shards.forEach(([bx, by, w, h], k) => {
+        const g = c.createLinearGradient(x, y + s * (by - h), x, y + s * by);
+        g.addColorStop(0, "#e2ccff"); g.addColorStop(1, k === 0 ? "#6a3fd8" : "#4f2fa8");
+        c.fillStyle = g; c.beginPath();
+        c.moveTo(x + s * (bx - w), y + s * by); c.lineTo(x + s * (bx - w * 0.6), y + s * (by - h * 0.7));
+        c.lineTo(x + s * (bx + (hash(gx, gy, k) - 0.5) * 0.1), y + s * (by - h)); c.lineTo(x + s * (bx + w * 0.6), y + s * (by - h * 0.7));
+        c.lineTo(x + s * (bx + w), y + s * by); c.closePath(); c.fill();
+      });
+    },
+    water(c, x, y, s, t, gx, gy) { // toxic goo
+      c.fillStyle = "#0b3a33"; c.fillRect(x, y, s, s);
+      c.fillStyle = "rgba(61,255,196,0.6)";
+      for (let k = 0; k < 2; k++) { c.beginPath(); c.arc(x + s * hash(gx, gy, k + 11), y + s * hash(gx, gy, k + 13), s * 0.07, 0, TAU); c.fill(); }
+    } },
+  { id: "desert", name: "Crash Site", desc: "Sand dunes, scrap wreckage and lava pits.",
+    ground(c, W, H, s) {
+      c.fillStyle = "#2b2115"; c.fillRect(0, 0, W, H);
+      c.strokeStyle = "#36291a"; c.lineWidth = s * 0.12;
+      for (let k = 0; k < ROWS * 1.4; k++) { const y0 = k * s * 0.75; c.beginPath(); c.moveTo(0, y0);
+        for (let x = 0; x <= W; x += s * 0.5) c.lineTo(x, y0 + Math.sin(x / s * 0.9 + k) * s * 0.15); c.stroke(); }
+    },
+    grid: "rgba(255,200,120,0.06)",
+    rock(c, x, y, s, t, gx, gy) { // scrap wreckage
+      c.fillStyle = "rgba(0,0,0,0.35)"; c.beginPath(); c.ellipse(x + s * 0.5, y + s * 0.82, s * 0.42, s * 0.13, 0, 0, TAU); c.fill();
+      for (let k = 0; k < 2; k++) {
+        c.save(); c.translate(x + s * (0.42 + 0.16 * k), y + s * (0.52 - 0.1 * k)); c.rotate((hash(gx, gy, k) - 0.5) * 1.2);
+        c.fillStyle = k ? "#8a6a4a" : "#6b4a32"; c.fillRect(-s * 0.3, -s * 0.18, s * 0.6, s * 0.36);
+        c.fillStyle = "#c27a3a"; c.fillRect(-s * 0.3, -s * 0.18, s * 0.6, s * 0.06);
+        c.fillStyle = "#3a2a1c"; for (const rx of [-0.2, 0, 0.2]) { c.beginPath(); c.arc(rx * s, s * 0.06, s * 0.03, 0, TAU); c.fill(); }
+        c.restore();
+      }
+    },
+    water(c, x, y, s, t, gx, gy) { // lava
+      c.fillStyle = "#3a0d05"; c.fillRect(x, y, s, s);
+      c.strokeStyle = "rgba(255,120,40,0.85)"; c.lineWidth = s * 0.06; c.beginPath();
+      c.moveTo(x, y + s * hash(gx, gy, 1)); c.lineTo(x + s * 0.5, y + s * hash(gx, gy, 2)); c.lineTo(x + s, y + s * hash(gx + 1, gy, 1)); c.stroke();
+    } },
+];
+function rr(c, x, y, w, h, r) {
+  c.beginPath(); c.moveTo(x + r, y); c.lineTo(x + w - r, y); c.quadraticCurveTo(x + w, y, x + w, y + r);
+  c.lineTo(x + w, y + h - r); c.quadraticCurveTo(x + w, y + h, x + w - r, y + h); c.lineTo(x + r, y + h);
+  c.quadraticCurveTo(x, y + h, x, y + h - r); c.lineTo(x, y + r); c.quadraticCurveTo(x, y, x + r, y); c.closePath();
+}
+// ---------------- markers: colour schemes + portal/base icons ----------------
+const SCHEMES = [
+  { name: "Nebula", d: "Violet portal, green base", portal: "#9b5cff", light: "#e9d4ff", base: "#5dff9b" , obj: "#8f9cff" },
+  { name: "Red Alert", d: "Red portal, cyan base", portal: "#ff4d5d", light: "#ffd0d4", base: "#4fd1ff" , obj: "#ffb35d" },
+  { name: "Solar", d: "Orange portal, teal base", portal: "#ff8a2a", light: "#ffe0b8", base: "#3de0c0" , obj: "#c9a27a" },
+  { name: "Toxic", d: "Acid portal, blue base", portal: "#9dff3a", light: "#eaffc8", base: "#5d9bff" , obj: "#b77bff" },
+  { name: "Royal", d: "Magenta portal, gold base", portal: "#ff4fd8", light: "#ffd6f5", base: "#ffd25d" , obj: "#9be7ff" },
+  { name: "Deep Sea", d: "Cyan portal, amber base", portal: "#2ee6ff", light: "#d0fbff", base: "#ffb84d" , obj: "#5dffb0" },
+];
+function hexA(hex, a) { const n = parseInt(hex.slice(1), 16); return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`; }
+function glowDisc(c, cx, cy, r, inner, col) {
+  const g = c.createRadialGradient(cx, cy, 0, cx, cy, r); g.addColorStop(0, inner); g.addColorStop(0.45, col); g.addColorStop(1, hexA(col, 0));
+  c.fillStyle = g; c.beginPath(); c.arc(cx, cy, r, 0, TAU); c.fill();
+}
+const PORTALS = [
+  { name: "Vortex", d: "Swirling wormhole", draw(c, cx, cy, s, k) {
+    glowDisc(c, cx, cy, s * 0.55, k.light, k.portal);
+    c.strokeStyle = k.light; c.lineWidth = s * 0.06;
+    for (let j = 0; j < 3; j++) { c.beginPath(); c.arc(cx, cy, s * (0.15 + j * 0.1), j, j + 4); c.stroke(); } } },
+  { name: "Rift", d: "Space cracked open", draw(c, cx, cy, s, k) {
+    glowDisc(c, cx, cy, s * 0.55, hexA(k.portal, 0.85), k.portal);
+    // cracks running out from the hole
+    c.strokeStyle = k.light; c.lineWidth = s * 0.035; c.lineCap = "round"; c.lineJoin = "round";
+    for (const [a, len] of [[0.35, 0.44], [1.9, 0.4], [3.3, 0.46], [4.6, 0.38], [5.6, 0.42]]) {
+      c.beginPath(); c.moveTo(cx + Math.cos(a) * s * 0.18, cy + Math.sin(a) * s * 0.18);
+      c.lineTo(cx + Math.cos(a + 0.18) * s * len * 0.7, cy + Math.sin(a + 0.18) * s * len * 0.7);
+      c.lineTo(cx + Math.cos(a - 0.08) * s * len, cy + Math.sin(a - 0.08) * s * len); c.stroke();
+    }
+    // the jagged hole itself: a broken, star-like shape
+    const R = [0.3, 0.17, 0.27, 0.14, 0.32, 0.18, 0.25, 0.15, 0.29, 0.16];
+    c.beginPath(); R.forEach((r, i) => { const a = i / R.length * Math.PI * 2 + 0.2; c.lineTo(cx + Math.cos(a) * s * r, cy + Math.sin(a) * s * r); }); c.closePath();
+    const deep = c.createRadialGradient(cx, cy, 0, cx, cy, s * 0.3); deep.addColorStop(0, hexA(k.portal, 0.75)); deep.addColorStop(0.55, "#1a0a2a"); deep.addColorStop(1, "#07040f");
+    c.fillStyle = deep; c.fill(); c.strokeStyle = k.light; c.lineWidth = s * 0.045; c.stroke();
+    // (glowing depth instead of dots, so it never reads as a face)
+  } },
+  { name: "Gate", d: "Alien ring gate", draw(c, cx, cy, s, k) {
+    glowDisc(c, cx, cy, s * 0.36, k.light, k.portal);
+    c.strokeStyle = "#0b0d14"; c.lineWidth = s * 0.14; c.beginPath(); c.arc(cx, cy, s * 0.33, 0, TAU); c.stroke();
+    c.strokeStyle = k.portal; c.lineWidth = s * 0.08; c.stroke();
+    for (let j = 0; j < 4; j++) { const a = j * TAU / 4 + TAU / 8; c.fillStyle = k.light; c.beginPath(); c.arc(cx + Math.cos(a) * s * 0.33, cy + Math.sin(a) * s * 0.33, s * 0.06, 0, TAU); c.fill(); } } },
+  { name: "Hive", d: "Organic spawning pit", draw(c, cx, cy, s, k) {
+    c.beginPath(); for (let j = 0; j < 6; j++) { const a = j * TAU / 6; c.lineTo(cx + Math.cos(a) * s * 0.42, cy + Math.sin(a) * s * 0.42); } c.closePath();
+    c.fillStyle = hexA(k.portal, 0.35); c.fill(); c.strokeStyle = k.portal; c.lineWidth = s * 0.06; c.stroke();
+    glowDisc(c, cx, cy, s * 0.3, k.light, k.portal);
+    c.fillStyle = "#07040f"; c.beginPath(); c.arc(cx, cy, s * 0.09, 0, TAU); c.fill();
+    c.strokeStyle = hexA(k.light, 0.8); c.lineWidth = s * 0.035;
+    for (let j = 0; j < 6; j++) { const a = j * TAU / 6 + 0.5; c.beginPath(); c.moveTo(cx + Math.cos(a) * s * 0.14, cy + Math.sin(a) * s * 0.14); c.lineTo(cx + Math.cos(a + 0.3) * s * 0.28, cy + Math.sin(a + 0.3) * s * 0.28); c.stroke(); } } },
+];
+const BASES = [
+  { name: "Shield", d: "Defence shield", draw(c, cx, cy, s, k) {
+    c.fillStyle = k.base; c.beginPath();
+    c.moveTo(cx, cy - s * 0.34); c.lineTo(cx + s * 0.3, cy - s * 0.22); c.lineTo(cx + s * 0.26, cy + s * 0.1);
+    c.quadraticCurveTo(cx + s * 0.14, cy + s * 0.3, cx, cy + s * 0.38); c.quadraticCurveTo(cx - s * 0.14, cy + s * 0.3, cx - s * 0.26, cy + s * 0.1);
+    c.lineTo(cx - s * 0.3, cy - s * 0.22); c.closePath(); c.fill();
+    c.fillStyle = "#0f1424"; c.beginPath(); c.arc(cx, cy - s * 0.02, s * 0.1, 0, TAU); c.fill(); } },
+  { name: "Relay", d: "Earth's signal relay", draw(c, cx, cy, s, k) {
+    c.strokeStyle = k.base; c.lineWidth = s * 0.06; c.lineCap = "round";
+    c.beginPath(); c.moveTo(cx, cy + s * 0.05); c.lineTo(cx - s * 0.18, cy + s * 0.36); c.moveTo(cx, cy + s * 0.05); c.lineTo(cx + s * 0.18, cy + s * 0.36); c.stroke();
+    c.fillStyle = k.base; c.beginPath(); c.ellipse(cx, cy - s * 0.02, s * 0.27, s * 0.13, -0.5, 0, Math.PI); c.fill();
+    c.beginPath(); c.moveTo(cx, cy - s * 0.02); c.lineTo(cx + s * 0.1, cy - s * 0.2); c.stroke();
+    c.lineWidth = s * 0.04;
+    for (const r of [0.16, 0.27]) { c.beginPath(); c.arc(cx + s * 0.1, cy - s * 0.2, s * r, -1.5, -0.2); c.stroke(); }
+    c.lineCap = "butt"; } },
+  { name: "Dome", d: "Armoured command dome", draw(c, cx, cy, s, k) {
+    c.fillStyle = "#0f1424"; c.beginPath(); c.arc(cx, cy, s * 0.4, 0, TAU); c.fill();
+    c.strokeStyle = k.base; c.lineWidth = s * 0.06; c.stroke();
+    c.lineWidth = s * 0.035; for (let j = 0; j < 6; j++) { const a = j * TAU / 6; c.beginPath(); c.moveTo(cx + Math.cos(a) * s * 0.14, cy + Math.sin(a) * s * 0.14); c.lineTo(cx + Math.cos(a) * s * 0.38, cy + Math.sin(a) * s * 0.38); c.stroke(); }
+    glowDisc(c, cx, cy, s * 0.18, "#ffffff", k.base); } },
+  { name: "Core", d: "Power core crystal", draw(c, cx, cy, s, k) {
+    c.strokeStyle = hexA(k.base, 0.7); c.lineWidth = s * 0.04; c.beginPath(); c.ellipse(cx, cy + s * 0.06, s * 0.38, s * 0.14, 0, 0, TAU); c.stroke();
+    glowDisc(c, cx, cy, s * 0.45, hexA(k.base, 0.5), hexA(k.base, 0.25).replace(/rgba\((\d+),(\d+),(\d+),[^)]+\)/, (m, r, g, b) => "#" + [r, g, b].map(v => (+v).toString(16).padStart(2, "0")).join("")));
+    c.beginPath(); c.moveTo(cx, cy - s * 0.38); c.lineTo(cx + s * 0.17, cy - s * 0.02); c.lineTo(cx, cy + s * 0.32); c.lineTo(cx - s * 0.17, cy - s * 0.02); c.closePath();
+    c.fillStyle = k.base; c.fill(); c.strokeStyle = "#0b0d14"; c.lineWidth = s * 0.03; c.stroke();
+    c.fillStyle = "rgba(255,255,255,0.75)"; c.beginPath(); c.moveTo(cx, cy - s * 0.3); c.lineTo(cx + s * 0.07, cy - s * 0.02); c.lineTo(cx, cy + s * 0.16); c.closePath(); c.fill(); } },
+];
+// object squares: kind = "rock" (blocks walking + building), "hazard" (blocks walking), "scenery" (buildable)
+function objGlyph(c, kind, cx, cy, s, col) {
+  c.fillStyle = col; c.strokeStyle = col; c.lineCap = "round"; c.lineJoin = "round";
+  if (kind === "rock") { // faceted boulder
+    c.beginPath(); for (const [dx, dy] of [[-0.2, 0.14], [-0.14, -0.1], [0, -0.2], [0.18, -0.08], [0.22, 0.14]]) c.lineTo(cx + dx * s, cy + dy * s); c.closePath(); c.fill();
+    c.fillStyle = "rgba(255,255,255,0.35)"; c.beginPath(); c.moveTo(cx - 0.14 * s, cy - 0.1 * s); c.lineTo(cx, cy - 0.2 * s); c.lineTo(cx + 0.02 * s, cy); c.closePath(); c.fill();
+  } else if (kind === "hazard") { // warning bolt
+    c.beginPath(); for (const [dx, dy] of [[0.06, -0.26], [-0.12, 0.03], [0.01, 0.03], [-0.06, 0.26], [0.13, -0.05], [0, -0.05]]) c.lineTo(cx + dx * s, cy + dy * s); c.closePath(); c.fill();
+  } else { // buildable: plus
+    c.lineWidth = s * 0.07; c.beginPath(); c.moveTo(cx - s * 0.13, cy); c.lineTo(cx + s * 0.13, cy); c.moveTo(cx, cy - s * 0.13); c.lineTo(cx, cy + s * 0.13); c.stroke();
+  }
+  c.lineCap = "butt";
+}
+const OBJECTS = [
+  { name: "Themed", d: "Each world's own art" },
+  { name: "Framed", d: "World art with a coloured frame", draw(c, kind, X, Y, s, col, themed) {
+    themed(); c.save(); c.strokeStyle = hexA(col, kind === "scenery" ? 0.6 : 0.9); c.lineWidth = s * 0.06;
+    if (kind === "scenery") c.setLineDash([s * 0.12, s * 0.08]);
+    rr(c, X + s * 0.06, Y + s * 0.06, s * 0.88, s * 0.88, s * 0.12); c.stroke(); c.restore(); } },
+  { name: "Neon", d: "Dark tiles with glowing edges", draw(c, kind, X, Y, s, col) {
+    c.save(); rr(c, X + s * 0.07, Y + s * 0.07, s * 0.86, s * 0.86, s * 0.14);
+    c.fillStyle = kind === "scenery" ? hexA(col, 0.06) : "#090c16"; c.fill();
+    c.shadowColor = col; c.shadowBlur = s * (kind === "scenery" ? 0.1 : 0.3); c.strokeStyle = hexA(col, kind === "scenery" ? 0.45 : 1); c.lineWidth = s * 0.05;
+    if (kind === "scenery") c.setLineDash([s * 0.1, s * 0.08]); c.stroke(); c.setLineDash([]);
+    c.shadowBlur = s * 0.2; objGlyph(c, kind, X + s / 2, Y + s / 2, s, hexA(col, kind === "scenery" ? 0.5 : 0.95)); c.restore(); } },
+  { name: "Flat", d: "Solid coloured blocks with icons", draw(c, kind, X, Y, s, col) {
+    c.save();
+    if (kind === "scenery") { c.fillStyle = hexA(col, 0.12); c.fillRect(X, Y, s, s); objGlyph(c, kind, X + s / 2, Y + s / 2, s, hexA(col, 0.55)); c.restore(); return; }
+    c.fillStyle = "rgba(0,0,0,0.35)"; rr(c, X + s * 0.08, Y + s * 0.1, s * 0.88, s * 0.88, s * 0.12); c.fill();
+    const g = c.createLinearGradient(X, Y, X + s, Y + s); g.addColorStop(0, col); g.addColorStop(1, hexA(col, 0.45));
+    rr(c, X + s * 0.04, Y + s * 0.04, s * 0.88, s * 0.88, s * 0.12); c.fillStyle = "#0b0f1a"; c.fill(); c.fillStyle = g; c.fill();
+    c.strokeStyle = "#05070d"; c.lineWidth = s * 0.04; c.stroke();
+    objGlyph(c, kind, X + s * 0.48, Y + s * 0.48, s, "rgba(8,10,20,0.75)"); c.restore(); } },
+];
+function objCell(kind, c, gx, gy, s, themed) {
+  const st = OBJECTS[CUR.obj] || OBJECTS[0];
+  if (!st.draw) return themed();
+  const k = scheme(), col = kind === "rock" ? k.obj : kind === "hazard" ? k.portal : k.base;
+  st.draw(c, kind, gx * s, gy * s, s, col, themed);
+}
+// suggested markers per world, picked to stand out on that world's ground
+const WORLD_MARKS = [
+  { scheme: 4, portal: 1, base: 0, obj: 0 }, // Oort Gate: Royal · Rift · Shield
+  { scheme: 3, portal: 3, base: 2, obj: 0 }, // Jupiter: Toxic · Hive · Dome
+  { scheme: 0, portal: 2, base: 3, obj: 0 }, // Mars: Nebula · Gate · Core
+  { scheme: 1, portal: 0, base: 1, obj: 0 }, // Earth: Red Alert · Vortex · Relay
+];
+const DEFAULT_EARTH_LOOK = EARTH_LOOKS.findIndex(look => look.key === "earthGreen");
+const MARK = { tab: 0, earth: DEFAULT_EARTH_LOOK, worlds: WORLD_MARKS.map(m => ({ ...m })) };
+try { const saved = JSON.parse(localStorage.getItem("aliendefense.markers2") || "{}");
+  if (Array.isArray(saved.worlds) && saved.worlds.length === 4) MARK.worlds = saved.worlds; if (saved.earth != null) MARK.earth = saved.earth; if (saved.tab != null) MARK.tab = saved.tab; } catch (e) {}
+function saveMarks() { try { localStorage.setItem("aliendefense.markers2", JSON.stringify(MARK)); } catch (e) {} }
+let CUR = MARK.worlds[MARK.tab]; // the markers used for whatever is being drawn right now
+const scheme = () => SCHEMES[CUR.scheme] || SCHEMES[0];
+function portal(c, x, y, s) { (PORTALS[CUR.portal] || PORTALS[0]).draw(c, (x + 0.5) * s, (y + 0.5) * s, s, scheme()); }
+function base(c, x, y, s) {
+  const k = scheme(); c.fillStyle = hexA(k.base, 0.15); c.fillRect(x * s, y * s, s, s);
+  (BASES[CUR.base] || BASES[0]).draw(c, (x + 0.5) * s, (y + 0.5) * s, s, k);
+}
+
+function drawField(cv, g, style) { // draws with the markers of the map's world (or the world being edited)
+  const prev = CUR; CUR = MARK.worlds[g.world ?? MARK.tab];
+  try { return drawFieldNow(cv, g, style); } finally { CUR = prev; }
+}
+function drawFieldNow(cv, g, style) {
+  const dpr = window.devicePixelRatio || 1, r = { width: cv._w || cv.getBoundingClientRect().width };
+  cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.width * ROWS / COLS * dpr);
+  const c = cv.getContext("2d"), s = cv.width / COLS, W = cv.width, H = cv.height;
+  style.ground(c, W, H, s);
+  for (const [x, y] of g.scenery || []) objCell("scenery", c, x, y, s, () => style.scenery && style.scenery(c, s, x, y));
+  c.strokeStyle = style.grid; c.lineWidth = Math.max(1, s * 0.03); c.beginPath();
+  for (let x = 1; x < COLS; x++) { c.moveTo(x * s, 0); c.lineTo(x * s, H); }
+  for (let y = 1; y < ROWS; y++) { c.moveTo(0, y * s); c.lineTo(W, y * s); }
+  c.stroke();
+  for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) {
+    const ch = at(g, x, y);
+    if (ch === "~") objCell("hazard", c, x, y, s, () => style.water(c, x * s, y * s, s, 0, x, y));
+  }
+  if (style.rockRun && !(OBJECTS[CUR.obj] || {}).draw) { // themed worlds that draw whole blocks (Earth)
+    for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) {
+      if (at(g, x, y) !== "#" || (x > 0 && at(g, x - 1, y) === "#")) continue;
+      let n = 1; while (x + n < COLS && at(g, x + n, y) === "#") n++;
+      style.rockRun(c, x, y, n, s);
+    }
+  } else for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) if (at(g, x, y) === "#") objCell("rock", c, x, y, s, () => style.rock(c, x * s, y * s, s, 0, x, y));
+  // optional ghost zig-zag maze (campaign maps only); the route dots then follow it
+  const zig = SHOW_ZIG && g.campaign ? zigFor(g) : null;
+  if (zig) {
+    const col = scheme().base;
+    for (const i of zig.towers) { const x = i % COLS, y = (i / COLS) | 0;
+      rr(c, (x + 0.12) * s, (y + 0.12) * s, s * 0.76, s * 0.76, s * 0.14); c.fillStyle = hexA(col, 0.2); c.fill();
+      c.strokeStyle = hexA(col, 0.75); c.lineWidth = Math.max(1, s * 0.05); c.stroke();
+      c.fillStyle = hexA(col, 0.75); c.beginPath(); c.arc((x + 0.5) * s, (y + 0.5) * s, s * 0.09, 0, TAU); c.fill(); }
+  }
+  // route preview from every portal
+  const st = stats(zig ? { ...g, cells: zig.cells } : g);
+  c.fillStyle = hexA(scheme().base, 0.55);
+  for (const e of g.entries) {
+    let x = e.x, y = e.y, guard = 0;
+    if (st.d[y * COLS + x] < 0) continue;
+    while (!(x === g.exit.x && y === g.exit.y) && guard++ < 200) {
+      c.beginPath(); c.arc((x + 0.5) * s, (y + 0.5) * s, s * 0.07, 0, TAU); c.fill();
+      const dd = st.d[y * COLS + x];
+      const n = [[0, 1], [1, 0], [-1, 0], [0, -1]].find(([dx, dy]) => { const nx = x + dx, ny = y + dy; return nx >= 0 && ny >= 0 && nx < COLS && ny < ROWS && st.d[ny * COLS + nx] === dd - 1; });
+      if (!n) break; x += n[0]; y += n[1];
+    }
+  }
+  for (const e of g.entries) portal(c, e.x, e.y, s);
+  if (g.exit) base(c, g.exit.x, g.exit.y, s);
+  return st;
+}
+
+// ---------------- page: styles ----------------
+let styleIdx = 0;
+const stylesEl = document.getElementById("styles"), mapsEl = document.getElementById("maps");
+
+STYLES.forEach((st, i) => {
+  const card = document.createElement("div");
+  card.className = "card pick" + (i === 0 ? " sel" : "");
+  card.innerHTML = `<canvas></canvas><div class="t">${String.fromCharCode(65 + i)} · ${st.name}</div><div class="d">${st.desc}</div>`;
+  card.onclick = () => { styleIdx = i; [...stylesEl.children].forEach((c, k) => c.classList.toggle("sel", k === i)); drawEditor(); };
+  stylesEl.appendChild(card);
+});
+
+// ---------------- page: campaign layouts ----------------
+const mapCards = [];
+WORLDS.forEach((world, index) => {
+  const section = document.createElement("section");
+  const isEarth = world.theme === "earth";
+  section.innerHTML = `<h3>${world.name}</h3><p class="meta">${world.desc}</p>` +
+    (isEarth ? `<div class="rowlabel">Earth look: pick one</div><div class="markers icons looks" id="earthLooks"></div>` : "") + `<div class="maps"></div>`;
+  mapsEl.appendChild(section);
+  const grid = section.querySelector(".maps");
+  const style = worldStyle(world.theme);
+  CAMPAIGN_LAYOUTS[index].forEach(({ name }, variant) => {
+    const card = document.createElement("div");
+    card.className = "card";
+    card.innerHTML = `<canvas aria-label="${world.name}, ${name}"></canvas><div class="t">${name}</div><div class="s"></div>`;
+    grid.appendChild(card);
+    mapCards.push({ g: Object.assign(layoutGrid(variantMap(index, FIRST_CURRENT_VARIANT + variant)), { campaign: true, world: index }), card, style });
+  });
+});
+// a world's drawing style; Earth follows the look picked above its maps
+function worldStyle(worldTheme, lookIndex) {
+  const key = () => worldTheme === "earth" ? (EARTH_LOOKS[lookIndex ?? MARK.earth] || EARTH_LOOKS[DEFAULT_EARTH_LOOK]).key : worldTheme;
+  const theme = () => THEMES[key()];
+  const inCells = (c, size, paint) => { c.save(); c.scale(size, size); paint(); c.restore(); };
+  return {
+    get grid() { return theme().grid; },
+    ground(c, w, h, size) { inCells(c, size, () => theme().ground(c)); },
+    scenery(c, size, x, y) { inCells(c, size, () => drawScenery(c, key(), x, y)); },
+    rock(c, x, y, size, t, col, row) { inCells(c, size, () => theme().rock(c, col, row)); },
+    get rockRun() { const T = theme(); return T.rockRun && ((c, x0, y, n, size) => inCells(c, size, () => T.rockRun(c, x0, y, n))); },
+    water(c, x, y, size, t, col, row) { inCells(c, size, () => theme().hazard(c, col, row)); },
+  };
+}
+function drawMaps() {
+  for (const { card, g, style } of mapCards) {
+    const st = drawField(card.querySelector("canvas"), g, style);
+    const z = SHOW_ZIG ? zigFor(g) : null;
+    card.querySelector(".s").innerHTML = !st.ok ? `<span style="color:var(--bad)">Blocked: enemies can't reach the base</span>`
+      : z ? `Zig-zag route <b>${z.len}</b> steps · <b>${z.towers.length}</b> towers`
+      : `Route <b>${st.routes[0]}</b> steps · <b>${st.open}</b> open cells`;
+  }
+}
+function drawStyles() {
+  [...stylesEl.children].forEach((card, i) => drawField(card.querySelector("canvas"), layoutGrid(sample), STYLES[i]));
+}
+
+// ---------------- page: custom field editor ----------------
+const ed = { g: parse(empty), tool: "#" };
+const TOOLS = [["#", "Rock"], ["~", "Water"], ["S", "Portal"], ["E", "Base"], [".", "Erase"]];
+const toolsEl = document.getElementById("tools");
+for (const [k, label] of TOOLS) {
+  const b = document.createElement("button"); b.textContent = label; b.dataset.k = k;
+  b.onclick = () => { ed.tool = k; [...toolsEl.children].forEach(x => x.classList.toggle("on", x === b)); };
+  if (k === "#") b.classList.add("on");
+  toolsEl.appendChild(b);
+}
+const edCv = document.getElementById("ed");
+const onEdge = (x, y) => x === 0 || y === 0 || x === COLS - 1 || y === ROWS - 1;
+function paint(ev) {
+  const r = edCv.getBoundingClientRect();
+  const x = Math.floor((ev.clientX - r.left) / r.width * COLS), y = Math.floor((ev.clientY - r.top) / r.height * ROWS);
+  if (x < 0 || y < 0 || x >= COLS || y >= ROWS) return;
+  const g = ed.g, i = y * COLS + x, isEntry = g.entries.some(e => e.x === x && e.y === y), isExit = g.exit && g.exit.x === x && g.exit.y === y;
+  if (ed.tool === "S" || ed.tool === "E") {
+    if (!onEdge(x, y)) { setStatus("The portal and base have to be on the edge of the field.", false); return; }
+    if (isEntry || isExit) return;
+    g.cells[i] = ".";
+    if (ed.tool === "S") g.entries = [{ x, y }]; else g.exit = { x, y };
+  } else {
+    if (isEntry || isExit) return; // move them with the Portal / Base tools
+    g.cells[i] = ed.tool;
+  }
+  drawEditor();
+}
+let painting = false;
+edCv.addEventListener("pointerdown", e => { painting = true; edCv.setPointerCapture(e.pointerId); paint(e); });
+edCv.addEventListener("pointermove", e => { if (painting && (ed.tool === "#" || ed.tool === "~" || ed.tool === ".")) paint(e); });
+edCv.addEventListener("pointerup", () => { painting = false; });
+function setStatus(msg, ok) { const el = document.getElementById("status"); el.textContent = msg; el.className = "status " + (ok ? "ok" : "bad"); }
+function drawEditor() {
+  const st = drawField(edCv, ed.g, STYLES[styleIdx]);
+  if (st.ok) setStatus(`✓ Playable · route ${st.routes.join(" / ")} steps · ${st.open} open cells`, true);
+  else setStatus("✗ Blocked: enemies need a way from the portal to your base.", false);
+}
+document.getElementById("clearBtn").onclick = () => { ed.g = parse(empty); drawEditor(); };
+document.getElementById("loadBtn").onclick = () => { ed.g = layoutGrid(sample); drawEditor(); };
+
+// ---------------- page: marker pickers ----------------
+function previewObjects(cv, opts) { // rock, hazard, scenery on Jupiter's ground (it has all three)
+  const dpr = window.devicePixelRatio || 1, r = cv.getBoundingClientRect();
+  cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.width / 3 * dpr);
+  const c = cv.getContext("2d"), s = cv.height, saved = CUR; CUR = { ...MARK.worlds[MARK.tab], ...opts };
+  const T = THEMES.jupiter, inCell = f => { c.save(); c.scale(s, s); f(); c.restore(); };
+  c.save(); c.beginPath(); c.rect(0, 0, cv.width, cv.height); c.clip(); inCell(() => { c.translate(0, -6); T.ground(c); }); c.restore();
+  objCell("rock", c, 0, 0, s, () => inCell(() => T.rock(c, 0, 0)));
+  objCell("hazard", c, 1, 0, s, () => inCell(() => T.hazard(c, 1, 0)));
+  objCell("scenery", c, 2, 0, s, () => inCell(() => drawScenery(c, "jupiter", 2, 0)));
+  CUR = saved;
+}
+function previewEarth(cv, opts) { // a slice of Central Park in that look
+  const dpr = window.devicePixelRatio || 1, w = cv.getBoundingClientRect().width;
+  const off = document.createElement("canvas"); off._w = w;
+  drawField(off, Object.assign(layoutGrid(variantMap(3, FIRST_CURRENT_VARIANT)), { world: 3 }), worldStyle("earth", opts.earth));
+  cv.width = Math.round(w * dpr); cv.height = Math.round(w * 0.6 * dpr);
+  const s = off.width / COLS; cv.getContext("2d").drawImage(off, 0, s * 2, off.width, s * 6, 0, 0, cv.width, cv.height);
+}
+function preview(cv, opts) { // portal → route dots → base, on a dark strip
+  const dpr = window.devicePixelRatio || 1, r = cv.getBoundingClientRect();
+  cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.width / 3 * dpr);
+  const c = cv.getContext("2d"), s = cv.height, saved = CUR; CUR = { ...MARK.worlds[MARK.tab], ...opts };
+  c.fillStyle = "#0f1424"; c.fillRect(0, 0, cv.width, cv.height);
+  c.fillStyle = hexA(scheme().base, 0.55); for (let i = 0; i < 5; i++) { c.beginPath(); c.arc(s * (1.15 + i * 0.17), s * 0.5, s * 0.06, 0, TAU); c.fill(); }
+  portal(c, 0, 0, s); base(c, 2, 0, s);
+  CUR = saved;
+}
+const pickers = [
+  { el: "schemes", key: "scheme", list: SCHEMES },
+  { el: "portals", key: "portal", list: PORTALS },
+  { el: "bases", key: "base", list: BASES },
+  { el: "objects", key: "obj", list: OBJECTS },
+  { el: "earthLooks", key: "earth", list: EARTH_LOOKS },
+];
+for (const pk of pickers) {
+  const host = document.getElementById(pk.el);
+  pk.list.forEach((item, i) => {
+    const card = document.createElement("div");
+    card.className = "card pick"; card.setAttribute("role", "button"); card.tabIndex = 0;
+    card.innerHTML = `<canvas aria-label="${item.name}"></canvas><div class="t">${item.name}</div><div class="d">${item.d}</div>`;
+    const choose = () => { if (pk.key === "earth") MARK.earth = i; else MARK.worlds[MARK.tab][pk.key] = i; saveMarks(); drawAll(); };
+    card.onclick = choose; card.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); choose(); } };
+    host.appendChild(card);
+  });
+}
+const tabsEl = document.getElementById("worldTabs");
+WORLDS.forEach((w, i) => { const b = document.createElement("button"); b.textContent = w.name.replace(/^The /, "").split(",")[0];
+  b.onclick = () => { MARK.tab = i; saveMarks(); drawAll(); }; tabsEl.appendChild(b); });
+{ const b = document.createElement("button"); b.textContent = "Reset to suggested";
+  b.onclick = () => { MARK.worlds = WORLD_MARKS.map(m => ({ ...m })); saveMarks(); drawAll(); }; tabsEl.appendChild(b); }
+function drawPickers() {
+  [...tabsEl.children].forEach((b, i) => b.classList.toggle("on", i === MARK.tab));
+  for (const pk of pickers) [...document.getElementById(pk.el).children].forEach((card, i) => {
+    card.classList.toggle("sel", (pk.key === "earth" ? MARK.earth : MARK.worlds[MARK.tab][pk.key]) === i);
+    (pk.key === "obj" ? previewObjects : pk.key === "earth" ? previewEarth : preview)(card.querySelector("canvas"), { [pk.key]: i });
+  });
+}
+
+function drawAll() { drawPickers(); drawStyles(); drawMaps(); drawEditor(); }
+document.getElementById("zigBtn").onclick = e => {
+  SHOW_ZIG = !SHOW_ZIG; e.currentTarget.classList.toggle("on", SHOW_ZIG);
+  e.currentTarget.textContent = SHOW_ZIG ? "Hide example zig-zag" : "Show example zig-zag"; drawMaps();
+};
+window.addEventListener("resize", drawAll);
+drawAll();
+</script>
+
+<script>
+// ===== Base preview: three-quarter relay stations with visible damage =====
+const BASE_Q = (() => {
+  const TAU = Math.PI * 2, Y = 0.55, INK = "#070a12", GX = 50, GY = 76;
+  const P = (px, py, h = 0) => [GX + px, GY + py * Y - h];
+  const ha = (hex, a) => { const n = parseInt(hex.slice(1), 16); return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${Math.max(0, Math.min(1, a))})`; };
+  const lin = (c, x0, y0, x1, y1, ...cs) => { const g = c.createLinearGradient(x0, y0, x1, y1); cs.forEach((k, i) => g.addColorStop(i / (cs.length - 1), k)); return g; };
+  const ink = (c, w = 1.8) => { c.strokeStyle = INK; c.lineWidth = w; c.lineJoin = "round"; c.lineCap = "round"; c.stroke(); };
+  const ell = (c, x, y, rx, ry) => { c.beginPath(); c.ellipse(x, y, Math.max(0.01, rx), Math.max(0.01, ry), 0, 0, TAU); };
+  const h2 = (a, b) => { const n = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return n - Math.floor(n); };
+  function cylinder(c, px, py, r, h, top, side, dark, w = 1.6, h0 = 0) {
+    const [x, y] = P(px, py, h0);
+    c.beginPath(); c.moveTo(x - r, y - h); c.lineTo(x - r, y); c.ellipse(x, y, r, r * Y, 0, Math.PI, 0, true); c.lineTo(x + r, y - h); c.closePath();
+    c.fillStyle = lin(c, x - r, 0, x + r, 0, side, dark); c.fill(); ink(c, w); ell(c, x, y - h, r, r * Y); c.fillStyle = top; c.fill(); ink(c, w);
+  }
+  function shadow(c, r) { const [x, y] = P(6, 5); c.fillStyle = "rgba(0,0,0,0.38)"; ell(c, x, y, r, r * Y); c.fill(); }
+  function blink(c, x, y, col, t, ph = 0, flicker = false) { let on = Math.sin(t * 4 + ph) > 0; if (flicker && Math.sin(t * 23 + ph * 7) > 0.3) on = false;
+    if (on) { c.shadowColor = col; c.shadowBlur = 8; } c.fillStyle = on ? col : ha(col, 0.35); ell(c, x, y, 2.6, 2.6); c.fill(); c.shadowBlur = 0; }
+  function crack(c, x, y, len, ang, seed) { c.strokeStyle = "rgba(10,8,14,0.85)"; c.lineWidth = 1.4; c.beginPath(); c.moveTo(x, y);
+    let px = x, py = y; for (let k = 1; k <= 4; k++) { px += Math.cos(ang + (h2(seed, k) - 0.5) * 1.2) * len / 4; py += Math.sin(ang + (h2(seed, k + 9) - 0.5) * 1.2) * len / 4; c.lineTo(px, py); } c.stroke(); }
+
+  // --- the four stations (drawn in a 100-unit cell) ---
+  function oort(c, col, t, dmg) { // icy outpost: ice module, dome cap, tall frosted antenna mast
+    shadow(c, 36);
+    cylinder(c, 0, 0, 36, 6, lin(c, 14, 40, 86, 90, "#e6f2ff", "#8fb0cf"), "#a8c4de", "#55708e");
+    cylinder(c, 0, 0, 22, 22, "#dfeaf6", "#e2ecf8", "#7d93b0", 1.6, 6);
+    const [x, y] = P(0, 0, 28); c.beginPath(); c.ellipse(x, y, 22, 22 * Y, 0, Math.PI, 0); c.ellipse(x, y, 22, 20, 0, 0, Math.PI, true); c.closePath();
+    c.fillStyle = lin(c, x - 22, y - 20, x + 22, y, "#ffffff", "#9fb8d4"); c.fill(); ink(c);
+    c.strokeStyle = col; c.lineWidth = 3; c.beginPath(); c.ellipse(x, y + 8, 22, 22 * Y, 0, 0.1, Math.PI - 0.1); c.stroke(); // coloured band
+    c.fillStyle = "#f2fbff"; for (let k = 0; k < 6; k++) { const ix = x - 20 + k * 8; c.beginPath(); c.moveTo(ix - 2, y + 18); c.lineTo(ix + 2, y + 18); c.lineTo(ix, y + 24 + (k % 2) * 3); c.fill(); }
+    // mast
+    const [mx, my] = P(14, -6, 40); c.strokeStyle = INK; c.lineWidth = 4.5; c.beginPath(); c.moveTo(mx, my + 14); c.lineTo(mx, my - 34); c.stroke(); c.strokeStyle = "#c9d6ea"; c.lineWidth = 2.4; c.stroke();
+    for (const [dy, w] of [[-26, 9], [-16, 7], [-6, 5]]) { c.strokeStyle = INK; c.lineWidth = 3.4; c.beginPath(); c.moveTo(mx - w, my + dy); c.lineTo(mx + w, my + dy); c.stroke(); c.strokeStyle = "#e8f4ff"; c.lineWidth = 1.6; c.stroke(); }
+    blink(c, mx, my - 36, col, t, 0, dmg >= 2);
+    if (dmg >= 1) { crack(c, x - 6, y - 12, 18, 1.2, 1); crack(c, x + 10, y + 14, 14, 2.4, 2); }
+    return [x, y - 6];
+  }
+  function jupiter(c, col, t, dmg) { // armoured dome station on a hex pad
+    shadow(c, 40);
+    const [px, py] = P(0, 0);
+    for (let d = 7; d >= 0; d -= 1) { c.beginPath(); for (let k = 0; k < 6; k++) { const a = k * TAU / 6 + Math.PI / 6; c.lineTo(px + Math.cos(a) * 38, py + Math.sin(a) * 38 * Y - d); } c.closePath(); c.fillStyle = d ? "#2c3452" : lin(c, px - 38, py - 30, px + 38, py + 20, "#9aa6c8", "#3a4466"); c.fill(); if (!d) ink(c, 2); }
+    const [x, y] = P(0, 0, 7); const R = 28;
+    c.beginPath(); c.ellipse(x, y, R, R * Y, 0, 0, Math.PI); c.ellipse(x, y, R, R * 1.0, 0, Math.PI, TAU); c.closePath();
+    c.fillStyle = lin(c, x - R, y - R, x + R, y + 8, "#d6dcee", "#5a6688", "#2c3452"); c.fill(); ink(c, 2);
+    c.strokeStyle = "rgba(20,24,40,0.55)"; c.lineWidth = 1.2; for (const k of [-0.5, 0, 0.5]) { c.beginPath(); c.ellipse(x, y, R * Math.cos(k * 1.2), R, 0, Math.PI, TAU); c.stroke(); }
+    c.beginPath(); c.ellipse(x, y - R * 0.5, R * 0.87, R * 0.87 * Y, 0, 0, Math.PI); c.stroke();
+    for (let k = 0; k < 6; k++) { const a = Math.PI * (0.12 + k * 0.152), wx = x + Math.cos(a) * R * 0.9, wy = y - 6 + Math.sin(a) * R * 0.9 * Y; // windows
+      let on = !(dmg >= 2 && Math.sin(t * 19 + k * 5) > 0.2); c.fillStyle = on ? col : ha(col, 0.25); if (on) { c.shadowColor = col; c.shadowBlur = 6; } c.beginPath(); c.roundRect(wx - 2.5, wy - 2, 5, 4, 1); c.fill(); c.shadowBlur = 0; }
+    c.strokeStyle = INK; c.lineWidth = 3; c.beginPath(); c.moveTo(x + 6, y - R + 2); c.lineTo(x + 10, y - R - 14); c.stroke(); c.strokeStyle = "#c9d6ea"; c.lineWidth = 1.5; c.stroke();
+    blink(c, x + 10, y - R - 15, col, t, 1, dmg >= 2);
+    for (let k = 0; k < 6; k++) { const a = k * TAU / 6; blink(c, px + Math.cos(a) * 33, py - 7 + Math.sin(a) * 33 * Y, col, t * 0.6 + k * 0.8, k, dmg >= 2); }
+    if (dmg >= 1) { crack(c, x - 14, y - 14, 18, 0.9, 3); crack(c, x + 8, y - 22, 14, 2.2, 4); }
+    return [x, y - 14];
+  }
+  function mars(c, col, t, dmg) { // dug-in bunker with a turning radar dish
+    shadow(c, 40);
+    cylinder(c, 0, 0, 40, 5, lin(c, 10, 50, 90, 90, "#b8714e", "#6e3420"), "#8a4a30", "#4a1c10");
+    const [x, y] = P(0, 0, 5);
+    for (let d = 16; d >= 0; d -= 2) { c.beginPath(); c.moveTo(x - 30, y + 6 - d); c.lineTo(x - 22, y - 10 - d); c.lineTo(x + 22, y - 10 - d); c.lineTo(x + 30, y + 6 - d); c.closePath();
+      c.fillStyle = d ? "#3c3440" : lin(c, x - 30, y - 30, x + 30, y, "#a3a0b0", "#4a4658"); c.fill(); if (!d) ink(c, 2); }
+    c.fillStyle = "#0b0a10"; c.beginPath(); c.roundRect(x - 16, y - 12, 32, 6, 2); c.fill(); // window slit
+    c.fillStyle = (dmg >= 2 && Math.sin(t * 17) > 0.3) ? ha(col, 0.25) : col; c.shadowColor = col; c.shadowBlur = 6; c.beginPath(); c.roundRect(x - 14, y - 11, 28, 4, 2); c.fill(); c.shadowBlur = 0;
+    for (let k = 0; k < 9; k++) { const a = Math.PI * (0.05 + k * 0.11); c.fillStyle = "#c9a27a"; ell(c, x + Math.cos(a) * 33, y + 4 + Math.sin(a) * 33 * Y, 5.5, 3.5); c.fill(); ink(c, 1); } // sandbags
+    // radar dish on a mast, slowly turning
+    const [mx, my] = [x, y - 26]; c.strokeStyle = INK; c.lineWidth = 4; c.beginPath(); c.moveTo(mx, my + 10); c.lineTo(mx, my - 10); c.stroke(); c.strokeStyle = "#9aa3b5"; c.lineWidth = 2; c.stroke();
+    const turn = Math.cos(t * (dmg >= 2 ? 0.4 : 1.2)), w = 16 * (0.35 + 0.65 * Math.abs(turn));
+    c.save(); c.translate(mx, my - 14); c.beginPath(); c.ellipse(0, 0, w, 10, 0, 0, TAU); c.fillStyle = turn > 0 ? lin(c, -w, -10, w, 10, "#e4e8f4", "#7a8296") : "#5a6278"; c.fill(); ink(c, 1.6);
+    c.strokeStyle = col; c.lineWidth = 1.6; c.beginPath(); c.ellipse(0, 0, w * 0.55, 5.5, 0, 0, TAU); c.stroke(); c.restore();
+    blink(c, mx + turn * 4, my - 14, col, t, 2, dmg >= 2);
+    if (dmg >= 1) { crack(c, x - 18, y - 6, 16, -0.6, 5); crack(c, x + 12, y - 4, 14, -2.4, 6); }
+    return [x, y - 12];
+  }
+  function earth(c, col, t, dmg) { // the relay itself: lattice tower with a big dish beaming into the sky
+    shadow(c, 38);
+    cylinder(c, 0, 0, 34, 7, lin(c, 16, 50, 84, 90, "#9aa6c8", "#3a4466"), "#5a6688", "#262d45");
+    cylinder(c, -14, 8, 11, 12, "#8a96ba", "#9aa6c8", "#3a4466", 1.4, 7); // control hut
+    c.fillStyle = col; const [hx, hy] = P(-14, 8, 13); c.fillRect(hx - 6, hy + 1, 12, 3);
+    // lattice tower
+    const [x, y] = P(6, -4, 7), top = y - 30;
+    const legs = [[-12, 0], [12, 0], [-5, 0], [5, 0]];
+    c.strokeStyle = INK; c.lineWidth = 3.4; c.beginPath(); c.moveTo(x - 12, y); c.lineTo(x - 4, top); c.moveTo(x + 12, y); c.lineTo(x + 4, top); c.stroke();
+    c.strokeStyle = "#c9d0e2"; c.lineWidth = 1.8; c.stroke();
+    c.strokeStyle = "#8a94b8"; c.lineWidth = 1.1; c.beginPath(); for (let k = 0; k < 3; k++) { const y0 = y - k * 10, y1 = y - (k + 1) * 10, w0 = 12 - k * 2.7, w1 = 12 - (k + 1) * 2.7; c.moveTo(x - w0, y0); c.lineTo(x + w1, y1); c.moveTo(x + w0, y0); c.lineTo(x - w1, y1); } c.stroke();
+    // dish, tilted up toward the sky
+    c.save(); c.translate(x, top - 4); c.rotate(-0.45); c.beginPath(); c.ellipse(0, 0, 20, 9, 0, 0, TAU); c.fillStyle = lin(c, -20, -9, 20, 9, "#f2f5fc", "#7a8296"); c.fill(); ink(c, 1.8);
+    c.strokeStyle = col; c.lineWidth = 1.6; c.beginPath(); c.ellipse(0, 0, 13, 5.5, 0, 0, TAU); c.stroke();
+    c.strokeStyle = INK; c.lineWidth = 2; c.beginPath(); c.moveTo(0, 0); c.lineTo(6, -12); c.stroke(); c.restore();
+    // signal rings rising into the sky (weaker when badly damaged)
+    const strength = dmg >= 3 ? 0.25 : dmg >= 2 ? 0.55 : 1;
+    for (let k = 0; k < 3; k++) { const d = (t * 0.6 + k / 3) % 1, rx = 6 + d * 18; c.strokeStyle = ha(col, (1 - d) * 0.8 * strength); c.lineWidth = 2; c.beginPath(); c.ellipse(x + 8 + d * 10, top - 14 - d * 18, rx, rx * 0.4, -0.45, 0, TAU); c.stroke(); }
+    blink(c, x + 4, top - 18, col, t, 3, dmg >= 2);
+    if (dmg >= 1) { crack(c, hx - 4, hy + 6, 10, 0.4, 7); crack(c, x - 24, y + 4, 14, -0.3, 8); }
+    return [x, y - 18];
+  }
+  const DRAW = [oort, jupiter, mars, earth];
+  // health f (0..1) -> damage level: 0 fine, 1 cracks, 2 smoke + sparks + flicker, 3 fire
+  const level = f => f > 0.6 ? 0 : f > 0.3 ? 1 : f > 0.1 ? 2 : 3;
+  function smoke(c, x, y, t, heavy) { for (let k = 0; k < (heavy ? 6 : 3); k++) { const d = (t * 0.45 + k / (heavy ? 6 : 3)) % 1;
+    c.fillStyle = `rgba(${heavy ? 40 : 90},${heavy ? 40 : 90},${heavy ? 48 : 100},${(1 - d) * (heavy ? 0.7 : 0.5)})`; ell(c, x + Math.sin(k * 2 + t) * 4 + d * 8, y - d * 40, 4 + d * 9, 4 + d * 9); c.fill(); } }
+  function sparks(c, x, y, t) { if (Math.sin(t * 7) < 0.4) return; c.strokeStyle = "#ffe08a"; c.lineWidth = 1.4; for (let k = 0; k < 4; k++) { const a = k * 1.7 + t * 9; c.beginPath(); c.moveTo(x, y); c.lineTo(x + Math.cos(a) * 9, y + Math.sin(a) * 6); c.stroke(); } }
+  function fire(c, x, y, t) { for (let k = 0; k < 3; k++) { const f = 0.7 + 0.3 * Math.sin(t * 14 + k * 2), fx = x - 8 + k * 8; c.fillStyle = ["#ff5a1f", "#ffa21f", "#ffe07a"][k % 3];
+    c.beginPath(); c.moveTo(fx - 5, y); c.quadraticCurveTo(fx - 4, y - 10 * f, fx, y - 18 * f); c.quadraticCurveTo(fx + 4, y - 10 * f, fx + 5, y); c.closePath(); c.fill(); } }
+  return {
+    // draw world w's base into a 1×1 cell. health 0..1, hit 0..1 (1 = just hit)
+    draw(c, w, col, t, health, hit) {
+      c.save(); c.scale(0.01, 0.01);
+      const dmg = level(health), [sx, sy] = DRAW[w](c, col, t, dmg);
+      if (dmg >= 3) fire(c, sx - 4, sy + 6, t);
+      if (dmg >= 2) { smoke(c, sx + 4, sy - 6, t, dmg >= 3); sparks(c, sx - 10, sy + 4, t + w); }
+      if (hit > 0) { const r = 34 + (1 - hit) * 14, [cx, cy] = P(0, 0, 18);
+        c.fillStyle = ha(col, 0.22 * hit); c.strokeStyle = ha(col, 0.9 * hit); c.lineWidth = 2.5; c.beginPath(); c.ellipse(cx, cy, r, r * 0.85, 0, 0, TAU); c.fill(); c.stroke();
+        c.fillStyle = ha("#ffffff", 0.35 * hit * hit); c.beginPath(); c.ellipse(cx, cy, r * 0.9, r * 0.75, 0, 0, TAU); c.fill(); }
+      c.restore();
+    },
+  };
+})();
+(() => {
+  const host = document.getElementById("basePreview"), rows = [];
+  const NAMES = ["Icy outpost", "Dome station", "Bunker with radar", "The Earth relay"];
+  WORLDS.forEach((w, i) => {
+    const row = document.createElement("div"); row.className = "bpRow";
+    row.innerHTML = `<div><h3>${w.name.replace(/^The /, "").split(",")[0]}</h3><small>${NAMES[i]}</small></div>
+      <div class="bpPair"><figure><canvas data-k="old"></canvas><figcaption>Now (flat icon)</figcaption></figure><figure><canvas data-k="new"></canvas><figcaption>New · full health</figcaption></figure></div>
+      <div class="bpStates">${[1, 0.55, 0.25, 0.08].map(f => `<figure><canvas data-k="dmg" data-f="${f}"></canvas><figcaption>${Math.round(f * 100)}% health</figcaption></figure>`).join("")}</div>
+      <div class="bpGame"><figure><canvas data-k="game"></canvas><figcaption>Game size, getting hit</figcaption></figure></div>`;
+    host.appendChild(row); rows.push({ i, row });
+  });
+  const DPR = Math.min(2, window.devicePixelRatio || 1);
+  function bg(c, W, H) { const g = c.createRadialGradient(W / 2, H * 0.6, 0, W / 2, H * 0.6, W * 0.75); g.addColorStop(0, "#1c2744"); g.addColorStop(1, "#0f1526"); c.fillStyle = g; c.fillRect(0, 0, W, H); }
+  let last = 0;
+  function loop(now) {
+    requestAnimationFrame(loop); if (now - last < 40) return; last = now; const t = now / 1000;
+    for (const { i, row } of rows) {
+      const mk = MARK.worlds[i], k = SCHEMES[mk.scheme] || SCHEMES[0];
+      for (const cv of row.querySelectorAll("canvas")) {
+        const W = cv.clientWidth, H = cv.clientHeight; if (!W) continue;
+        if (cv.width !== Math.round(W * DPR)) { cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR); }
+        const c = cv.getContext("2d"); c.setTransform(DPR, 0, 0, DPR, 0, 0); bg(c, W, H);
+        const kind = cv.dataset.k, hitT = (t + i * 0.7) % 3, hit = hitT < 0.5 ? 1 - hitT / 0.5 : 0;
+        if (kind === "old") { (BASES[mk.base] || BASES[0]).draw(c, W / 2, H / 2, W * 0.7, k); continue; }
+        if (kind === "game") { // a 34 px cell in the middle of a little strip of board
+          const cell = 34, ox = (W - cell) / 2, oy = (H - cell) / 2;
+          c.strokeStyle = "rgba(150,180,255,0.1)"; for (let gx = ox % cell; gx < W; gx += cell) { c.beginPath(); c.moveTo(gx, 0); c.lineTo(gx, H); c.stroke(); } for (let gy = oy % cell; gy < H; gy += cell) { c.beginPath(); c.moveTo(0, gy); c.lineTo(W, gy); c.stroke(); }
+          c.save(); c.translate(ox, oy); c.scale(cell, cell); BASE_Q.draw(c, i, k.base, t + i, 0.5 + 0.5 * Math.cos(t * 0.3), hit); c.restore(); continue;
+        }
+        const s = W * 0.86; c.save(); c.translate((W - s) / 2, (H - s) / 2 - W * 0.02); c.scale(s, s);
+        BASE_Q.draw(c, i, k.base, t + i, kind === "dmg" ? +cv.dataset.f : 1, kind === "new" ? hit : 0); c.restore();
+      }
+    }
+  }
+  requestAnimationFrame(loop);
+})();
+</script>
+
+<script>
+// ===== Portal preview: three-quarter alien portals, flaring when something comes through =====
+const PORTAL_Q = (() => {
+  const TAU = Math.PI * 2, Y = 0.55, INK = "#070a12", GX = 50, GY = 74;
+  const P = (px, py, h = 0) => [GX + px, GY + py * Y - h];
+  const ha = (hex, a) => { const n = parseInt(hex.slice(1), 16); return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${Math.max(0, Math.min(1, a))})`; };
+  const lin = (c, x0, y0, x1, y1, ...cs) => { const g = c.createLinearGradient(x0, y0, x1, y1); cs.forEach((k, i) => g.addColorStop(i / (cs.length - 1), k)); return g; };
+  const ink = (c, w = 1.8) => { c.strokeStyle = INK; c.lineWidth = w; c.lineJoin = "round"; c.lineCap = "round"; c.stroke(); };
+  const ell = (c, x, y, rx, ry) => { c.beginPath(); c.ellipse(x, y, Math.max(0.01, rx), Math.max(0.01, ry), 0, 0, TAU); };
+  function groundGlow(c, k, r, a) { const [x, y] = P(0, 0); const g = c.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, ha(k.portal, a)); g.addColorStop(1, ha(k.portal, 0));
+    c.fillStyle = g; c.save(); c.translate(x, y); c.scale(1, Y); c.translate(-x, -y); ell(c, x, y, r, r); c.fill(); c.restore(); }
+
+  function oort(c, k, t, flare) { // an upright tear in space over an icy crater, ice shards around it
+    groundGlow(c, k, 46, 0.35 + 0.35 * flare);
+    const [x, y] = P(0, 0);
+    c.save(); c.translate(x, y); c.scale(1, Y);
+    c.beginPath(); c.arc(0, 0, 36, 0, TAU); c.fillStyle = lin(c, -36, -36, 36, 36, "#d8e8f8", "#5a7898"); c.fill(); ink(c, 2.2);
+    c.beginPath(); c.arc(0, 0, 26, 0, TAU); c.fillStyle = "#1a2236"; c.fill(); ink(c, 1.4); c.restore();
+    // shards round the crater: back ones, tear, front ones
+    const shard = a => { const sx = x + Math.cos(a) * 31, sy = y + Math.sin(a) * 31 * Y, h = 10 + 6 * Math.abs(Math.sin(a * 3));
+      c.beginPath(); c.moveTo(sx - 4, sy); c.lineTo(sx - 1, sy - h); c.lineTo(sx + 4, sy - h * 0.4); c.lineTo(sx + 3, sy); c.closePath(); c.fillStyle = lin(c, sx - 4, sy - h, sx + 4, sy, "#ffffff", "#8fd0ef"); c.fill(); ink(c, 1.2); };
+    const as = Array.from({ length: 9 }, (_, i) => i * TAU / 9 + 0.3);
+    as.filter(a => Math.sin(a) < 0).forEach(shard);
+    // the tear: a jagged, broken shape standing upright, glowing deep inside, cracks running out
+    const cy = y - 34 + Math.sin(t * 1.5) * 1.5, sc = 1 + 0.08 * flare;
+    c.save(); c.translate(x, cy); c.scale(sc, sc);
+    c.shadowColor = k.portal; c.shadowBlur = 12 + 14 * flare;
+    c.strokeStyle = k.light; c.lineWidth = 2; c.lineCap = "round";
+    for (const [a, len] of [[0.35, 26], [1.9, 22], [3.3, 27], [4.6, 22], [5.6, 25]]) { c.beginPath(); c.moveTo(Math.cos(a) * 11, Math.sin(a) * 11); c.lineTo(Math.cos(a + 0.18) * len * 0.7, Math.sin(a + 0.18) * len * 0.7); c.lineTo(Math.cos(a - 0.08) * len, Math.sin(a - 0.08) * len); c.stroke(); }
+    const R = [18, 10, 16, 8, 19, 11, 15, 9, 17, 10];
+    c.beginPath(); R.forEach((r, i) => { const a = i / R.length * TAU + 0.2 + t * 0.15; c.lineTo(Math.cos(a) * r, Math.sin(a) * r); }); c.closePath();
+    const deep = c.createRadialGradient(0, 0, 0, 0, 0, 18); deep.addColorStop(0, ha(k.portal, 0.8 + 0.2 * flare)); deep.addColorStop(0.55, "#1a0a2a"); deep.addColorStop(1, "#07040f");
+    c.fillStyle = deep; c.fill(); c.shadowBlur = 0; c.strokeStyle = k.light; c.lineWidth = 2.4; c.stroke(); c.restore();
+    // drifting debris
+    for (let i = 0; i < 4; i++) { const a = t * 0.8 + i * 1.57, dx = x + Math.cos(a) * 30, dy = cy + 4 + Math.sin(a) * 10; c.fillStyle = "#c9d6ea"; c.beginPath(); c.moveTo(dx, dy - 3); c.lineTo(dx + 3, dy); c.lineTo(dx, dy + 3); c.lineTo(dx - 3, dy); c.closePath(); c.fill(); }
+    as.filter(a => Math.sin(a) >= 0).forEach(shard);
+  }
+  function jupiter(c, k, t, flare) { // organic hive mound with hex cells and a glowing pit on top
+    groundGlow(c, k, 44, 0.3 + 0.3 * flare);
+    const [x, y] = P(0, 0), br = 1 + 0.03 * Math.sin(t * 2.2) + 0.05 * flare;
+    // tendrils at the base
+    c.lineCap = "round";
+    for (let i = 0; i < 6; i++) { const a = i * TAU / 6 + 0.4, w = Math.sin(t * 2 + i) * 4, ex = x + Math.cos(a) * 40, ey = y + Math.sin(a) * 40 * Y;
+      c.strokeStyle = INK; c.lineWidth = 6; c.beginPath(); c.moveTo(x + Math.cos(a) * 22, y + Math.sin(a) * 22 * Y); c.quadraticCurveTo(x + Math.cos(a + 0.3) * 32, y + Math.sin(a + 0.3) * 32 * Y + w, ex, ey); c.stroke();
+      c.strokeStyle = "#5a2a5a"; c.lineWidth = 3.5; c.stroke(); }
+    // mound
+    c.save(); c.translate(x, y); c.scale(br, br);
+    c.beginPath(); c.moveTo(-30, 0); c.bezierCurveTo(-32, -30, -16, -46, 0, -46); c.bezierCurveTo(16, -46, 32, -30, 30, 0); c.ellipse(0, 0, 30, 30 * Y, 0, 0, Math.PI); c.closePath();
+    c.fillStyle = lin(c, -30, -46, 30, 10, "#9a5a8a", "#5a2a4e", "#2a1028"); c.fill(); ink(c, 2.2);
+    c.strokeStyle = "rgba(20,6,18,0.55)"; c.lineWidth = 1.2; // hex cells
+    for (const [hx, hy] of [[-16, -12], [0, -16], [16, -12], [-20, -26], [-6, -30], [8, -30], [21, -26]]) { c.beginPath(); for (let j = 0; j < 6; j++) { const a = j * TAU / 6; c.lineTo(hx + Math.cos(a) * 6, hy + Math.sin(a) * 4.5); } c.closePath(); c.stroke();
+      c.fillStyle = ha(k.portal, 0.12 + 0.25 * flare + 0.1 * Math.sin(t * 3 + hx)); c.fill(); }
+    // glowing pit on top
+    c.shadowColor = k.portal; c.shadowBlur = 10 + 14 * flare;
+    ell(c, 0, -42, 13, 5.5); const g = c.createRadialGradient(0, -42, 0, 0, -42, 13); g.addColorStop(0, k.light); g.addColorStop(0.5, k.portal); g.addColorStop(1, "#1a0618");
+    c.fillStyle = g; c.fill(); c.shadowBlur = 0; c.strokeStyle = "#2a1028"; c.lineWidth = 2; c.stroke();
+    c.restore();
+    for (let i = 0; i < 3; i++) { const d = (t * 0.7 + i / 3) % 1; c.fillStyle = ha(k.portal, (1 - d) * 0.6); ell(c, x + Math.sin(i * 2 + t) * 5, y - 46 * br - d * 22, 2.5 + d * 2, 2.5 + d * 2); c.fill(); } // spores
+  }
+  function mars(c, k, t, flare) { // standing ring gate on a platform with an energy surface
+    groundGlow(c, k, 40, 0.25 + 0.3 * flare);
+    const [x, y] = P(0, 0);
+    // stepped platform
+    for (const [r, h, top] of [[38, 6, "#7a6a8a"], [30, 12, "#8a7a9a"]]) { const [px, py] = P(0, 0, h); c.beginPath(); c.moveTo(px - r, py); c.lineTo(px - r, py + h - (h === 6 ? 0 : 6)); c.ellipse(px, py + (h === 6 ? 6 : 6), r, r * Y, 0, Math.PI, 0, true); c.lineTo(px + r, py); c.closePath(); c.fillStyle = "#3a3048"; c.fill(); ink(c, 1.6); ell(c, px, py, r, r * Y); c.fillStyle = top; c.fill(); ink(c, 1.6); }
+    const gx = x, gy = y - 42, R = 26;
+    // energy surface inside the ring
+    c.save(); ell(c, gx, gy, R - 5, R - 5); c.clip();
+    const e = c.createRadialGradient(gx, gy, 0, gx, gy, R); e.addColorStop(0, ha(k.light, 0.9)); e.addColorStop(0.6, ha(k.portal, 0.55 + 0.3 * flare)); e.addColorStop(1, ha(k.portal, 0.15)); c.fillStyle = e; c.fillRect(gx - R, gy - R, R * 2, R * 2);
+    c.strokeStyle = ha(k.light, 0.55); c.lineWidth = 1.4; for (let i = 0; i < 3; i++) { const r = ((t * 12 + i * 8) % 22); ell(c, gx, gy, r, r); c.stroke(); }
+    c.restore();
+    // the ring itself, with lit nodes
+    c.shadowColor = k.portal; c.shadowBlur = 6 + 10 * flare;
+    c.strokeStyle = INK; c.lineWidth = 10; ell(c, gx, gy, R, R); c.stroke(); c.shadowBlur = 0;
+    c.strokeStyle = lin(c, gx - R, gy - R, gx + R, gy + R, "#c9cfdd", "#5a5e74"); c.lineWidth = 7; ell(c, gx, gy, R, R); c.stroke();
+    for (let i = 0; i < 8; i++) { const a = i * TAU / 8 - Math.PI / 2, on = (i + Math.floor(t * 6)) % 4 === 0 || flare > 0.3;
+      c.fillStyle = on ? k.light : k.portal; if (on) { c.shadowColor = k.portal; c.shadowBlur = 8; } ell(c, gx + Math.cos(a) * R, gy + Math.sin(a) * R, 3, 3); c.fill(); c.shadowBlur = 0; }
+    // feet of the ring
+    for (const sd of [-1, 1]) { c.fillStyle = "#5a5e74"; c.beginPath(); c.moveTo(gx + sd * 14, gy + 22); c.lineTo(gx + sd * 22, gy + 30); c.lineTo(gx + sd * 10, gy + 30); c.closePath(); c.fill(); ink(c, 1.4); }
+  }
+  function earth(c, k, t, flare) { // a vortex over a scorched crater, a beam and debris spiralling up
+    const [x, y] = P(0, 0);
+    c.save(); c.translate(x, y); c.scale(1, Y);
+    c.beginPath(); c.arc(0, 0, 38, 0, TAU); c.fillStyle = "#2a2622"; c.fill(); ink(c, 2);
+    for (let i = 0; i < 10; i++) { const a = i * TAU / 10; c.fillStyle = "#4a4038"; c.beginPath(); c.arc(Math.cos(a) * 34, Math.sin(a) * 34, 5, 0, TAU); c.fill(); } // rubble rim
+    // swirl lying in the crater
+    for (let arm = 0; arm < 4; arm++) { c.beginPath(); for (let j = 0; j <= 30; j++) { const f = j / 30, a = arm * TAU / 4 - t * 2.4 + f * 4.5, r = 4 + f * 28; c.lineTo(Math.cos(a) * r, Math.sin(a) * r); }
+      c.strokeStyle = ha(arm % 2 ? k.light : k.portal, 0.85); c.lineWidth = 3.4; c.lineCap = "round"; c.stroke(); }
+    const core = c.createRadialGradient(0, 0, 0, 0, 0, 12); core.addColorStop(0, "#ffffff"); core.addColorStop(1, ha(k.portal, 0)); c.fillStyle = core; c.beginPath(); c.arc(0, 0, 12 + 4 * flare, 0, TAU); c.fill();
+    c.restore();
+    // beam of light rising
+    const bw = 8 + 6 * flare, beam = c.createLinearGradient(0, y - 60, 0, y); beam.addColorStop(0, ha(k.portal, 0)); beam.addColorStop(1, ha(k.portal, 0.45 + 0.35 * flare));
+    c.fillStyle = beam; c.beginPath(); c.moveTo(x - bw, y); c.lineTo(x - bw * 0.4, y - 60); c.lineTo(x + bw * 0.4, y - 60); c.lineTo(x + bw, y); c.closePath(); c.fill();
+    // debris spiralling up
+    for (let i = 0; i < 6; i++) { const d = (t * 0.5 + i / 6) % 1, a = t * 3 + i * 1.3, r = 26 * (1 - d * 0.6);
+      c.fillStyle = i % 2 ? "#8a8070" : "#5a5248"; c.save(); c.translate(x + Math.cos(a) * r, y - d * 54 + Math.sin(a) * r * Y * 0.6); c.rotate(a); c.fillRect(-2.5, -2, 5, 4); c.restore(); }
+  }
+  const DRAW = [oort, jupiter, mars, earth];
+  return { draw(c, w, k, t, flare = 0) { c.save(); c.scale(0.01, 0.01); DRAW[w](c, k, t, flare); c.restore(); c.shadowBlur = 0; } };
+})();
+(() => {
+  const host = document.getElementById("portalPreview"), rows = [];
+  const NAMES = ["Rift: space cracked open", "Hive: organic spawning mound", "Gate: alien ring gate", "Vortex: swirling breach"];
+  WORLDS.forEach((w, i) => {
+    const row = document.createElement("div"); row.className = "ppRow";
+    row.innerHTML = `<div><h3>${w.name.replace(/^The /, "").split(",")[0]}</h3><small>${NAMES[i]}</small></div>
+      <figure><canvas data-k="old"></canvas><figcaption>Now (flat icon)</figcaption></figure>
+      <figure><canvas data-k="idle"></canvas><figcaption>New · idle</figcaption></figure>
+      <figure><canvas data-k="spawn"></canvas><figcaption>New · alien coming through</figcaption></figure>
+      <div class="bpGame"><figure><canvas data-k="game"></canvas><figcaption>Game size</figcaption></figure></div>`;
+    host.appendChild(row); rows.push({ i, row });
+  });
+  const DPR = Math.min(2, window.devicePixelRatio || 1);
+  function bg(c, W, H) { const g = c.createRadialGradient(W / 2, H * 0.6, 0, W / 2, H * 0.6, W * 0.75); g.addColorStop(0, "#1c2744"); g.addColorStop(1, "#0f1526"); c.fillStyle = g; c.fillRect(0, 0, W, H); }
+  let last = 0;
+  function loop(now) {
+    requestAnimationFrame(loop); if (now - last < 40) return; last = now; const t = now / 1000;
+    for (const { i, row } of rows) {
+      const mk = MARK.worlds[i], k = SCHEMES[mk.scheme] || SCHEMES[0];
+      const ft = (t + i * 0.5) % 2.6, flare = ft < 0.6 ? Math.sin(ft / 0.6 * Math.PI) : 0;
+      for (const cv of row.querySelectorAll("canvas")) {
+        const W = cv.clientWidth, H = cv.clientHeight; if (!W) continue;
+        if (cv.width !== Math.round(W * DPR)) { cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR); }
+        const c = cv.getContext("2d"); c.setTransform(DPR, 0, 0, DPR, 0, 0); bg(c, W, H);
+        const kind = cv.dataset.k;
+        if (kind === "old") { (PORTALS[mk.portal] || PORTALS[0]).draw(c, W / 2, H / 2, W * 0.75, k); continue; }
+        if (kind === "game") { const cell = 34, ox = (W - cell) / 2, oy = (H - cell) / 2;
+          c.strokeStyle = "rgba(150,180,255,0.1)"; for (let gx = ox % cell; gx < W; gx += cell) { c.beginPath(); c.moveTo(gx, 0); c.lineTo(gx, H); c.stroke(); } for (let gy = oy % cell; gy < H; gy += cell) { c.beginPath(); c.moveTo(0, gy); c.lineTo(W, gy); c.stroke(); }
+          c.save(); c.translate(ox, oy); c.scale(cell, cell); PORTAL_Q.draw(c, i, k, t + i, flare); c.restore(); continue; }
+        const s = W * 0.86; c.save(); c.translate((W - s) / 2, (H - s) / 2 + W * 0.04); c.scale(s, s);
+        PORTAL_Q.draw(c, i, k, t + i, kind === "spawn" ? Math.max(flare, 0.85) : 0); c.restore();
+      }
+    }
+  }
+  requestAnimationFrame(loop);
+})();
+</script>
+
+<script>
+// ===== Board objects in 3D: the same strip of each world's board, flat now vs raised =====
+(() => {
+  const host = document.getElementById("boardPreview"), views = [], CELL = 46, ROWS_SHOWN = 5;
+  const FIRST_ROW = [2, 3, 2, 4];
+  WORLDS.forEach((w, i) => {
+    const row = document.createElement("div"); row.className = "b3Row";
+    row.innerHTML = `<h3>${w.name}</h3><div class="b3Pair"></div>`;
+    const pair = row.querySelector(".b3Pair");
+    for (const mode of ["flat", "3d"]) {
+      const fig = document.createElement("figure"), cv = document.createElement("canvas");
+      cv.style.width = COLS * CELL + "px"; cv.style.height = ROWS_SHOWN * CELL + "px";
+      fig.appendChild(cv); const cap = document.createElement("figcaption"); cap.textContent = mode === "flat" ? "Now" : "3D obstacles, flat lawn"; fig.appendChild(cap);
+      pair.appendChild(fig); views.push({ i, cv, mode });
+    }
+    host.appendChild(row);
+  });
+  const DPR = Math.min(2, window.devicePixelRatio || 1);
+  function themeKeyFor(i) { return WORLDS[i].theme === "earth" ? (EARTH_LOOKS[MARK.earth] || EARTH_LOOKS[0]).key : WORLDS[i].theme; }
+  function render(v, t) {
+    const { i, cv, mode } = v, key = themeKeyFor(i), T = THEMES[key], m = variantMap(i, FIRST_CURRENT_VARIANT), y0 = FIRST_ROW[i];
+    if (cv.width !== COLS * CELL * DPR) { cv.width = COLS * CELL * DPR; cv.height = ROWS_SHOWN * CELL * DPR; }
+    const c = cv.getContext("2d"); c.setTransform(CELL * DPR, 0, 0, CELL * DPR, 0, 0);
+    c.save(); c.translate(0, -y0); c.beginPath(); c.rect(0, y0, COLS, ROWS_SHOWN); c.clip();
+    T.ground(c);
+    for (const [x, y] of m.scenery) { if (mode === "3d" && key.startsWith("earth")) BOARD3D.lawn(c, x, y); else drawScenery(c, key, x, y); }
+    c.strokeStyle = T.grid; c.lineWidth = 0.03; c.beginPath(); for (let x = 1; x < COLS; x++) { c.moveTo(x, 0); c.lineTo(x, ROWS); } for (let y = 1; y < ROWS; y++) { c.moveTo(0, y); c.lineTo(COLS, y); } c.stroke();
+    const at = (x, y) => m.rocks.some(([a, b]) => a === x && b === y);
+    for (const [x, y] of m.hazards) T.hazard && T.hazard(c, x, y);
+    for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) {
+      if (!at(x, y) || (x > 0 && at(x - 1, y) && (T.rockRun || mode === "3d"))) continue;
+      let n = 1; while (x + n < COLS && at(x + n, y)) n++;
+      if (mode === "3d") BOARD3D.obstacle(c, key, x, y, n);
+      else if (T.rockRun) T.rockRun(c, x, y, n); else for (let k = 0; k < n; k++) T.rock(c, x + k, y);
+    }
+    // a couple of towers (one on a park/scenery cell when there is one) and a walking alien
+    const open = []; for (let y = y0; y < y0 + ROWS_SHOWN; y++) for (let x = 0; x < COLS; x++) if (!at(x, y) && !m.hazards.some(([a, b]) => a === x && b === y)) open.push([x, y]);
+    const park = m.scenery.find(([x, y]) => y >= y0 && y < y0 + ROWS_SHOWN);
+    const spots = [park || open[3], open[Math.floor(open.length * 0.55)], open[open.length - 4]].filter(Boolean);
+    const ex = 5 + Math.cos(t * 0.6) * 4.2, ey = y0 + 2.5 + Math.sin(t * 0.6) * 1.6;
+    spots.sort((a, b) => a[1] - b[1]).forEach(([x, y], k) => { const type = ["bolt", "frost", "arc"][k % 3];
+      c.save(); c.translate(x, y); QUARTER.draw(c, type, Math.min(2, i === 3 ? 2 : i % 3), { t: t + k, fire: 0, charge: 0.5 }, QUARTER.planeAim(0.5, 0.62, ex - x, ey - y), 0.6, { noBeam: true }); c.restore(); });
+    c.fillStyle = "#5dff9b"; c.strokeStyle = "#0b2a17"; c.lineWidth = 0.04; c.beginPath(); c.arc(ex, ey, 0.17, 0, Math.PI * 2); c.fill(); c.stroke();
+    c.restore();
+  }
+  let last = 0;
+  function loop(now) { requestAnimationFrame(loop); if (now - last < 50) return; last = now; for (const v of views) render(v, now / 1000); }
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

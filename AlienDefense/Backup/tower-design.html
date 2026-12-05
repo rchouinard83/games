@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tower Design — Flamethrower / Inferno</title>
+<style>
+  :root {
+    --bg: #0b0f1a;
+    --panel: #141a2b;
+    --line: #2c3760;
+    --text: #e6ecff;
+    --muted: #8a94b8;
+    --fire: #ff7a2e;
+    --fire2: #ffd25d;
+    --accent: #4fd1ff;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  body { display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 16px; padding: 24px; }
+  h1 { font-size: 26px; margin: 0; text-align: center; }
+  h1 small { color: var(--muted); font-weight: 500; display: block; font-size: 13px; margin-top: 4px; }
+  canvas { display: block; width: 520px; height: 420px; border-radius: 12px; background: #0f1424;
+    box-shadow: 0 12px 40px rgba(0,0,0,.5); }
+  .meta { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; justify-content: center; }
+  .chip { background: var(--panel); border: 1px solid var(--line); border-radius: 10px;
+    padding: 8px 12px; font-size: 13px; }
+  .chip b { color: var(--fire); }
+  .evo { font-size: 13px; color: var(--muted); line-height: 1.7; text-align: center; max-width: 560px; }
+  .evo b { color: var(--text); }
+  .evo em { color: var(--accent); font-style: normal; }
+  .tag { display: inline-block; background: #243058; border: 1px solid var(--line);
+    border-radius: 6px; padding: 2px 8px; font-size: 11px; color: var(--accent); margin: 0 2px; }
+</style>
+</head>
+<body>
+  <h1>Flamethrower <span class="tag">Inferno</span>
+    <small>tower design mockup — the "burn" (damage-over-time) mechanic</small></h1>
+  <canvas id="cv"></canvas>
+  <div class="meta">
+    <div class="chip">◆ <b>70</b> base + <b>50</b> Inferno</div>
+    <div class="chip">🔥 <b>DoT</b> — units stay on fire after you stop shooting</div>
+    <div class="chip">⚙ <b>Longer Flame Burn</b> permanent upgrade</div>
+  </div>
+  <div class="evo">
+    <b>Evolution path</b> — the Robo Defense hook: a tower becomes a <em>different weapon</em>, not just a stronger one.<br>
+    Bolt (gun) → <b>Flamethrower</b> → <b>Inferno</b>
+  </div>
+<script>
+"use strict";
+const cv = document.getElementById("cv");
+const ctx = cv.getContext("2d");
+const W = 520, H = 420;
+const DPR = window.devicePixelRatio || 1;
+cv.width = W * DPR; cv.height = H * DPR;
+ctx.scale(DPR, DPR);
+
+const CX = W/2, CY = H/2;
+
+let P = []; // fire particles
+let E = []; // embers
+const enemy = { x: CX + 92, y: CY + 42, r: 22 };
+
+function spawnFire() {
+  const x = CX, y = CY - 92; // nozzle
+  for (let i = 0; i < 3; i++) {
+    P.push({
+      x: x + (Math.random() - 0.5) * 14,
+      y,
+      vx: (Math.random() - 0.5) * 3,
+      vy: -2 - Math.random() * 3,
+      life: 1, max: 0.5 + Math.random() * 0.6,
+      r: 8 + Math.random() * 12,
+    });
+  }
+}
+function spawnEmber() {
+  E.push({ x: CX + (Math.random()-0.5)*30, y: CY - 20,
+    vx: (Math.random()-0.5)*1.5, vy: -1 - Math.random()*2,
+    life: 1, max: 1 + Math.random() });
+}
+
+function roundRect(x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x+r, y); ctx.lineTo(x+w-r, y); ctx.quadraticCurveTo(x+w, y, x+w, y+r);
+  ctx.lineTo(x+w, y+h-r); ctx.quadraticCurveTo(x+w, y+h, x+w-r, y+h);
+  ctx.lineTo(x+r, y+h); ctx.quadraticCurveTo(x, y+h, x, y+h-r);
+  ctx.lineTo(x, y+r); ctx.quadraticCurveTo(x, y, x+r, y); ctx.closePath();
+}
+
+function drawTower(t) {
+  // range ring
+  ctx.save();
+  ctx.strokeStyle = "rgba(255,122,46,0.35)";
+  ctx.lineWidth = 2;
+  ctx.setLineDash([6,6]);
+  ctx.beginPath(); ctx.arc(CX, CY, 150, 0, Math.PI*2); ctx.stroke();
+  ctx.restore();
+
+  // base platform
+  ctx.fillStyle = "#1c2440";
+  roundRect(CX-58, CY+30, 116, 26, 10); ctx.fill();
+  ctx.fillStyle = "#2a3350";
+  roundRect(CX-50, CY+34, 100, 18, 8); ctx.fill();
+
+  // body
+  const grad = ctx.createLinearGradient(CX-26, CY-70, CX+26, CY+30);
+  grad.addColorStop(0, "#2b3552");
+  grad.addColorStop(0.5, "#3a4568");
+  grad.addColorStop(1, "#242d48");
+  ctx.fillStyle = grad;
+  roundRect(CX-26, CY-70, 52, 100, 12); ctx.fill();
+  ctx.strokeStyle = "#4a5578"; ctx.lineWidth = 2;
+  roundRect(CX-26, CY-70, 52, 100, 12); ctx.stroke();
+
+  // glowing core
+  const pulse = 0.5 + 0.5 * Math.sin(t * 3);
+  ctx.fillStyle = `rgba(255,122,46,${0.35 + 0.4*pulse})`;
+  ctx.beginPath(); ctx.arc(CX, CY-10, 14, 0, Math.PI*2); ctx.fill();
+  ctx.fillStyle = `rgba(255,210,93,${0.6 + 0.4*pulse})`;
+  ctx.beginPath(); ctx.arc(CX, CY-10, 6, 0, Math.PI*2); ctx.fill();
+
+  // nozzle (wide opening at top)
+  ctx.fillStyle = "#1a2038";
+  ctx.fillRect(CX-20, CY-92, 40, 24);
+  ctx.fillStyle = "#3a4568";
+  ctx.fillRect(CX-24, CY-96, 48, 8);
+  ctx.fillStyle = `rgba(255,122,46,${0.5 + 0.5*pulse})`;
+  ctx.fillRect(CX-16, CY-88, 32, 16);
+
+  // side vents
+  ctx.fillStyle = "#1a2038";
+  for (let i = 0; i < 3; i++) {
+    ctx.fillRect(CX-20, CY+10 + i*12, 8, 5);
+    ctx.fillRect(CX+12, CY+10 + i*12, 8, 5);
+  }
+}
+
+function drawEnemy(t) {
+  const { x, y, r } = enemy;
+  const pulse = 0.5 + 0.5 * Math.sin(t * 6);
+  // burn aura
+  ctx.save();
+  ctx.globalCompositeOperation = "lighter";
+  ctx.fillStyle = `rgba(255,122,46,${0.25 + 0.2*pulse})`;
+  ctx.beginPath(); ctx.arc(x, y, r + 14 + 6*pulse, 0, Math.PI*2); ctx.fill();
+  ctx.restore();
+  // body
+  ctx.fillStyle = "#5d6a8a";
+  ctx.fillRect(x-r, y-r, r*2, r*2);
+  ctx.fillStyle = "#3a4568";
+  ctx.fillRect(x-r, y-r, r*2, 6);
+  // glowing eyes
+  ctx.fillStyle = "#ffd25d";
+  ctx.fillRect(x-r+6, y-6, 8, 8);
+  ctx.fillRect(x+r-14, y-6, 8, 8);
+  // flames on top
+  for (let i = 0; i < 3; i++) {
+    const fx = x - 10 + i*10;
+    const fh = 14 + 8*Math.sin(t*8 + i*2);
+    ctx.fillStyle = "rgba(255,122,46,0.9)";
+    ctx.beginPath();
+    ctx.moveTo(fx, y-r);
+    ctx.quadraticCurveTo(fx-6, y-r-fh, fx, y-r-fh-8);
+    ctx.quadraticCurveTo(fx+6, y-r-fh, fx, y-r);
+    ctx.closePath(); ctx.fill();
+  }
+  // "burning" label
+  ctx.save();
+  ctx.font = "700 13px system-ui, sans-serif";
+  ctx.textAlign = "center";
+  ctx.lineWidth = 3; ctx.strokeStyle = "rgba(5,8,15,0.9)";
+  ctx.strokeText("🔥 burning", x, y - r - 26);
+  ctx.fillStyle = "#ff7a2e";
+  ctx.fillText("🔥 burning", x, y - r - 26);
+  ctx.restore();
+}
+
+function drawFire() {
+  for (let i = P.length-1; i >= 0; i--) {
+    const p = P[i];
+    p.life -= 0.016;
+    p.x += p.vx; p.y += p.vy;
+    p.vy += 0.05;
+    if (p.life <= 0) { P.splice(i, 1); continue; }
+    const a = p.life;
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+    ctx.fillStyle = `rgba(255, ${120 + 80*a}, 40, ${a})`;
+    ctx.beginPath(); ctx.arc(p.x, p.y, p.r * a, 0, Math.PI*2); ctx.fill();
+    ctx.restore();
+  }
+}
+
+function drawEmbers() {
+  for (let i = E.length-1; i >= 0; i--) {
+    const e = E[i];
+    e.life -= 0.016;
+    e.x += e.vx; e.y += e.vy;
+    e.vy += 0.03;
+    if (e.life <= 0) { E.splice(i, 1); continue; }
+    ctx.fillStyle = `rgba(255,210,93,${e.life})`;
+    ctx.beginPath(); ctx.arc(e.x, e.y, 2.5, 0, Math.PI*2); ctx.fill();
+  }
+}
+
+let t = 0;
+function frame() {
+  t += 0.016;
+  ctx.clearRect(0, 0, W, H);
+  // subtle grid
+  ctx.strokeStyle = "rgba(120,140,200,0.06)";
+  ctx.lineWidth = 1;
+  for (let x = 0; x < W; x += 26) { ctx.beginPath(); ctx.moveTo(x,0); ctx.lineTo(x,H); ctx.stroke(); }
+  for (let y = 0; y < H; y += 26) { ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(W,y); ctx.stroke(); }
+
+  drawTower(t);
+  drawEnemy(t);
+  drawFire();
+  drawEmbers();
+  if (Math.random() < 0.9) spawnFire();
+  if (Math.random() < 0.3) spawnEmber();
+  requestAnimationFrame(frame);
+}
+frame();
+</script>
+</body>
+</html>

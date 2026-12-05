@@ -1,0 +1,29 @@
+{
+  "name": "Alien Arcade",
+  "short_name": "Alien Arcade",
+  "description": "Twenty games: Alien Defense, Alien Launch, Alien Landing, Alien Snake, Dr Alien, Alien Herd, Alien Breakout, Orbit Guard, Alien Snacks, Alien Putt, Alien Lockdown, Alien Bowling, Alien Lob, Alien Rocks, Alien Crossing, Alien Pachinko, Alien Pop, Alien Slopes, Alien Sweeper and Alien Muncher.",
+  "start_url": "./AlienGameLauncher.html",
+  "scope": "../",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#070b16",
+  "theme_color": "#070b16",
+  "icons": [
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

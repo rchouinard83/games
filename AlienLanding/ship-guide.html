@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Ship Guide | Alien Landing</title>
+<style>*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at top,#222e4a,#0b1120 65%);color:#f3f7ff;font:1rem/1.5 system-ui,sans-serif}main{max-width:1120px;margin:auto;padding:clamp(16px,5vw,54px)}nav{display:flex;flex-wrap:wrap;gap:12px 24px}a{color:#b9eaff}header{margin:32px 0}h1{font-size:clamp(2.5rem,7vw,4.5rem);letter-spacing:-.05em;line-height:1;margin:.2em 0}h2,h3{margin:0;line-height:1.25}p{color:#c4cfe6;margin:.4rem 0}section{margin:28px 0}.grid{display:grid;gap:14px}.card{background:#131e33;border:1px solid #34415d;border-radius:16px;overflow:hidden}.copy{padding:14px}.tag{color:var(--accent,#b9eaff);font-weight:750;font-size:.78rem;text-transform:uppercase;letter-spacing:.06em}canvas{display:block}.controls,.legend{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center;margin:12px 0}label{display:flex;align-items:center;gap:8px}select{background:#131e33;color:inherit;padding:6px;border:1px solid #637595;border-radius:5px;font:inherit}input{accent-color:#c77dff;max-width:120px}.fleet{grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr))}.art{display:grid;place-items:center;height:112px;background:#10192b}.art canvas{width:112px;height:112px}.families{grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr))}.families h2{font-size:1.1rem;color:var(--accent)}</style></head>
+<body><main><nav><a href="Alien-Landing.html">Play Alien Landing</a><a href="stage-design.html">Stage designs</a></nav>
+<header><p class="tag">Alien Landing</p><h1>Ship Guide</h1><p>12 playable ships across four stages. Match the ship’s color and family to its landing spot.</p></header><div class="grid families" id="families"></div><div id="fleet"></div><p><strong>Returning traffic:</strong> Jupiter adds Oort ships in waves 6–10. Mars adds Oort and Jupiter ships in waves 6–10. Earth adds ships from all earlier stages in waves 4–10.</p></main>
+<script>
+const TAU = Math.PI * 2, PI = Math.PI;
+const FAM = {
+  pad:     { name: "Hovercraft",   color: "#4fd1ff", light: "#e8f8ff", dark: "#1b5a86", ink: "#0d2a44", spot: "blue landing pad",
+             how: "Draw the route into a blue pad. They hover straight down." },
+  runway:  { name: "Runway ships", color: "#ffb84d", light: "#ffe0a8", dark: "#a0601e", ink: "#4a2a0a", spot: "orange runway",
+             how: "Fly in over the arrows, heading the way they point." },
+  carrier: { name: "Carrier ships", color: "#c77dff", light: "#f0d8ff", dark: "#5b2a8a", ink: "#2a0f45", spot: "purple carrier",
+             how: "Draw the route onto the carrier's deck. The carrier keeps moving, so the ship chases it in." },
+};
+// r and speed are fractions of S (the short side of the screen). Silhouettes for the newer ships come from the Ship Guide.
+const SHIPS = {
+  saucer:     { name: "Saucer",        fam: "pad",     stage: 0, r: 0.042, speed: 0.095, skin: "#5dff9b", note: "Classic flying disc. Steady and easy." },
+  hauler:     { name: "Hauler",        fam: "runway",  stage: 0, r: 0.05,  speed: 0.07,  skin: "#ff9b5d", note: "Boxy cargo shuttle. Big and slow." },
+  dart:       { name: "Dart",          fam: "carrier", stage: 0, r: 0.034, speed: 0.125, skin: "#ff8bd0", note: "Quick little courier." },
+  hopper:     { name: "Bubble Hopper", fam: "pad",     stage: 1, r: 0.037, speed: 0.105, skin: "#ffd25d", quirk: "hop", note: "Hops in bursts: fast, then slow.",
+                path: "M-20 0Q-18-14 0-14T20 0Q18 13 0 13T-20 0Z" },
+  manta:      { name: "Manta",         fam: "runway",  stage: 1, r: 0.054, speed: 0.085, skin: "#5dff9b", note: "Wide wings. Give it extra room.",
+                path: "M26 0Q5-5-10-18L-25-14L-16 0L-25 14L-10 18Q5 5 26 0Z" },
+  keyhole:    { name: "Keyhole",       fam: "carrier", stage: 1, r: 0.04,  speed: 0.1,   skin: "#4fd1ff", note: "Docking tug with a forked nose.",
+                path: "M-23-10L-10-16H14L24-12V-6H9V6H24V12L14 16H-10L-23 10Z" },
+  twinlift:   { name: "Twinlift",      fam: "pad",     stage: 2, r: 0.045, speed: 0.1,   skin: "#ff8bd0", note: "Rescue craft with twin lift fans. Quick to arrive.",
+                path: "M-21-11H17Q25 0 17 11H-21L-15 0Z M-12-11V-21H8V-11Z M-12 11V21H8V11Z" },
+  needle:     { name: "Needlejet",     fam: "runway",  stage: 2, r: 0.036, speed: 0.155, skin: "#ffe05d", note: "Very fast. Plan its route early." },
+  gyro:       { name: "Gyro Pod",      fam: "carrier", stage: 2, r: 0.04,  speed: 0.075, skin: "#5dff9b", quirk: "wobble", note: "Wobbles side to side as it flies." },
+  skycrane:   { name: "Sky Crane",     fam: "pad",     stage: 3, r: 0.058, speed: 0.065, skin: "#ffd25d", note: "Heavy lifter. Huge and slow.",
+                path: "M-22-16H14L24-7V7L14 16H-22V9H3V-9H-22Z" },
+  starlifter: { name: "Starlifter",    fam: "runway",  stage: 3, r: 0.056, speed: 0.1,   skin: "#4fd1ff", note: "Long freighter. Fast for its size.",
+                path: "M24 0L16-7H-4L-17-21H-25L-17-7H-24V7H-17L-25 21H-17L-4 7H16Z" },
+  ferry:      { name: "Orbital Ferry", fam: "carrier", stage: 3, r: 0.046, speed: 0.085, skin: "#ff9b5d", quirk: "surge", note: "Passenger ferry. Speeds up the longer it flies.",
+                path: "M25 0L14-10H-16L-25 0L-16 10H14Z M-14-12L-18-20H8L16-12Z M-14 12L-18 20H8L16 12Z" },
+};
+
+// ============================================================
+//  STAGES (the same four worlds as Alien Defense)
+//  Spot positions are fractions of the screen; sizes are fractions of S. Runway ang = landing direction.
+//  Carriers slide between (x1,y1) and (x2,y2) and back every `period` seconds.
+// ============================================================
+const STAGES = [
+  { name: "The Oort Gate", where: "Oort Cloud · edge of the solar system", theme: "ice", ships: ["saucer", "hauler", "dart"],
+    brief: "A quiet outpost on the ice. Learn the three landing spots here.",
+    zones: [{ kind: "runway", fam: "runway", x: 0.72, y: 0.53, len: 0.58, wid: 0.12, ang: PI / 2 }, // Haulers come in from the top, clear of the carrier
+            { kind: "pad", fam: "pad", x: 0.27, y: 0.27, r: 0.08 },
+            { kind: "carrier", fam: "carrier", x1: 0.3, y1: 0.73, x2: 0.52, y2: 0.73, period: 18, len: 0.32, wid: 0.1, ang: PI }] },
+  { name: "Jupiter Storm", where: "Jupiter's orbit", theme: "jupiter", ships: ["hopper", "manta", "keyhole"], hazard: "storm",
+    brief: "A storm cell drifts across the field. Ships inside it slow to a crawl, so traffic bunches up.",
+    zones: [{ kind: "runway", fam: "runway", x: 0.46, y: 0.76, len: 0.52, wid: 0.12, ang: PI },
+            { kind: "pad", fam: "pad", x: 0.25, y: 0.25, r: 0.075 },
+            { kind: "pad", fam: "pad", x: 0.77, y: 0.36, r: 0.075 },
+            { kind: "carrier", fam: "carrier", x1: 0.2, y1: 0.38, x2: 0.2, y2: 0.56, period: 15, len: 0.3, wid: 0.1, ang: -PI / 2 }] },
+  { name: "Mars, the Red Wall", where: "Mars", theme: "mars", ships: ["twinlift", "needle", "gyro"],
+    brief: "Two runways cross in the middle. Ships rolling through the crossing at the same time collide.",
+    zones: [{ kind: "runway", fam: "runway", x: 0.5, y: 0.5, len: 0.66, wid: 0.12, ang: -PI / 4 },
+            { kind: "runway", fam: "runway", x: 0.5, y: 0.5, len: 0.58, wid: 0.11, ang: -PI * 3 / 4 },
+            { kind: "pad", fam: "pad", x: 0.2, y: 0.22, r: 0.072 },
+            { kind: "pad", fam: "pad", x: 0.82, y: 0.79, r: 0.072 },
+            { kind: "carrier", fam: "carrier", x1: 0.52, y1: 0.15, x2: 0.74, y2: 0.15, period: 13, len: 0.3, wid: 0.1, ang: 0 }],
+    deco: [{ kind: "dome", x: 0.86, y: 0.4, r: 0.05 }, { kind: "tanks", x: 0.1, y: 0.5, r: 0.026 }, { kind: "hangar", x: 0.42, y: 0.86, w: 0.18 }] },
+  { name: "Earth, Final Stand", where: "Earth", theme: "earth", ships: ["skycrane", "starlifter", "ferry"], mix: true,
+    brief: "The busiest spaceport of all. From wave 4, ships from every stage join the traffic.",
+    zones: [{ kind: "runway", fam: "runway", x: 0.16, y: 0.55, len: 0.52, wid: 0.11, ang: -PI / 2 },
+            { kind: "runway", fam: "runway", x: 0.42, y: 0.16, len: 0.5, wid: 0.11, ang: PI },
+            { kind: "pad", fam: "pad", x: 0.52, y: 0.4, r: 0.068 },
+            { kind: "pad", fam: "pad", x: 0.84, y: 0.55, r: 0.068 },
+            { kind: "carrier", fam: "carrier", x1: 0.46, y1: 0.75, x2: 0.7, y2: 0.75, period: 12, len: 0.3, wid: 0.1, ang: PI }],
+    roofs: true },
+];
+const WAVES = 10;
+
+// Easy / Normal / Hard. Hard also pulls every landing spot in toward the middle.
+const DIFFS = [
+  { name: "Easy",   lives: 4, base: 2, gap: 5.6, minGap: 1.9, speed: 0.95, squeeze: 1,    note: "Calm traffic, spots spread out, 4 lives." },
+  { name: "Normal", lives: 3, base: 3, gap: 4.8, minGap: 1.5, speed: 1.05, squeeze: 1,    note: "Busier skies, a little faster, 3 lives." },
+  { name: "Hard",   lives: 2, base: 3, gap: 4.1, minGap: 1.2, speed: 1.15, squeeze: 0.86, note: "Fast and crowded, spots packed close, 2 lives." },
+];
+// landings needed to clear wave n (1..10)
+const NEED = n => 3 + Math.ceil(n * 0.6); // 4, 5, 5, 6, 6, 7, 8, 8, 9, 9
+
+function pilot(c, x, y, s, skin, look, t) { // a little one-eyed pilot seen from above through the canopy
+  c.fillStyle = skin; c.beginPath(); c.arc(x, y, s, 0, TAU); c.fill();
+  c.strokeStyle = "rgba(0,0,0,0.35)"; c.lineWidth = Math.max(1, s * 0.12); c.stroke();
+  const blink = (t % 3.3) < 0.12;
+  c.fillStyle = "#fff"; c.beginPath(); c.ellipse(x + Math.cos(look) * s * 0.18, y + Math.sin(look) * s * 0.18, s * 0.55, blink ? s * 0.08 : s * 0.55, 0, 0, TAU); c.fill();
+  if (!blink) { c.fillStyle = "#10162c"; c.beginPath(); c.arc(x + Math.cos(look) * s * 0.38, y + Math.sin(look) * s * 0.38, s * 0.24, 0, TAU); c.fill(); }
+}
+const PATH2D = {};
+function drawShip(c, type, r, h, spin, t) {
+  const T = SHIPS[type], F = FAM[T.fam], col = F.color, skin = T.skin;
+  c.save();
+  if (type === "saucer") {
+    c.rotate(spin);
+    c.fillStyle = "rgba(0,0,0,0.3)"; c.beginPath(); c.arc(r * 0.18, r * 0.25, r, 0, TAU); c.fill();
+    const g = c.createRadialGradient(-r * 0.3, -r * 0.3, r * 0.1, 0, 0, r);
+    g.addColorStop(0, "#e8f8ff"); g.addColorStop(0.55, col); g.addColorStop(1, "#1b5a86");
+    c.fillStyle = g; c.beginPath(); c.arc(0, 0, r, 0, TAU); c.fill();
+    c.strokeStyle = "#0d2a44"; c.lineWidth = Math.max(1.2, r * 0.08); c.stroke();
+    for (let k = 0; k < 8; k++) { const a = k / 8 * TAU, on = Math.floor(t * 8 + k) % 2;
+      c.fillStyle = on ? "#fff7b0" : "#ffb84d"; c.beginPath(); c.arc(Math.cos(a) * r * 0.8, Math.sin(a) * r * 0.8, r * 0.09, 0, TAU); c.fill(); }
+    c.rotate(-spin);
+    c.fillStyle = "rgba(200,240,255,0.35)"; c.beginPath(); c.arc(0, 0, r * 0.5, 0, TAU); c.fill();
+    pilot(c, 0, 0, r * 0.32, skin, h, t);
+    c.fillStyle = "rgba(255,255,255,0.35)"; c.beginPath(); c.arc(-r * 0.18, -r * 0.2, r * 0.14, 0, TAU); c.fill();
+  } else if (type === "hauler") {
+    c.rotate(h);
+    c.fillStyle = "rgba(0,0,0,0.3)"; c.beginPath(); c.roundRect(-r * 0.9, -r * 0.37, r * 2.2, r * 1.24, r * 0.5); c.fill();
+    const fl = 0.7 + 0.3 * Math.sin(t * 30);
+    c.fillStyle = `rgba(120,220,255,${0.7 * fl})`;
+    for (const y of [-r * 0.35, r * 0.35]) { c.beginPath(); c.ellipse(-r * 1.2, y, r * 0.3 * fl, r * 0.16, 0, 0, TAU); c.fill(); }
+    c.fillStyle = "#b8742a"; c.beginPath(); c.moveTo(-r * 0.4, -r * 0.5); c.lineTo(-r * 0.9, -r * 1.05); c.lineTo(-r * 0.05, -r * 0.5); c.closePath(); c.fill();
+    c.beginPath(); c.moveTo(-r * 0.4, r * 0.5); c.lineTo(-r * 0.9, r * 1.05); c.lineTo(-r * 0.05, r * 0.5); c.closePath(); c.fill();
+    const g = c.createLinearGradient(0, -r * 0.6, 0, r * 0.6); g.addColorStop(0, "#ffe0a8"); g.addColorStop(0.5, col); g.addColorStop(1, "#a0601e");
+    c.fillStyle = g; c.beginPath(); c.roundRect(-r * 1.1, -r * 0.6, r * 2.2, r * 1.2, r * 0.5); c.fill();
+    c.strokeStyle = "#4a2a0a"; c.lineWidth = Math.max(1.2, r * 0.07); c.stroke();
+    c.fillStyle = "rgba(74,42,10,0.35)"; for (const x of [-r * 0.75, -r * 0.35]) { c.beginPath(); c.roundRect(x, -r * 0.42, r * 0.3, r * 0.84, r * 0.08); c.fill(); }
+    c.fillStyle = "rgba(200,240,255,0.45)"; c.beginPath(); c.arc(r * 0.52, 0, r * 0.4, 0, TAU); c.fill();
+    pilot(c, r * 0.52, 0, r * 0.27, skin, 0, t);
+  } else if (type === "dart") {
+    c.rotate(h);
+    const tri = () => { c.beginPath(); c.moveTo(r * 1.25, 0); c.lineTo(-r * 0.95, -r * 0.9); c.lineTo(-r * 0.5, 0); c.lineTo(-r * 0.95, r * 0.9); c.closePath(); };
+    c.save(); c.translate(r * 0.2, r * 0.25); c.fillStyle = "rgba(0,0,0,0.3)"; tri(); c.fill(); c.restore();
+    const fl = 0.7 + 0.3 * Math.sin(t * 34);
+    c.fillStyle = `rgba(255,140,220,${0.75 * fl})`; c.beginPath(); c.ellipse(-r * 0.7, 0, r * 0.4 * fl, r * 0.18, 0, 0, TAU); c.fill();
+    const g = c.createLinearGradient(-r, 0, r * 1.2, 0); g.addColorStop(0, "#5b2a8a"); g.addColorStop(0.6, col); g.addColorStop(1, "#f0d8ff");
+    c.fillStyle = g; tri(); c.fill();
+    c.strokeStyle = "#2a0f45"; c.lineWidth = Math.max(1.2, r * 0.08); c.stroke();
+    c.fillStyle = "rgba(200,240,255,0.45)"; c.beginPath(); c.arc(r * 0.1, 0, r * 0.36, 0, TAU); c.fill();
+    pilot(c, r * 0.1, 0, r * 0.24, skin, 0, t);
+  } else if (type === "needle") {
+    c.rotate(h);
+    const k = r / 24, wing = () => { c.beginPath(); c.moveTo(26 * k, 0); c.lineTo(4 * k, -5 * k); c.lineTo(-14 * k, -20 * k); c.lineTo(-20 * k, -20 * k); c.lineTo(-12 * k, -5 * k);
+      c.lineTo(-24 * k, -4 * k); c.lineTo(-24 * k, 4 * k); c.lineTo(-12 * k, 5 * k); c.lineTo(-20 * k, 20 * k); c.lineTo(-14 * k, 20 * k); c.lineTo(4 * k, 5 * k); c.closePath(); };
+    c.save(); c.translate(r * 0.2, r * 0.25); c.fillStyle = "rgba(0,0,0,0.3)"; wing(); c.fill(); c.restore();
+    const fl = 0.7 + 0.3 * Math.sin(t * 40);
+    c.fillStyle = `rgba(255,220,120,${0.8 * fl})`; c.beginPath(); c.ellipse(-r * 1.2, 0, r * 0.55 * fl, r * 0.14, 0, 0, TAU); c.fill();
+    const g = c.createLinearGradient(-r, 0, r * 1.1, 0); g.addColorStop(0, "#8a3a10"); g.addColorStop(0.55, "#ff8a3d"); g.addColorStop(1, "#ffe6c8");
+    c.fillStyle = g; wing(); c.fill();
+    c.strokeStyle = "#4a1e06"; c.lineWidth = Math.max(1.2, r * 0.07); c.stroke();
+    c.strokeStyle = "rgba(255,255,255,0.45)"; c.lineWidth = Math.max(1, r * 0.05); c.beginPath(); c.moveTo(-r * 0.7, 0); c.lineTo(r * 0.9, 0); c.stroke();
+    c.fillStyle = "rgba(200,240,255,0.5)"; c.beginPath(); c.ellipse(r * 0.35, 0, r * 0.34, r * 0.24, 0, 0, TAU); c.fill();
+    pilot(c, r * 0.35, 0, r * 0.2, skin, 0, t);
+  } else if (type === "gyro") {
+    c.fillStyle = "rgba(0,0,0,0.3)"; c.beginPath(); c.arc(r * 0.18, r * 0.25, r * 1.05, 0, TAU); c.fill();
+    c.save(); c.rotate(spin);
+    const k = r / 23; c.beginPath();
+    [[0, -23], [9, -15], [16, -15], [23, 0], [16, 15], [9, 15], [0, 23], [-9, 15], [-16, 15], [-23, 0], [-16, -15], [-9, -15]].forEach(([x, y]) => c.lineTo(x * k, y * k)); c.closePath();
+    c.fillStyle = "#3a2366"; c.fill(); c.strokeStyle = col; c.lineWidth = Math.max(1.5, r * 0.12); c.stroke();
+    for (let q = 0; q < 4; q++) { const a = q / 4 * TAU; c.fillStyle = Math.floor(t * 6 + q) % 2 ? "#fff" : col; c.beginPath(); c.arc(Math.cos(a) * r * 0.86, Math.sin(a) * r * 0.86, r * 0.1, 0, TAU); c.fill(); }
+    c.restore();
+    const g = c.createRadialGradient(-r * 0.25, -r * 0.25, r * 0.05, 0, 0, r * 0.66);
+    g.addColorStop(0, "#f3e8ff"); g.addColorStop(0.6, col); g.addColorStop(1, "#4b2a8a");
+    c.fillStyle = g; c.beginPath(); c.arc(0, 0, r * 0.62, 0, TAU); c.fill();
+    c.strokeStyle = "#24104a"; c.lineWidth = Math.max(1.2, r * 0.07); c.stroke();
+    c.fillStyle = "rgba(200,240,255,0.45)"; c.beginPath(); c.arc(0, 0, r * 0.4, 0, TAU); c.fill();
+    pilot(c, 0, 0, r * 0.27, skin, h, t);
+  } else { // Ship Guide silhouettes, shaded in the family colours
+    const p = PATH2D[type] ||= new Path2D(T.path), k = r / 24;
+    c.rotate(h); c.scale(k, k);
+    c.save(); c.translate(4, 5); c.fillStyle = "rgba(0,0,0,0.3)"; c.fill(p); c.restore();
+    const fl = 0.7 + 0.3 * Math.sin(t * 30);
+    c.fillStyle = `rgba(140,225,255,${0.75 * fl})`; c.beginPath(); c.ellipse(-25, 0, 9 * fl, 3.5, 0, 0, TAU); c.fill();
+    const g = c.createLinearGradient(0, -20, 0, 20); g.addColorStop(0, F.light); g.addColorStop(0.5, col); g.addColorStop(1, F.dark);
+    c.fillStyle = g; c.fill(p);
+    c.strokeStyle = F.ink; c.lineWidth = 1.6; c.stroke(p);
+    if (type === "twinlift" || type === "skycrane") { // spinning lift fans
+      for (const fy of type === "twinlift" ? [-16, 16] : [-12, 12]) { c.save(); c.translate(-2, fy); c.rotate(t * 18);
+        c.fillStyle = "rgba(255,255,255,0.45)"; c.fillRect(-7, -1.2, 14, 2.4); c.fillRect(-1.2, -7, 2.4, 14); c.restore(); }
+    }
+    c.strokeStyle = "rgba(255,255,255,0.35)"; c.lineWidth = 1.2; c.beginPath(); c.moveTo(-14, -3); c.lineTo(-7, -3); c.moveTo(-14, 3); c.lineTo(-7, 3); c.stroke();
+    c.fillStyle = "rgba(200,240,255,0.55)"; c.beginPath(); c.ellipse(6, 0, 8, 5.5, 0, 0, TAU); c.fill();
+    pilot(c, 6.5, 0, 3.8, skin, 0, t);
+  }
+  c.restore();
+}
+
+
+const instructions = {
+  pad: "Like a helicopter: draw into the blue circle from any direction. The ship hovers straight down.",
+  runway: "Like an airplane: enter over the orange runway’s arrows in the direction they point.",
+  carrier: "Enter over the purple deck’s arrows in the direction they point. Once the route locks, the ship follows the moving carrier.",
+};
+document.getElementById("families").innerHTML = Object.entries(FAM).map(([id, f]) =>
+  `<article class="card copy" style="--accent:${f.color}"><h2>${f.name}</h2><p>${instructions[id]}</p></article>`).join("");
+document.getElementById("fleet").innerHTML = STAGES.map((st, i) => `
+  <section><p class="tag">Stage ${i + 1}</p><h2>${st.name}</h2><div class="grid fleet">
+  ${st.ships.map(id => {
+    const ship = SHIPS[id], f = FAM[ship.fam];
+    return `<article class="card" style="--accent:${f.color}"><div class="art"><canvas width="224" height="224" data-ship="${id}" aria-hidden="true"></canvas></div>
+      <div class="copy"><p class="tag">${f.spot}</p><h3>${ship.name}</h3><p>${ship.note}</p></div></article>`;
+  }).join("")}</div></section>`).join("");
+for (const canvas of document.querySelectorAll("[data-ship]")) {
+  const c = canvas.getContext("2d");
+  c.translate(112, 112);
+  drawShip(c, canvas.dataset.ship, 63, -0.35, 0.3, 1);
+}
+
+</script></body></html>

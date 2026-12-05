@@ -1,0 +1,1094 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#070b16">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Alien Arcade</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<meta name="apple-mobile-web-app-title" content="Alien Arcade">
+<meta name="mobile-web-app-capable" content="yes">
+<style>
+  :root { --bg: #070b16; --panel: #0e1530; --line: #2a3a66; --ink: #e6ecff; --dim: #8f9cc4; --good: #5dff9b; --accent: #4fd1ff; --gold: #ffd25d; }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html { background: var(--bg); }
+  body { min-height: 100vh; color: var(--ink); font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; -webkit-tap-highlight-color: transparent;
+    padding: calc(18px + env(safe-area-inset-top)) 16px calc(24px + env(safe-area-inset-bottom)); }
+  #stars { position: fixed; inset: 0; width: 100%; height: 100%; z-index: -1; display: block; }
+  main { max-width: 1040px; margin: 0 auto; }
+  header { display: flex; align-items: center; gap: 14px; margin: 6px 0 22px; }
+  #zib { width: 72px; height: 72px; flex: none; border-radius: 18px; background: #0d1a2c; border: 1px solid var(--line); }
+  h1 { font-size: clamp(34px, 8vw, 54px); line-height: 1; letter-spacing: -0.01em;
+    background: linear-gradient(90deg, #5dff9b, #4fd1ff 55%, #c77dff); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  header p { color: var(--dim); font-size: 15px; margin-top: 6px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 14px; }
+  .card { display: flex; flex-direction: column; background: rgba(14, 21, 48, 0.88); border: 1px solid var(--line); border-radius: 18px; overflow: hidden;
+    color: inherit; text-decoration: none; transition: transform 0.15s, border-color 0.15s, box-shadow 0.15s; }
+  .card:hover, .card:focus-visible { transform: translateY(-3px); border-color: var(--c); box-shadow: 0 10px 30px -10px var(--c); outline: none; }
+  .card canvas { width: 100%; height: 170px; display: block; background: #0a1024; object-fit: cover; }
+  .info { padding: 12px 14px 14px; display: flex; flex-direction: column; gap: 6px; flex: 1; }
+  .info h2 { font-size: 21px; display: flex; align-items: center; gap: 8px; }
+  .info h2 .tag { font-size: 10px; letter-spacing: 0.1em; text-transform: uppercase; font-weight: 800; color: var(--c); border: 1px solid var(--c); border-radius: 999px; padding: 2px 7px; }
+  .info p { color: #c9d3f0; font-size: 14px; line-height: 1.4; flex: 1; }
+  .play { align-self: flex-start; margin-top: 4px; padding: 9px 18px; border-radius: 12px; font-weight: 800; font-size: 15px; color: #06120c; background: var(--c); }
+  /* Add to Home Screen button and the how-to sheet */
+  header { position: relative; }
+  #install { margin-left: auto; align-self: flex-start; display: none; align-items: center; gap: 7px; padding: 9px 13px; border-radius: 12px;
+    border: 1px solid #2f7a5c; background: #1d4a3a; color: var(--good); font: inherit; font-weight: 800; font-size: 14px; cursor: pointer; white-space: nowrap; }
+  #install.show { display: inline-flex; }
+  #install svg { width: 18px; height: 18px; }
+  @media (max-width: 520px) { #install .long { display: none; } }
+  #sheet { position: fixed; inset: 0; z-index: 10; display: none; align-items: flex-end; justify-content: center; background: rgba(4,7,16,0.7); padding: 12px; }
+  #sheet.open { display: flex; }
+  #sheet .box { width: 100%; max-width: 420px; background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 18px 16px calc(16px + env(safe-area-inset-bottom)); }
+  #sheet h3 { font-size: 20px; margin-bottom: 4px; }
+  #sheet p { color: #c9d3f0; font-size: 14px; line-height: 1.45; }
+  #sheet ol { margin: 12px 0 14px 0; padding: 0; list-style: none; display: grid; gap: 10px; }
+  #sheet li { display: flex; align-items: center; gap: 12px; font-size: 15px; color: var(--ink); }
+  #sheet li .n { flex: none; width: 34px; height: 34px; border-radius: 10px; background: #17224a; border: 1px solid var(--line); display: grid; place-items: center; }
+  #sheet li .n svg { width: 20px; height: 20px; }
+  #sheet button { width: 100%; padding: 12px; border-radius: 12px; border: 1px solid var(--line); background: #17224a; color: var(--ink); font: inherit; font-weight: 800; font-size: 16px; }
+  footer { color: var(--dim); font-size: 13px; text-align: center; margin-top: 22px; line-height: 1.5; }
+  .tag.new-game { color: #8ff7c5; border-color: #448c70; }
+</style>
+</head>
+<body>
+<canvas id="stars"></canvas>
+<main>
+  <header>
+    <canvas id="zib" width="144" height="144" aria-hidden="true"></canvas>
+    <div><h1>Alien Arcade</h1><p id="gameCount">Pick a game and play.</p></div>
+    <button id="install" type="button" aria-label="Add Alien Arcade to your home screen">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2" width="12" height="20" rx="3"/><path d="M12 7v7m-3-3 3 3 3-3"/></svg>
+      <span>Add<span class="long"> to Home Screen</span></span></button>
+  </header>
+  <div class="grid" id="grid"></div>
+  <footer id="installTip">Choose a game to play in your browser.</footer>
+  <div id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle"><div class="box" id="sheetBox"></div></div>
+</main>
+<script>
+"use strict";
+const TAU = Math.PI * 2, PI = Math.PI;
+// All the games live in the root games folder. The launcher sits in its own AlienGameLauncher folder,
+// so build each link from this page's address with everything from "/AlienGameLauncher" onward removed.
+const ROOT = (() => {
+  const here = location.href.split(/[?#]/)[0], cut = here.search(/\/AlienGameLauncher(\/|\.html|$)/i);
+  return cut >= 0 ? here.slice(0, cut + 1) : here.slice(0, here.lastIndexOf("/") + 1); // if the launcher is in the root itself, use its folder
+})();
+// The games, in the order players usually meet them. href = folder/file inside the root games folder.
+const GAMES = [
+  { name: "Alien Defense", tag: "Tower defense", color: "#5dff9b", href: "AlienDefense/Alien-Defense.html", art: artDefense,
+    desc: "Build a maze of towers across four worlds and stop the invading aliens before they reach your base." },
+  { name: "Alien Starhop", tag: "Platformer", isNew: true, color: "#ffd25d", href: "AlienStarhop/Alien-Starhop.html", art: artStarhop,
+    desc: "Run, double jump, wall-kick and dash across 4 worlds and 40 levels. Free caged buddies, find Star Shards, escape the goo and beat the Armada's bosses." },
+  { name: "Alien Word Search", tag: "Word puzzle", isNew: true, color: "#8fe9dc", href: "AlienWordSearch/Alien-Word-Search.html", art: artWordSearch,
+    desc: "Find the hidden words across 8 worlds and 120 levels. Blip keeps it easy, Jelly adds diagonals, and Runner hides words in any direction." },
+  { name: "Alien Pool", tag: "3D billiards", color: "#4fd1ff", href: "AlienPool/Alien-Pool.html", art: artPool,
+    desc: "3D 8-ball, 9-ball, or three-way cut-throat against Blip, Jelly, and Runner on a 7 ft, 8 ft, or Olympic 9 ft table. Pick your cue and use spin." },
+  { name: "Alien City Run 3D", tag: "3D runner", color: "#c77dff", href: "AlienCityRun/Alien-City-Run-3D.html", art: artCityRun,
+    desc: "Run through Living Canopy, Crystal Badlands, and Tidal Reef. Jump between rooftops, roll under low gates, and follow coin trails." },
+  { name: "Alien Tunnel Run", tag: "Tunnel runner", color: "#88f7dc", href: "AlienTunnelRun/Alien-Tunnel-Run.html", art: artTunnelRun,
+    desc: "Steer around a neon tunnel, dodge barriers, and collect coins as each section gets faster." },
+  { name: "Alien Pipeworks", tag: "Pipe puzzle", color: "#76f4da", href: "AlienPipeworks/Alien-Pipeworks.html", art: artPipeworks,
+    desc: "Build a pipeline around obstacles and send an alien from the pump to the coolant tank." },
+  { name: "Alien Launch", tag: "Flight", color: "#ffb84d", href: "AlienLaunch/Alien-Launch.html", art: artLaunch,
+    desc: "Blast off, weave through obstacles and tunnels, grab fuel, then land softly. Every planet pulls harder." },
+  { name: "Alien Landing", tag: "Traffic control", color: "#4fd1ff", href: "AlienLanding/Alien-Landing.html", art: artLanding,
+    desc: "Draw flight paths to land saucers, haulers and carrier ships on the right pads without a crash." },
+  { name: "Alien Snake", tag: "Arcade", color: "#c77dff", href: "AlienSnake/Alien-Snake.html", art: artSnake,
+    desc: "Fly the rescue saucer, pick up stranded aliens and tow them home. Don't hit your own pods." },
+  { name: "Dr Alien", tag: "Puzzle", color: "#ff8bd0", href: "DrAlien/Dr-Alien.html", art: artDrAlien,
+    desc: "Drop capsules with Dr. Hive Queen and match colours to clear every spore before the lab jams." },
+  { name: "Alien Herd", tag: "Puzzle", color: "#5dff9b", href: "AlienHerd/Alien-Herd.html?campaign=2", art: artHerd,
+    desc: "Guide a herd to safety across 18 rescues on four worlds. Learn five jobs at Moon Training Base, then combine them to cross lava, cliffs and steel barriers." },
+  { name: "Alien Breakout", tag: "Brick breaker", color: "#65f6cd", href: "AlienBreakout/Alien-Breakout.html?balance=1", art: artBreakout,
+    desc: "Bounce an energy ball through prison cells to rescue the crew. Chain hits and earn three stars." },
+  { name: "Orbit Guard", tag: "Arcade defense", color: "#74eed5", href: "OrbitGuard/Orbit-Guard.html?balance=1", art: artOrbitGuard,
+    desc: "Lead your shots, chain interceptor blasts, and keep the cities alive across four planetary sectors." },
+  { name: "Alien Snacks", tag: "Physics puzzle", color: "#ff8bd0", href: "AlienSnacks/Alien-Snacks.html", art: artSnacks,
+    desc: "Swipe to cut the ropes and swing each snack into a hungry alien's mouth. Bubbles, puffers and crystals on every world." },
+  { name: "Alien Putt", tag: "Mini golf", color: "#7fb8ff", href: "AlienPutt/Alien-Putt.html?jupiter=3", art: artPutt,
+    desc: "Pull back and putt your alien through 72 holes on four worlds: ice, wind, gravity wells, sand, portals and windmills." },
+  { name: "Alien Lockdown", tag: "Arcade puzzle", color: "#4fd1ff", href: "AlienLockdown/Alien-Lockdown.html", art: artLockdown,
+    desc: "Swipe force beams across the arena to fence in the bouncing aliens. Lock down 75% without getting your beams broken." },
+  { name: "Alien Bowling", tag: "Bowling", color: "#e8ff83", href: "AlienBowling/Alien-Bowling.html", art: artBowling,
+    desc: "Bowl with the original illustrated game or take on the animated alien pins in the Orbit Lanes 3D alley." },
+  { name: "Alien Lob", tag: "Artillery", color: "#ffd25d", href: "AlienLob/Alien-Lob.html?balance=1", art: artLob,
+    desc: "Lob goo across alien skylines in a turn-by-turn duel. Read the wind, feel each planet's gravity, and blast craters." },
+  { name: "Alien Rocks", tag: "Space shooter", color: "#4fd1ff", href: "AlienRocks/Alien-Rocks.html?menu=phone3", art: artRocks,
+    desc: "Drift your saucer through neon rock fields. Split the rocks, dodge alien hunters, and take down each stage's mothership." },
+  { name: "Alien Crossing", tag: "Hopper", color: "#5dff9b", href: "AlienCrossing/Alien-Crossing.html?menu=phone3", art: artCrossing,
+    desc: "Hop across busy space lanes, ride drifting platforms over hazards, and dodge fast trains to reach the landing pad." },
+  { name: "Alien Pachinko", tag: "Peg shooter", color: "#ff9a3c", href: "AlienPachinko/Alien-Pachinko.html?balance=1", art: artPachinko,
+    desc: "Aim the saucer cannon and drop balls through the pegs. Hit every orange pod to free the trapped aliens, and use your alien's power." },
+  { name: "Alien Pop", tag: "Bubble shooter", color: "#ff8bd0", href: "AlienPop/Alien-Pop.html?ceiling=2", art: artPop,
+    desc: "Fire goo bubbles, match three to pop them, and free the aliens trapped in the bubble wall before it creeps down on you." },
+  { name: "Alien Slopes", tag: "Downhill snowboard", color: "#7fe8ff", href: "AlienSlopes/Alien-Slopes.html?menu=phone3", art: artSlopes,
+    desc: "Board down alien mountains, slip through the slalom gates, spin off ramps, and stay ahead of the Frost Gobbler rolling after you." },
+  { name: "Alien Sweeper", tag: "Logic puzzle", color: "#b06bff", href: "AlienSweeper/Alien-Sweeper.html?menu=phone3", art: artSweeper,
+    desc: "Gobbler eggs are buried in the field. Read the numbers, flag the eggs, and dig every safe tile. Every board can be solved without guessing." },
+  { name: "Alien Muncher", tag: "Maze chase", color: "#ffd25d", href: "AlienMuncher/Alien-Muncher.html?balance=1", art: artMuncher,
+    desc: "Swipe round a new space-station maze every level, munch every snack, grab power cores and floating bonuses, and outsmart four patrol drones." },
+  { name: "Alien Ball", tag: "Party arcade", color: "#68e8ca", href: "AlienBall/Alien-Ball.html?glide=2", art: artBall,
+    desc: "Knock rivals out in Sumo or launch, glide and land on scoring targets across four worlds." },
+];
+
+// ---------- shared little drawings ----------
+function eyeAlien(c, x, y, r, col, t) { // a one-eyed alien, the series mascot
+  c.fillStyle = col; c.beginPath(); c.arc(x, y, r, PI, 0); c.lineTo(x + r, y + r * 0.6); c.quadraticCurveTo(x, y + r, x - r, y + r * 0.6); c.closePath(); c.fill();
+  c.strokeStyle = col; c.lineWidth = r * 0.16; c.beginPath(); c.moveTo(x, y - r * 0.9); c.lineTo(x, y - r * 1.5); c.stroke();
+  c.fillStyle = "#ffd25d"; c.beginPath(); c.arc(x, y - r * 1.55, r * 0.2, 0, TAU); c.fill();
+  const blink = (t + x * 0.01) % 3.2 < 0.12;
+  c.fillStyle = "#fff"; c.beginPath(); c.ellipse(x, y - r * 0.1, r * 0.48, blink ? r * 0.06 : r * 0.48, 0, 0, TAU); c.fill();
+  if (!blink) { c.fillStyle = "#10162c"; c.beginPath(); c.arc(x + Math.sin(t) * r * 0.12, y - r * 0.1, r * 0.22, 0, TAU); c.fill(); }
+}
+function saucer(c, x, y, r, t, col = "#4fd1ff") { // top-down saucer with chasing rim lights
+  c.fillStyle = "rgba(0,0,0,0.3)"; c.beginPath(); c.arc(x + r * 0.15, y + r * 0.2, r, 0, TAU); c.fill();
+  const g = c.createRadialGradient(x - r * 0.3, y - r * 0.3, r * 0.1, x, y, r); g.addColorStop(0, "#e8f8ff"); g.addColorStop(0.55, col); g.addColorStop(1, "#1b3a66");
+  c.fillStyle = g; c.beginPath(); c.arc(x, y, r, 0, TAU); c.fill();
+  for (let k = 0; k < 8; k++) { const a = k / 8 * TAU + t * 2; c.fillStyle = (Math.floor(t * 8) + k) % 2 ? "#fff7b0" : "#ffb84d"; c.beginPath(); c.arc(x + Math.cos(a) * r * 0.78, y + Math.sin(a) * r * 0.78, r * 0.1, 0, TAU); c.fill(); }
+  c.fillStyle = "#5dff9b"; c.beginPath(); c.arc(x, y, r * 0.38, 0, TAU); c.fill();
+  c.fillStyle = "#fff"; c.beginPath(); c.arc(x, y, r * 0.22, 0, TAU); c.fill();
+  c.fillStyle = "#10162c"; c.beginPath(); c.arc(x + r * 0.06, y, r * 0.1, 0, TAU); c.fill();
+}
+function sky(c, w, h, a, b, seed) {
+  const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, a); g.addColorStop(1, b); c.fillStyle = g; c.fillRect(0, 0, w, h);
+  let s = seed; const R = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < 40; i++) { c.fillStyle = `rgba(255,255,255,${0.2 + R() * 0.5})`; c.fillRect(R() * w, R() * h, 1.5, 1.5); }
+}
+
+// ---------- one animated preview per game ----------
+function artMuncher(c, w, h, t) { // the alien munches along a neon corridor with drones behind; a core turns them blue and they flee
+  sky(c, w, h, "#161a44", "#05061a", 137);
+  const wall = (x, y, ww, hh) => { c.save(); c.shadowColor = "#6f7cff"; c.shadowBlur = 8; c.fillStyle = "#6f7cff"; c.beginPath(); c.roundRect ? c.roundRect(x, y, ww, hh, hh / 2) : c.rect(x, y, ww, hh); c.fill(); c.shadowBlur = 0;
+    c.fillStyle = "#0b0e26"; c.beginPath(); c.roundRect ? c.roundRect(x + 2.5, y + 2.5, ww - 5, hh - 5, Math.max(1, hh / 2 - 2.5)) : c.rect(x + 2.5, y + 2.5, ww - 5, hh - 5); c.fill(); c.restore(); };
+  const y0 = h * 0.36, y1 = h * 0.66, cy = (y0 + y1) / 2; wall(8, y0 - 14, w - 16, 12); wall(8, y1 + 2, w - 16, 12);
+  const T = t % 7, run = T < 3.5, x = run ? 26 + (T / 3.5) * (w - 76) : w - 50 - ((T - 3.5) / 3.5) * (w - 76), coreX = w - 44;
+  for (let k = 0; 34 + k * 22 < coreX - 8; k++) { const sx = 34 + k * 22; if (run && sx > x + 6) { c.fillStyle = "#ffe9a8"; c.beginPath(); c.arc(sx, cy, 2.5, 0, TAU); c.fill(); } }
+  if (run) { c.fillStyle = "rgba(79,209,255,0.35)"; c.beginPath(); c.arc(coreX, cy, 11, 0, TAU); c.fill(); c.fillStyle = "#bff0ff"; c.beginPath(); c.arc(coreX, cy, 6 + Math.sin(t * 6), 0, TAU); c.fill(); }
+  c.save(); c.translate(x, cy + 2); c.scale(run ? 1 : -1, 1); eyeAlien(c, 0, 0, 11, "#5dff9b", t); c.restore();
+  const drone = (dx, col, scared) => { c.save(); c.translate(dx, cy + Math.sin(t * 6 + dx) * 1.5); const body = scared ? (T > 6 && Math.floor(t * 8) % 2 ? "#fff" : "#3a5cff") : col;
+    c.fillStyle = "#ffd25d"; for (const sx of [-5, 5]) { c.beginPath(); c.moveTo(sx - 1.5, 8); c.lineTo(sx + 1.5, 8); c.lineTo(sx, 13); c.fill(); }
+    c.strokeStyle = "#dfe6ff"; c.lineWidth = 1.2; c.beginPath(); c.moveTo(0, -9); c.lineTo(0, -13); c.stroke();
+    c.fillStyle = body; c.beginPath(); c.arc(0, 0, 10, 0, TAU); c.fill(); c.fillStyle = "#0b0e26"; c.fillRect(-6.5, -5, 13, 6);
+    c.fillStyle = scared ? "#fff" : "#ff2a3a"; c.beginPath(); c.arc((run ? 1 : -1) * 2.5, -2, 2, 0, TAU); c.fill(); c.restore(); };
+  ["#ff4d5e", "#b06bff", "#7dff4d", "#ffb03a"].forEach((col, k) => drone(run ? x - 40 - k * 28 : x - 46 - k * 28 - (T - 3.5) * 24, col, !run));
+  // a floating bonus drifting above the corridor
+  const bx = w * 0.5 + Math.sin(t * 0.7) * w * 0.3, by = h * 0.18 + Math.sin(t * 2) * 4; c.fillStyle = "rgba(255,210,93,0.3)"; c.beginPath(); c.arc(bx, by, 11, 0, TAU); c.fill();
+  c.fillStyle = "#ffd25d"; c.beginPath(); c.arc(bx, by, 6, 0, TAU); c.fill(); c.strokeStyle = "#ff8f3d"; c.lineWidth = 2; c.beginPath(); c.ellipse(bx, by, 11, 3.5, -0.35, 0, TAU); c.stroke();
+}
+function artSweeper(c, w, h, t) { // tiles open in a wave from the centre, flags pop onto the eggs, then one egg hatches
+  sky(c, w, h, "#241a4a", "#08061a", 131);
+  const s = Math.min(26, (h - 16) / 5), C = Math.floor((w - 16) / s), R = 5, x0 = (w - C * s) / 2, y0 = (h - R * s) / 2, T = t % 6;
+  const egg = (r, k) => r >= 0 && r < R && k >= 0 && k < C && ((r * 7 + k * 3) % 11 === 0 || (r === 1 && k === C - 3));
+  const NUM = ["", "#5fb4ff", "#4fe08a", "#ff6d86", "#c08bff", "#ffab4d", "#3fe0e0", "#fff", "#ccc"];
+  const cr = (R - 1) / 2, cc = (C - 1) / 2;
+  for (let r = 0; r < R; r++) for (let k = 0; k < C; k++) {
+    const x = x0 + k * s, y = y0 + r * s, d = Math.hypot(r - cr, (k - cc) * 0.8) * 0.22, open = !egg(r, k) && T > d + 0.2;
+    if (!open) { const g = c.createLinearGradient(0, y, 0, y + s); g.addColorStop(0, "#a3a8cc"); g.addColorStop(1, "#6c7196"); c.fillStyle = g; c.beginPath(); c.roundRect ? c.roundRect(x + 1, y + 1, s - 2, s - 2, s * 0.18) : c.rect(x + 1, y + 1, s - 2, s - 2); c.fill();
+      if (egg(r, k) && T > 2.6 && !(r === 1 && k === C - 3 && T > 4)) { c.strokeStyle = "#e8ecff"; c.lineWidth = 1.5; c.beginPath(); c.moveTo(x + s * 0.4, y + s * 0.8); c.lineTo(x + s * 0.4, y + s * 0.2); c.stroke(); c.fillStyle = "#5dff9b"; c.beginPath(); c.moveTo(x + s * 0.42, y + s * 0.2); c.lineTo(x + s * 0.8, y + s * 0.32); c.lineTo(x + s * 0.42, y + s * 0.46); c.fill(); }
+      if (r === 1 && k === C - 3 && T > 4) { c.fillStyle = "#22253f"; c.fillRect(x, y, s, s); c.fillStyle = "#e6f4ff"; c.beginPath(); c.arc(x + s / 2, y + s * 0.55, s * 0.24, PI, 0); c.fill(); c.fillStyle = "#c0143c"; c.beginPath(); c.arc(x + s * 0.42, y + s * 0.5, s * 0.05, 0, TAU); c.arc(x + s * 0.58, y + s * 0.5, s * 0.05, 0, TAU); c.fill(); }
+      continue; }
+    c.fillStyle = "#22253f"; c.fillRect(x, y, s, s); c.strokeStyle = "rgba(255,255,255,0.06)"; c.strokeRect(x + 0.5, y + 0.5, s - 1, s - 1);
+    let n = 0; for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) if ((a || b) && egg(r + a, k + b)) n++;
+    if (n) { c.fillStyle = NUM[n]; c.font = `900 ${Math.round(s * 0.6)}px system-ui`; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText(String(n), x + s / 2, y + s / 2 + 1); c.textBaseline = "alphabetic"; }
+  }
+}
+function artSlopes(c, w, h, t) { // an alien carves down between pines, leaving tracks, with the Frost Gobbler bouncing behind
+  const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, "#ffffff"); g.addColorStop(1, "#d8e6f4"); c.fillStyle = g; c.fillRect(0, 0, w, h);
+  const pine = (x, y, k) => { c.fillStyle = "rgba(20,30,70,0.18)"; c.beginPath(); c.ellipse(x, y, 11 * k, 3 * k, 0, 0, TAU); c.fill(); c.fillStyle = "#6b4a2e"; c.fillRect(x - 2 * k, y - 6 * k, 4 * k, 6 * k);
+    for (let i = 0; i < 3; i++) { const yb = y - 4 * k - i * 9 * k, hw = (13 - i * 3.5) * k; c.fillStyle = "#2f7d4f"; c.beginPath(); c.moveTo(x, yb - 15 * k); c.lineTo(x + hw, yb); c.lineTo(x - hw, yb); c.fill();
+      c.fillStyle = "#f4f8ff"; c.beginPath(); c.moveTo(x, yb - 15 * k); c.lineTo(x + hw * 0.4, yb - 9 * k); c.lineTo(x - hw * 0.4, yb - 9 * k); c.fill(); } };
+  const scroll = t * 110;
+  for (let k = 0; k < 12; k++) { const y = ((k * 47 - scroll) % (h + 100) + h + 100) % (h + 100) - 20, side = k % 2 ? 1 : -1, x = w / 2 + side * (w * 0.28 + ((k * 37) % 23)); pine(x, y, 0.9); }
+  const flagY = ((200 - scroll) % (h + 100) + h + 100) % (h + 100) - 20;
+  for (const sx of [-1, 1]) { const fx = w / 2 + sx * 30; c.strokeStyle = "#1c2440"; c.lineWidth = 2; c.beginPath(); c.moveTo(fx, flagY); c.lineTo(fx, flagY - 26); c.stroke(); c.fillStyle = "#ff3d5e"; c.beginPath(); c.moveTo(fx, flagY - 26); c.lineTo(fx + sx * 12, flagY - 22); c.lineTo(fx, flagY - 18); c.fill(); }
+  const px = tt => w / 2 + Math.sin(tt * 1.7) * w * 0.12, py = h * 0.62;
+  c.strokeStyle = "rgba(120,140,190,0.4)"; c.lineWidth = 1.5; c.beginPath(); for (let k = 0; k < 40; k++) { const x = px(t - k * 0.03), y = py - k * 3.3; k ? c.lineTo(x, y) : c.moveTo(x, y); } c.stroke();
+  // Frost Gobbler
+  const gx = px(t - 0.7), gy = h * 0.24 - Math.abs(Math.sin(t * 6)) * 4, r = 15;
+  c.fillStyle = "#d8eeff"; c.beginPath(); for (let i = 0; i <= 20; i++) { const a = i / 20 * TAU, rr = r * (i % 2 ? 1.1 : 0.95); i ? c.lineTo(gx + Math.cos(a) * rr, gy + Math.sin(a) * rr) : c.moveTo(gx + Math.cos(a) * rr, gy + Math.sin(a) * rr); } c.fill();
+  for (const sx of [-1, 1]) { c.fillStyle = "#fff"; c.beginPath(); c.arc(gx + sx * 5, gy - 5, 3.4, 0, TAU); c.fill(); c.fillStyle = "#c0143c"; c.beginPath(); c.arc(gx + sx * 4.6, gy - 4, 1.6, 0, TAU); c.fill(); }
+  c.fillStyle = "#2a0a3a"; c.beginPath(); c.ellipse(gx, gy + 5, 8, 3 + Math.abs(Math.sin(t * 4)) * 3, 0, 0, TAU); c.fill();
+  // rider on a board
+  const x = px(t), d = Math.cos(t * 1.7) * 0.8;
+  c.save(); c.translate(x, py); c.fillStyle = "rgba(20,30,70,0.22)"; c.beginPath(); c.ellipse(0, 1, 13, 4, 0, 0, TAU); c.fill();
+  c.save(); c.scale(1, 0.72); c.rotate(PI / 2 - d); c.fillStyle = "#7fe8ff"; c.beginPath(); c.ellipse(0, 0, 15, 4.5, 0, 0, TAU); c.fill(); c.restore();
+  c.rotate(d * 0.3); eyeAlien(c, 0, -10, 9, "#5dff9b", t); c.restore();
+}
+function artBall(c, w, h, t) {
+  sky(c, w, h, "#172953", "#080b23", 111);
+  const x = w / 2, y = h * 0.65, radius = Math.min(w * 0.34, h * 0.6);
+  for (const [scale, color] of [[1, "#237c79"], [0.67, "#4bdbc2"], [0.31, "#e6faf3"], [0.14, "#223a54"]]) {
+    c.fillStyle = color; c.beginPath(); c.ellipse(x, y, radius * scale, radius * 0.38 * scale, 0, 0, TAU); c.fill();
+  }
+  const flyX = x + Math.sin(t * 1.8) * radius * 0.34, flyY = y - radius * (0.5 + Math.cos(t * 1.8) * 0.12);
+  const r = radius * 0.21;
+  c.fillStyle = "#ffd28a"; c.beginPath();
+  c.moveTo(flyX - r * 2.65, flyY - r * 0.45); c.lineTo(flyX, flyY); c.lineTo(flyX + r * 2.65, flyY - r * 0.45);
+  c.lineTo(flyX + r * 1.9, flyY + r * 0.14); c.lineTo(flyX, flyY + r * 0.64); c.lineTo(flyX - r * 1.9, flyY + r * 0.14); c.closePath(); c.fill();
+  eyeAlien(c, flyX, flyY + r * 0.22, r * 0.65, "#ff9a57", t);
+  c.fillStyle = "#bcecff38"; c.strokeStyle = "#c5f5ff"; c.lineWidth = 2;
+  c.beginPath(); c.arc(flyX, flyY, r, 0, TAU); c.fill(); c.stroke();
+}
+function artCityRun(c, w, h, t) { // a runner sprints down a neon city street with buildings and rails
+  c.fillStyle = "#312653";
+  c.fillRect(0, 0, w, h);
+  const cx = w / 2;
+  for (let i = 0; i < 8; i++) {
+    const bx = (i * 53 + t * 12) % (w + 60) - 30;
+    const bh = 30 + Math.sin(i * 2.7) * 25;
+    c.fillStyle = `hsl(${250 + i * 8}, 20%, ${12 + i * 2}%)`;
+    c.fillRect(bx, h * 0.75 - bh, 28, bh);
+    for (let wy = h * 0.75 - bh + 4; wy < h * 0.75 - 4; wy += 8)
+      for (let wx = bx + 3; wx < bx + 25; wx += 7)
+        if (Math.sin(wx * 13 + wy * 7 + t) > 0.3) c.fillStyle = "rgba(255,200,100,.25)", c.fillRect(wx, wy, 3, 4);
+  }
+  c.strokeStyle = "#6affdb";
+  c.lineWidth = 1.5;
+  c.beginPath(); c.moveTo(0, h * 0.78); c.lineTo(w, h * 0.78); c.stroke();
+  c.beginPath(); c.moveTo(0, h * 0.82); c.lineTo(w, h * 0.82); c.stroke();
+  eyeAlien(c, cx + Math.sin(t * 3) * 15, h * 0.72, 10, "#c77dff", t);
+}
+
+function artTunnelRun(c, w, h, t) {
+  c.fillStyle = "#111534";
+  c.fillRect(0, 0, w, h);
+  for (let ring = 1; ring <= 6; ring++) {
+    const radius = Math.min(w, h) * (ring + t % 1) / 13;
+    c.beginPath();
+    c.arc(w / 2, h / 2, radius, 0, Math.PI * 2);
+    c.strokeStyle = ring % 2 ? "#587dc1" : "#ed6899";
+    c.lineWidth = 2;
+    c.stroke();
+  }
+  eyeAlien(c, w / 2 + Math.sin(t * 2) * 20, h * .78, 9, "#88f7dc", t);
+}
+
+function artPipeworks(c, w, h, t) {
+  c.fillStyle = "#101a30";
+  c.fillRect(0, 0, w, h);
+  c.lineJoin = "round";
+  for (const [color, width] of [["#7894ae", 14], ["#27475a", 8]]) {
+    c.strokeStyle = color;
+    c.lineWidth = width;
+    c.beginPath();
+    c.moveTo(w * .2, h * .35);
+    c.lineTo(w * .5, h * .35);
+    c.lineTo(w * .5, h * .68);
+    c.lineTo(w * .8, h * .68);
+    c.stroke();
+  }
+  c.fillStyle = "#76f4da";
+  c.fillRect(w * .74, h * .49, w * .14, h * .35);
+  eyeAlien(c, w * (.23 + .22 * ((t / 2) % 1)), h * .35, 8, "#bf9af2", t);
+}
+
+function artPop(c, w, h, t) { // a bubble flies up, makes a match, and the group pops, freeing a trapped alien
+  sky(c, w, h, "#1a1440", "#06061a", 127);
+  const cols = ["#5dff9b", "#ffe35d", "#ff8bd0", "#7ab8ff", "#ff8f5d", "#ff5d7a"], r = Math.min(15, w / 22), T = t % 3.6, popNow = T > 1.3;
+  const bubble = (x, y, col, rr = r) => { const g = c.createRadialGradient(x - rr * 0.35, y - rr * 0.4, rr * 0.1, x, y, rr); g.addColorStop(0, shade(col, 0.6)); g.addColorStop(0.55, col); g.addColorStop(1, shade(col, -0.45));
+    c.fillStyle = g; c.beginPath(); c.arc(x, y, rr, 0, TAU); c.fill(); c.fillStyle = "rgba(255,255,255,0.7)"; c.beginPath(); c.ellipse(x - rr * 0.35, y - rr * 0.42, rr * 0.3, rr * 0.16, -0.6, 0, TAU); c.fill(); };
+  const n = Math.floor(w / (2 * r)), x0 = (w - n * 2 * r) / 2 + r, pick = [2, 3, 0, 4, 1, 5, 3, 0, 2, 4, 1];
+  for (let row = 0; row < 4; row++) for (let k = 0; k < n - (row % 2); k++) { const x = x0 + k * 2 * r + (row % 2) * r, y = r + 4 + row * r * 1.73;
+    const target = row === 3 && (k === Math.floor(n / 2) - 1 || k === Math.floor(n / 2)), alienHere = row === 2 && k === Math.floor(n / 2) - 1;
+    if ((target || alienHere) && popNow) continue; bubble(x, y, target ? cols[2] : alienHere ? cols[0] : cols[pick[(k + row * 3) % pick.length]]);
+    if (alienHere) eyeAlien(c, x, y + 2, r * 0.5, "#5dff9b", t); }
+  const tx = x0 + (Math.floor(n / 2) + 1) * 2 * r + r, ty = r + 4 + 3 * r * 1.73;
+  if (!popNow) { const k = T / 1.3; bubble(w / 2 + (tx - w / 2) * k, h - 18 + (ty - h + 18) * k, cols[2]); }
+  else if (T < 2.8) { const k = (T - 1.3) / 1.5; c.globalAlpha = 1 - k; eyeAlien(c, x0 + (Math.floor(n / 2) - 1) * 2 * r, r + 4 + 2 * r * 1.73 - k * h * 0.5, r * 0.6, "#5dff9b", t); c.globalAlpha = 1;
+    c.fillStyle = "#ffd25d"; c.font = "900 18px system-ui"; c.textAlign = "center"; c.fillText("POP!", w * 0.75, h * 0.72); }
+  c.fillStyle = "#e2e8f6"; c.beginPath(); c.ellipse(w / 2, h - 8, 36, 9, 0, 0, TAU); c.fill();
+}
+function artPachinko(c, w, h, t) { // a ball zig-zags down through the pegs, lighting them, and frees an alien from an orange pod
+  sky(c, w, h, "#1a0e3a", "#06030e", 113);
+  const peg = (x, y, r, col, lit) => { if (lit) { c.fillStyle = col; c.globalAlpha = 0.35; c.beginPath(); c.arc(x, y, r + 5, 0, TAU); c.fill(); c.globalAlpha = 1; }
+    const g = c.createRadialGradient(x - r * 0.3, y - r * 0.4, 1, x, y, r); g.addColorStop(0, lit ? "#ffffff" : shade(col, 0.55)); g.addColorStop(1, lit ? col : shade(col, -0.35)); c.fillStyle = g; c.beginPath(); c.arc(x, y, r, 0, TAU); c.fill(); };
+  const T = t % 4, path = [[w * 0.5, h * 0.12], [w * 0.4, h * 0.36], [w * 0.56, h * 0.56], [w * 0.46, h * 0.76], [w * 0.6, h * 1.1]];
+  const seg = Math.min(3, Math.floor(T / 0.55)), k = (T % 0.55) / 0.55, [ax, ay] = path[seg], [bx, by] = path[seg + 1];
+  const pods = [[w * 0.56, h * 0.56], [w * 0.22, h * 0.56], [w * 0.78, h * 0.36]];
+  for (let j = 0; j < 4; j++) for (let i = 0; i < 10; i++) { const x = w * 0.06 + i * w * 0.098 + (j % 2) * w * 0.049, y = h * 0.36 + j * h * 0.2;
+    if (pods.some(([px, py]) => Math.hypot(px - x, py - y) < 10)) continue;
+    peg(x, y, 6, "#4fd1ff", path.slice(1, seg + 1).some(([px, py]) => Math.hypot(px - x, py - y) < 26)); }
+  pods.forEach(([x, y], i) => { const hit = i === 0 && seg >= 2; if (!(hit && T > 2.6)) { peg(x, y, 8, "#ff9a3c", hit); if (!hit) eyeAlien(c, x, y + 1, 4.2, ["#5dff9b", "#ff8bd0", "#ffe35d"][i], t + i); } });
+  if (seg >= 2) { const f = Math.min(1, (T - 1.1) / 1.6); c.globalAlpha = 1 - f; eyeAlien(c, pods[0][0] + Math.sin(t * 6) * 6, pods[0][1] - f * h * 0.4, 7, "#5dff9b", t); c.globalAlpha = 1; }
+  c.fillStyle = "#fff"; c.beginPath(); c.arc(ax + (bx - ax) * k, ay + (by - ay) * k - Math.sin(k * PI) * 12, 5, 0, TAU); c.fill();
+  // the cannon saucer at the top and the catcher saucer at the bottom
+  c.fillStyle = "#e2e8f6"; c.beginPath(); c.ellipse(w / 2, h * 0.1, 30, 8, 0, 0, TAU); c.fill(); c.fillStyle = "#3a3a5a"; c.fillRect(w / 2 - 4, h * 0.1, 8, 14);
+  const cx = w / 2 + Math.sin(t * 1.1) * w * 0.32; c.fillStyle = "#1a2a4a"; c.beginPath(); c.ellipse(cx, h * 0.95, 28, 7, 0, 0, TAU); c.fill(); c.strokeStyle = "#4fd1ff"; c.lineWidth = 2; c.stroke();
+}
+function artCrossing(c, w, h, t) { // Blip hops up across a road and a canal of barges toward the waiting saucer
+  const rows = 6, rh = h / rows, lane = (i, col) => { c.fillStyle = col; c.fillRect(0, h - (i + 1) * rh, w, rh); };
+  lane(0, "#3f8f52"); lane(1, "#26303e"); lane(2, "#26303e"); lane(3, "#367d47"); lane(4, "#1f6aa8"); lane(5, "#1a2a4a");
+  c.fillStyle = "rgba(255,255,255,0.3)"; for (let x = 0; x < w; x += 40) c.fillRect(x + 8, h - 2 * rh - 1, 20, 2);
+  c.strokeStyle = "rgba(255,255,255,0.25)"; c.lineWidth = 1.5; c.beginPath(); for (let x = 0; x <= w; x += 10) c.lineTo(x, h - 4.5 * rh + Math.sin(x * 0.06 + t * 2) * 2.5); c.stroke();
+  const car = (x, y, len, dir, col) => { const hw = len / 2; c.fillStyle = "rgba(255,240,170,0.18)"; c.beginPath(); c.moveTo(x + dir * hw, y - 5); c.lineTo(x + dir * (hw + 14), y - 10); c.lineTo(x + dir * (hw + 14), y + 10); c.lineTo(x + dir * hw, y + 5); c.fill();
+    c.fillStyle = col; c.beginPath(); c.roundRect(x - hw, y - rh * 0.3, len, rh * 0.6, 6); c.fill(); c.fillStyle = "#1a2a44"; c.fillRect(dir > 0 ? x + hw - 11 : x - hw + 4, y - rh * 0.2, 7, rh * 0.4);
+    c.fillStyle = "#fff6b0"; c.beginPath(); c.arc(x + dir * (hw - 2), y - rh * 0.18, 2, 0, TAU); c.arc(x + dir * (hw - 2), y + rh * 0.18, 2, 0, TAU); c.fill();
+    c.fillStyle = "#ff3a5a"; c.fillRect(dir > 0 ? x - hw : x + hw - 2, y - rh * 0.22, 2, 4); c.fillRect(dir > 0 ? x - hw : x + hw - 2, y + rh * 0.12, 2, 4); };
+  const wrap = (v, n) => ((v % n) + n) % n;
+  for (let k = 0; k < 3; k++) car(wrap(t * 60 + k * w * 0.42, w + 80) - 40, h - 1.5 * rh, 34, 1, ["#ff5d7a", "#ffd25d", "#4fd1ff"][k]);
+  for (let k = 0; k < 2; k++) car(w + 40 - wrap(t * 85 + k * w * 0.6, w + 80), h - 2.5 * rh, 52, -1, ["#4fd1ff", "#ff5d7a"][k]);
+  for (let k = 0; k < 3; k++) { const bx = wrap(t * 35 + k * w * 0.4, w + 120) - 60; c.fillStyle = "#8a5a30"; c.beginPath(); c.roundRect(bx - 32, h - 4.5 * rh - rh * 0.32, 64, rh * 0.64, 5); c.fill(); c.fillStyle = "#ff5d7a"; c.fillRect(bx - 32, h - 4.5 * rh - 1, 64, 2); }
+  // the saucer waiting at the top
+  const sx = w / 2, sy = h - 5.5 * rh + Math.sin(t * 2) * 2;
+  c.fillStyle = "rgba(93,255,155,0.25)"; c.beginPath(); c.moveTo(sx - 14, sy + 4); c.lineTo(sx + 14, sy + 4); c.lineTo(sx + 34, h - 5 * rh); c.lineTo(sx - 34, h - 5 * rh); c.fill();
+  c.fillStyle = "#b8c4e6"; c.beginPath(); c.ellipse(sx, sy, 34, 8, 0, 0, TAU); c.fill(); c.fillStyle = "rgba(190,235,255,0.7)"; c.beginPath(); c.ellipse(sx, sy - 4, 13, 9, 0, PI, TAU); c.fill();
+  // Blip hopping up one lane at a time
+  const T = t % 5, step = Math.min(5, Math.floor(T / 0.8)), k = (T % 0.8) / 0.8, hop = k < 0.35 && step < 5 ? Math.sin(k / 0.35 * PI) * 8 : 0;
+  const row = step + (k < 0.35 && step < 5 ? k / 0.35 : 0);
+  eyeAlien(c, w * 0.42, h - (row + 0.5) * rh - hop, rh * 0.3, "#5dff9b", t);
+  if (step >= 5) { c.fillStyle = "#ffd25d"; c.font = "800 14px system-ui"; c.textAlign = "center"; c.fillText("Made it!", w * 0.75, h - 5.5 * rh + 5); }
+}
+function artRocks(c, w, h, t) { // a neon saucer drifts and blasts a big rock, which splits in two
+  sky(c, w, h, "#081a36", "#01040b", 97);
+  const ng = c.createRadialGradient(w * 0.7, h * 0.35, 0, w * 0.7, h * 0.35, h * 0.9); ng.addColorStop(0, "rgba(120,120,255,0.18)"); ng.addColorStop(1, "rgba(0,0,0,0)"); c.fillStyle = ng; c.fillRect(0, 0, w, h);
+  const neonStroke = (col, lw) => { c.strokeStyle = col; c.globalAlpha = 0.25; c.lineWidth = lw * 3.2; c.stroke(); c.globalAlpha = 1; c.lineWidth = lw; c.stroke(); };
+  const rock = (x, y, r, a, seed) => { c.beginPath(); for (let k = 0; k < 11; k++) { const f = 0.78 + 0.35 * Math.abs(Math.sin(seed * 7.1 + k * 2.3)), q = a + k / 11 * TAU; c.lineTo(x + Math.cos(q) * r * f, y + Math.sin(q) * r * f); }
+    c.closePath(); c.fillStyle = "rgba(120,210,255,0.1)"; c.fill(); c.lineJoin = "round"; neonStroke("#9fe8ff", 1.8); };
+  const T = t % 3.6, sx = w * 0.2, sy = h * 0.55 + Math.sin(t * 1.2) * 6, rx = w * 0.7, ry = h * 0.5, split = T > 1.4;
+  rock(w * 0.88, h * 0.18, h * 0.07, t * 0.5, 4); rock(w * 0.12, h * 0.2, h * 0.05, -t * 0.7, 9);
+  if (!split) rock(rx, ry, h * 0.2, t * 0.3, 1);
+  else { const k = Math.min(1, (T - 1.4) * 0.9); rock(rx + k * 14, ry - k * h * 0.22, h * 0.12, t, 2); rock(rx + k * 20, ry + k * h * 0.22, h * 0.12, -t, 3);
+    if (T < 1.9) { c.globalAlpha = 1 - (T - 1.4) * 2; c.strokeStyle = "#9fe8ff"; c.lineWidth = 2.5; c.beginPath(); c.arc(rx, ry, h * 0.12 + (T - 1.4) * h * 0.6, 0, TAU); c.stroke(); c.globalAlpha = 1; } }
+  // lasers
+  if (T < 1.4) { c.globalCompositeOperation = "lighter"; c.strokeStyle = "rgba(120,230,255,0.95)"; c.lineWidth = 2.6; c.lineCap = "round";
+    for (let k = 0; k < 3; k++) { const x = sx + 22 + ((T * 420 + k * 70) % Math.max(1, rx - sx - h * 0.2)); c.beginPath(); c.moveTo(x, sy); c.lineTo(x - 13, sy); c.stroke(); } c.globalCompositeOperation = "source-over"; }
+  // the saucer: a neon dart with an alien in the dome and an engine flame
+  c.save(); c.translate(sx, sy); const s = h * 0.012;
+  const fl = (14 + Math.sin(t * 40) * 3) * s; const g = c.createLinearGradient(-8 * s, 0, -8 * s - fl, 0); g.addColorStop(0, "rgba(255,240,180,0.95)"); g.addColorStop(1, "rgba(255,80,40,0)");
+  c.fillStyle = g; c.beginPath(); c.moveTo(-7 * s, -5 * s); c.lineTo(-8 * s - fl, 0); c.lineTo(-7 * s, 5 * s); c.closePath(); c.fill();
+  c.beginPath(); c.moveTo(17 * s, 0); c.lineTo(-10 * s, -11 * s); c.lineTo(-5 * s, 0); c.lineTo(-10 * s, 11 * s); c.closePath(); c.fillStyle = "rgba(10,20,40,0.85)"; c.fill(); neonStroke("#5dff9b", 1.8);
+  c.restore(); eyeAlien(c, sx, sy + 2, 6.5 * s, "#5dff9b", t);
+}
+function artLob(c, w, h, t) { // goo arcs over a tall tower, bent by the wind, and splats the alien on the far roof
+  sky(c, w, h, "#123a32", "#081a16", 83);
+  const T = t % 3.6, k = Math.min(1, T / 1.8), x0 = w * 0.1, y0 = h * 0.6, x1 = w * 0.88, y1 = h * 0.56;
+  const roofs = [[0, 0.66, 0.2], [0.2, 0.78, 0.14], [0.34, 0.42, 0.16], [0.5, 0.36, 0.14], [0.64, 0.72, 0.14], [0.78, 0.62, 0.22]];
+  for (const [x, y, bw] of roofs) { c.fillStyle = "#6c7f99"; c.fillRect(x * w, y * h, bw * w + 1, h); c.fillStyle = "rgba(255,233,160,0.75)";
+    for (let wy = y * h + 8; wy < h - 4; wy += 11) for (let wx = x * w + 5; wx < (x + bw) * w - 6; wx += 9) if ((wx * 7 + wy * 3) % 5 < 2) c.fillRect(wx, wy, 4, 5); }
+  // wind gauge
+  c.fillStyle = "rgba(6,12,28,0.75)"; c.beginPath(); c.roundRect(w / 2 - 40, 8, 80, 22, 8); c.fill();
+  c.strokeStyle = "#ffd25d"; c.fillStyle = "#ffd25d"; c.lineWidth = 3; c.beginPath(); c.moveTo(w / 2 - 14, 19); c.lineTo(w / 2 + 16, 19); c.stroke();
+  c.beginPath(); c.moveTo(w / 2 + 22, 19); c.lineTo(w / 2 + 14, 14); c.lineTo(w / 2 + 14, 24); c.closePath(); c.fill();
+  eyeAlien(c, x0, h * 0.66 - 12, 10, "#5dff9b", t);
+  const splat = T > 1.8;
+  eyeAlien(c, x1, h * 0.62 - 12 + (splat ? Math.sin(t * 30) * 2 : 0), 10, "#ff8f5d", t + 1);
+  if (!splat) { // the arc: a parabola pushed a little extra by the tailwind
+    c.fillStyle = "rgba(255,255,255,0.35)";
+    for (let i = 1; i < 16; i++) { const q = i / 16 * k, x = x0 + (x1 - x0) * q + w * 0.04 * q * q, y = y0 + (y1 - y0) * q - Math.sin(q * PI) * h * 0.55; c.beginPath(); c.arc(x, y, 1.6, 0, TAU); c.fill(); }
+    const x = x0 + (x1 - x0) * k + w * 0.04 * k * k - w * 0.04 * k, y = y0 + (y1 - y0) * k - Math.sin(k * PI) * h * 0.55;
+    c.fillStyle = "#5dff9b"; c.beginPath(); c.arc(x, y, 6, 0, TAU); c.fill(); c.fillStyle = "rgba(255,255,255,0.7)"; c.beginPath(); c.arc(x + 2, y - 2, 2, 0, TAU); c.fill();
+  } else {
+    const r = Math.min(1, (T - 1.8) * 3) * 22; c.fillStyle = "rgba(255,210,93,0.6)"; c.beginPath(); c.arc(x1, y1 - 4, r, 0, TAU); c.fill();
+    c.fillStyle = "#ffd25d"; c.font = "900 18px system-ui"; c.textAlign = "center"; c.fillText("SPLAT!", w * 0.62, h * 0.24);
+  }
+}
+function artStarhop(c, w, h, t) { // an alien hops between floating ledges, double-jumps for a star shard, then lands by the portal
+  sky(c, w, h, "#14204f", "#050817", 61);
+  const T = t % 3.2, u = Math.min(w, h), g = h * 0.86;
+  c.fillStyle = "#4d5f93"; c.fillRect(0, g, w * 0.34, h - g); c.fillRect(w * 0.62, g, w * 0.38, h - g);
+  c.fillStyle = "#d8f0ff"; c.fillRect(0, g, w * 0.34, 4); c.fillRect(w * 0.62, g, w * 0.38, 4);
+  c.fillStyle = "#8fa9d8"; c.fillRect(w * 0.4, h * 0.55, w * 0.16, 7);
+  c.fillStyle = "#d9dde8"; for (let x = w * 0.34; x < w * 0.62; x += 12) { c.beginPath(); c.moveTo(x, h); c.lineTo(x + 6, h * 0.93); c.lineTo(x + 12, h); c.fill(); }
+  const k = T / 3.2, px = w * (0.12 + 0.68 * k), py = g - u * 0.08 - Math.sin(k * Math.PI) * h * 0.55 - Math.max(0, Math.sin(k * Math.PI * 2)) * h * 0.1;
+  const got = k > 0.5;
+  if (!got) { c.save(); c.translate(w * 0.48, h * 0.24); c.rotate(t); c.fillStyle = "#ffd25d"; c.beginPath(); for (let i = 0; i < 10; i++) { const a = i * Math.PI / 5 - Math.PI / 2, r = i % 2 ? u * 0.025 : u * 0.06; c.lineTo(Math.cos(a) * r, Math.sin(a) * r); } c.fill(); c.restore(); }
+  c.strokeStyle = "#c77dff"; c.lineWidth = 3; c.beginPath(); c.ellipse(w * 0.86, g - u * 0.12, u * 0.06, u * 0.11, 0, t * 3, t * 3 + 4.5); c.stroke();
+  eyeAlien(c, px, py, u * 0.07, "#5dff9b", t);
+}
+function artWordSearch(c, w, h, t) { // a letter grid; highlight bands sweep over hidden words while an alien cheers
+  sky(c, w, h, "#18204a", "#070915", 53);
+  const cols = 9, rows = 5, cs = Math.min(w * 0.8 / cols, h * 0.78 / rows), gx = w / 2 - cols * cs / 2, gy = h * 0.55 - rows * cs / 2;
+  c.fillStyle = "#0d1230"; c.strokeStyle = "#8fe9dc66"; c.lineWidth = 2; c.beginPath(); c.roundRect(gx - 8, gy - 8, cols * cs + 16, rows * cs + 16, 10); c.fill(); c.stroke();
+  // rows: COMETXQZS / KPWVJHYGT / UDALIENBA / ZFXWQKVJR / HMOPBYDKW -> COMET, UFO (diagonal), STAR (down), ALIEN
+  const L = "COMETXQZS" + "KPWVJHYGT" + "UDALIENBA" + "ZFXWQKVJR" + "HMOPBYDKW";
+  const words = [[0, 0, 1, 0, 5, "#5dff9b"], [0, 2, 1, 1, 3, "#4fd1ff"], [8, 0, 0, 1, 4, "#ffd25d"], [2, 2, 1, 0, 5, "#ff8bd0"]];
+  const T = t % 6, shown = Math.min(words.length, Math.floor(T / 1.2) + 1);
+  c.lineCap = "round"; c.lineWidth = cs * 0.72;
+  words.slice(0, shown).forEach(([x, y, dx, dy, n, col], i) => {
+    const k = i === shown - 1 ? Math.min(1, (T - i * 1.2) / 0.6) : 1;
+    c.strokeStyle = col + "88"; c.beginPath(); c.moveTo(gx + (x + 0.5) * cs, gy + (y + 0.5) * cs); c.lineTo(gx + (x + 0.5 + dx * (n - 1) * k) * cs, gy + (y + 0.5 + dy * (n - 1) * k) * cs); c.stroke();
+  });
+  c.fillStyle = "#e8ecff"; c.font = `800 ${cs * 0.55}px system-ui`; c.textAlign = "center"; c.textBaseline = "middle";
+  for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) c.fillText(L[(y * cols + x) % L.length], gx + (x + 0.5) * cs, gy + (y + 0.52) * cs);
+  eyeAlien(c, w * 0.88, h * 0.15 - Math.abs(Math.sin(t * 4)) * h * 0.04, Math.min(w, h) * 0.08, "#8fe9dc", t);
+}
+function artPool(c, w, h, t) { // the cue ball breaks the rack and a ball drops while an alien watches
+  sky(c, w, h, "#16224a", "#070915", 29);
+  const T = t % 4.5, tx = w * 0.1, ty = h * 0.24, tw = w * 0.8, th = h * 0.62, rim = Math.min(w, h) * 0.05;
+  c.fillStyle = "#5a2e17"; c.beginPath(); c.roundRect(tx - rim, ty - rim, tw + rim * 2, th + rim * 2, rim); c.fill();
+  const g = c.createRadialGradient(tx + tw / 2, ty + th / 2, 4, tx + tw / 2, ty + th / 2, tw * 0.6); g.addColorStop(0, "#2a78d6"); g.addColorStop(1, "#123a74");
+  c.fillStyle = g; c.fillRect(tx, ty, tw, th);
+  c.fillStyle = "#05060c";
+  for (const [px, py] of [[0, 0], [0.5, 0], [1, 0], [0, 1], [0.5, 1], [1, 1]]) { c.beginPath(); c.arc(tx + px * tw, ty + py * th, rim * 0.7, 0, TAU); c.fill(); }
+  const r = Math.min(w, h) * 0.035, cols = ["#f2c200", "#1d44c8", "#d4202c", "#5b2a90", "#141414", "#f06b12"];
+  const hit = 1.1, burst = Math.max(0, T - hit), rx = tx + tw * 0.68, ry = ty + th / 2;
+  let n = 0;
+  for (let row = 0; row < 3; row++) for (let k = 0; k <= row; k++) {
+    const bx = rx + row * r * 1.75, by = ry + (k - row / 2) * r * 2.02, a = Math.atan2(by - ry + 0.001, bx - rx + r * 2);
+    const d = Math.min(1, burst * 1.6) * r * (2 + n % 3) * 1.6, x = bx + Math.cos(a) * d, y = by + Math.sin(a) * d;
+    const sink = n === 2 && burst > 0.9;
+    if (!sink) { c.fillStyle = cols[n % cols.length]; c.beginPath(); c.arc(Math.min(x, tx + tw - r), Math.max(ty + r, Math.min(ty + th - r, y)), r, 0, TAU); c.fill(); }
+    n++;
+  }
+  const cx = T < hit ? tx + tw * 0.22 + (rx - r * 2 - tx - tw * 0.22) * (T / hit) ** 1.4 : rx - r * 2 - Math.min(0.5, burst) * r * 3;
+  c.fillStyle = "#f4f1e6"; c.beginPath(); c.arc(cx, ry, r, 0, TAU); c.fill();
+  const back = T < 0.6 ? (0.6 - T) * r * 4 : 0, cueX = T < hit ? Math.min(cx - r * 1.4, tx + tw * 0.22 - r * 1.4) - back : tx + tw * 0.22 - r * 1.4 - (T - hit) * r * 6;
+  c.strokeStyle = "#e9d3a6"; c.lineWidth = r * 0.55; c.lineCap = "round"; c.beginPath(); c.moveTo(cueX, ry); c.lineTo(cueX - w * 0.3, ry + h * 0.12); c.stroke();
+  eyeAlien(c, w * 0.86, h * 0.17 - Math.abs(Math.sin(t * 5)) * h * 0.03 * (burst > 0.9 ? 1 : 0), Math.min(w, h) * 0.08, "#5dff9b", t);
+}
+function artBowling(c, w, h, t) { // a ball rolls down the lane into ten taunting alien pins, which go flying
+  sky(c, w, h, "#332449", "#101229", 71);
+  const T = t % 4, far = h * 0.2, near = h, cx = w / 2, nearW = w * 0.32, farW = w * 0.12;
+  const at = k => ({ y: near - (near - far) * k, half: nearW + (farW - nearW) * k }); // k: 0 at the bowler, 1 at the back of the lane
+  const a = at(0), b = at(1);
+  c.fillStyle = "#30354a"; c.beginPath(); c.moveTo(cx - a.half - 12, a.y); c.lineTo(cx + a.half + 12, a.y); c.lineTo(cx + b.half + 5, b.y); c.lineTo(cx - b.half - 5, b.y); c.fill();
+  c.fillStyle = "#c69561"; c.beginPath(); c.moveTo(cx - a.half, a.y); c.lineTo(cx + a.half, a.y); c.lineTo(cx + b.half, b.y); c.lineTo(cx - b.half, b.y); c.fill();
+  c.strokeStyle = "rgba(112,67,46,0.35)"; c.lineWidth = 1;
+  for (let i = 1; i < 8; i++) { const f = i / 8 - 0.5; c.beginPath(); c.moveTo(cx + f * 2 * a.half, a.y); c.lineTo(cx + f * 2 * b.half, b.y); c.stroke(); }
+  // the rack: ten aliens in a triangle, front pin nearest
+  const hitAt = 1.5, cols = ["#5dff9b", "#ffe35d", "#ff8bd0", "#7ab8ff", "#ff8f5d", "#ff5d7a"];
+  let n = 0; const pinsAt = [];
+  for (let row = 3; row >= 0; row--) for (let col = 0; col <= row; col++) {
+    const k = 0.82 + row * 0.035, p = at(k), x = cx + (col - row / 2) * p.half * 0.42, r = h * 0.045 * (1 - k * 0.45);
+    pinsAt.push({ x, y: p.y, r, col: cols[n++ % cols.length], side: col < row / 2 ? -1 : 1, i: n });
+  }
+  for (const p of pinsAt) {
+    const fall = T > hitAt ? Math.min(1, (T - hitAt) * 3) : 0, hop = T < hitAt ? Math.abs(Math.sin(t * 6 + p.i)) * p.r * 0.4 : 0;
+    c.save(); c.translate(p.x + p.side * fall * p.r * 1.5, p.y - p.r - hop); c.rotate(p.side * fall * PI / 2);
+    eyeAlien(c, 0, 0, p.r, p.col, t + p.i); c.restore();
+  }
+  // the ball
+  if (T < hitAt) { const k = T / hitAt * 0.8, p = at(k), r = h * 0.075 * (1 - k * 0.55);
+    const g = c.createRadialGradient(cx - r * 0.3, p.y - r * 1.3, r * 0.1, cx, p.y - r, r); g.addColorStop(0, "#eaffc7"); g.addColorStop(0.4, "#7db84f"); g.addColorStop(1, "#233f49");
+    c.fillStyle = g; c.beginPath(); c.arc(cx + p.half * 0.05 * k, p.y - r, r, 0, TAU); c.fill(); }
+  // a taunt, then the groan
+  const line = T < hitAt ? "Bet you miss!" : "STRIKE!", fw = T < hitAt ? "800 13px system-ui" : "950 20px system-ui";
+  c.font = fw; c.textAlign = "center"; c.textBaseline = "middle"; const tw = c.measureText(line).width + 16;
+  if (T < hitAt) { c.fillStyle = "#fffbe8"; c.beginPath(); c.roundRect(cx - tw / 2, h * 0.04, tw, 22, 9); c.fill(); c.fillStyle = "#1d1a33"; c.fillText(line, cx, h * 0.04 + 11.5); }
+  else { c.lineWidth = 5; c.strokeStyle = "#1c203e"; c.strokeText(line, cx, h * 0.5); c.fillStyle = "#f2ff92"; c.fillText(line, cx, h * 0.5); }
+}
+function artLockdown(c, w, h, t) { // aliens bounce in an arena, a beam grows down the middle and the empty side locks down
+  sky(c, w, h, "#0c1a33", "#04080f", 63);
+  const x0 = w * 0.06, y0 = h * 0.1, aw = w * 0.88, ah = h * 0.8, T = t % 4.4, cut = x0 + aw * 0.6;
+  const grow = Math.min(1, Math.max(0, (T - 0.5) / 1.1)), locked = T > 1.6 ? Math.min(1, (T - 1.6) * 3) : 0;
+  c.fillStyle = "rgba(255,255,255,0.04)"; for (let x = 0; x < aw; x += 18) c.fillRect(x0 + x, y0, 1, ah); for (let y = 0; y < ah; y += 18) c.fillRect(x0, y0 + y, aw, 1);
+  if (locked) { c.fillStyle = `rgba(43,95,134,${locked})`; c.fillRect(cut, y0, x0 + aw - cut, ah); }
+  c.strokeStyle = "#7fb8ff"; c.lineWidth = 4; c.strokeRect(x0, y0, aw, ah);
+  const mid = y0 + ah / 2;
+  if (T >= 0.5 && T < 1.6) { c.fillStyle = "#4fd1ff"; c.fillRect(cut - 3, mid - grow * ah / 2, 6, grow * ah / 2); c.fillStyle = "#ff8bd0"; c.fillRect(cut - 3, mid, 6, grow * ah / 2);
+    c.fillStyle = "#fff"; c.beginPath(); c.arc(cut, mid - grow * ah / 2, 3.5, 0, TAU); c.arc(cut, mid + grow * ah / 2, 3.5, 0, TAU); c.fill(); }
+  if (T >= 1.6) { c.fillStyle = "#7fb8ff"; c.fillRect(cut - 3, y0, 6, ah); }
+  const tri = v => Math.abs(((v % 2) + 2) % 2 - 1), r = h * 0.065;
+  [["#5dff9b", 0.33, 0.47], ["#ffe35d", 0.52, 0.38], ["#7ab8ff", 0.27, 0.6]].forEach(([col, a, b], k) => {
+    const x = x0 + r + 4 + tri(t * a + k * 0.5) * (cut - x0 - 2 * r - 10), y = y0 + r * 1.6 + tri(t * b + k * 0.3) * (ah - r * 3);
+    eyeAlien(c, x, y, r, col, t + k); });
+  if (T > 1.7) { c.fillStyle = "#ffd25d"; c.font = "800 14px system-ui"; c.textAlign = "center"; c.fillText("Locked!", cut + (x0 + aw - cut) / 2, mid + 5); }
+}
+function artPutt(c, w, h, t) { // an alien rolls off a bumper and drops into the cup, then hops to cheer
+  sky(c, w, h, "#14284a", "#060c1c", 57);
+  const x0 = w * 0.08, y0 = h * 0.16, cw = w * 0.84, ch = h * 0.7;
+  c.save(); c.shadowColor = "#7fb8ff"; c.shadowBlur = 16; c.fillStyle = "#3c94b4"; c.beginPath(); c.roundRect(x0, y0, cw, ch, 14); c.fill(); c.restore();
+  c.fillStyle = "rgba(255,255,255,0.05)"; for (let x = 0; x < cw; x += 24) for (let y = 0; y < ch; y += 24) if (((x + y) / 24) % 2 === 0) c.fillRect(x0 + x, y0 + y, 24, 24);
+  c.strokeStyle = "#7fb8ff"; c.lineWidth = 5; c.beginPath(); c.roundRect(x0, y0, cw, ch, 14); c.stroke();
+  const bx = w * 0.5, by = h * 0.32, cx = w * 0.8, cy = h * 0.66, sx = w * 0.18, sy = h * 0.7;
+  // the bumper
+  c.fillStyle = "rgba(199,125,255,0.35)"; c.beginPath(); c.arc(bx, by, 17, 0, TAU); c.fill(); c.fillStyle = "#a24ad8"; c.beginPath(); c.arc(bx, by, 12, 0, TAU); c.fill();
+  // the cup and flag
+  c.fillStyle = "#050a14"; c.beginPath(); c.arc(cx, cy, 9, 0, TAU); c.fill();
+  c.strokeStyle = "#e6f0ff"; c.lineWidth = 2; c.beginPath(); c.moveTo(cx + 2, cy); c.lineTo(cx + 2, cy - 38); c.stroke();
+  const wv = Math.sin(t * 4) * 2; c.fillStyle = "#ff5d7a"; c.beginPath(); c.moveTo(cx + 2, cy - 38); c.lineTo(cx + 22, cy - 32 + wv); c.lineTo(cx + 2, cy - 25); c.closePath(); c.fill();
+  // the putt: aim dots, roll to the bumper, bank down into the cup
+  const T = t % 4.2;
+  let x = sx, y = sy;
+  if (T < 0.9) { c.fillStyle = "#ffd25d"; for (let d = 14; d < 14 + T * 90; d += 10) { const k = d / Math.hypot(bx - sx, by - sy); c.globalAlpha = 1 - d / 120; c.beginPath(); c.arc(sx + (bx - sx) * k, sy + (by - sy) * k, 2.2, 0, TAU); c.fill(); } c.globalAlpha = 1; }
+  else if (T < 1.6) { const k = (T - 0.9) / 0.7; x = sx + (bx - 18 - sx) * k; y = sy + (by + 10 - sy) * k; }
+  else if (T < 2.5) { const k = (T - 1.6) / 0.9, e = 1 - (1 - k) * (1 - k); x = bx - 18 + (cx - bx + 18) * e; y = by + 10 + (cy - by - 10) * e; }
+  if (T < 2.5) eyeAlien(c, x, y - 4, 9, "#5dff9b", t * 2);
+  else { const hop = Math.abs(Math.sin((T - 2.5) * 7)) * 14; eyeAlien(c, cx, cy - 10 - hop, 9, "#5dff9b", t); c.fillStyle = "#ffd25d"; c.font = "800 14px system-ui"; c.textAlign = "center"; c.fillText("Hole in one!", w * 0.5, h * 0.12 + 4); }
+}
+function artSnacks(c, w, h, t) { // a snack swings on a rope, a swipe cuts it, and it drops into Blip's mouth
+  sky(c, w, h, "#14284a", "#060c1c", 41);
+  const T = t % 3.6, px = w * 0.38, py = 14, L = h * 0.42, cutAt = 1.7, ax = w * 0.62, ay = h - 40;
+  const ang = 0.75 * Math.cos(T * 2.4); // swinging back and forth
+  const relX = px + Math.sin(0.75 * Math.cos(cutAt * 2.4)) * L, relY = py + Math.cos(0.75 * Math.cos(cutAt * 2.4)) * L;
+  let sx, sy, k = 0;
+  if (T < cutAt) { sx = px + Math.sin(ang) * L; sy = py + Math.cos(ang) * L; }
+  else { k = Math.min(1, (T - cutAt) / 0.7); sx = lerpN(relX, ax, k); sy = lerpN(relY, ay + 6, k * k); }
+  // Blip waiting below, mouth opening as the snack comes near
+  const open = T < cutAt ? 0.2 : 0.2 + 0.8 * k, s = 30;
+  c.fillStyle = "#3ad07a"; c.beginPath(); c.arc(ax, ay, s, PI, 0); c.lineTo(ax + s, ay + s * 0.7); c.quadraticCurveTo(ax, ay + s * 1.2, ax - s, ay + s * 0.7); c.closePath(); c.fill();
+  c.fillStyle = "#fff"; c.beginPath(); c.arc(ax, ay - s * 0.15, s * 0.32, 0, TAU); c.fill();
+  c.fillStyle = "#10162c"; c.beginPath(); c.arc(ax + (sx - ax) * 0.03, ay - s * 0.15 + (sy - ay) * 0.02, s * 0.15, 0, TAU); c.fill();
+  c.fillStyle = "#1a0408"; c.beginPath(); c.ellipse(ax, ay + s * 0.45, s * 0.4, s * (0.1 + 0.25 * open), 0, 0, TAU); c.fill();
+  // pin and rope
+  c.fillStyle = "#3a2a50"; c.beginPath(); c.arc(px, py, 7, 0, TAU); c.fill(); c.strokeStyle = "#ff8bd0"; c.lineWidth = 2; c.stroke();
+  c.strokeStyle = "#d9a060"; c.lineWidth = 3; c.lineCap = "round"; c.beginPath(); c.moveTo(px, py);
+  if (T < cutAt) c.lineTo(sx, sy); else c.lineTo(px + Math.sin(ang * 0.3) * L * 0.4, py + L * 0.4); c.stroke();
+  // a star on the way down
+  if (!(T > cutAt && k > 0.45)) { const stx = lerpN(relX, ax, 0.5), sty = lerpN(relY, ay + 6, 0.25); c.fillStyle = "#ffd25d"; c.beginPath();
+    for (let i = 0; i < 10; i++) { const a = i / 10 * TAU - PI / 2, rr = i % 2 ? 4 : 9; c.lineTo(stx + Math.cos(a) * rr, sty + Math.sin(a) * rr); } c.closePath(); c.fill(); }
+  // the snack: an icy comet candy
+  if (k < 1) { c.fillStyle = "#9fe8ff"; c.beginPath(); for (let i = 0; i < 10; i++) { const a = i / 10 * TAU - PI / 2 + t, rr = i % 2 ? 6 : 13; c.lineTo(sx + Math.cos(a) * rr, sy + Math.sin(a) * rr); } c.closePath(); c.fill();
+    c.strokeStyle = "#1a5a90"; c.lineWidth = 1.5; c.stroke(); }
+  else { c.fillStyle = "#ff8bd0"; c.font = "800 16px system-ui"; c.textAlign = "center"; c.fillText("Yum!", ax, ay - s * 1.2); }
+  // the swipe that cuts the rope
+  if (T > cutAt - 0.3 && T < cutAt + 0.15) { const m = (T - cutAt + 0.3) / 0.45, y = py + L * 0.5; c.strokeStyle = "rgba(255,255,255,0.85)"; c.lineWidth = 3;
+    c.beginPath(); c.moveTo(px - 50, y - 10); c.lineTo(px - 50 + m * 110, y - 10 + m * 20); c.stroke(); }
+}
+const lerpN = (a, b, k) => a + (b - a) * k;
+function artDefense(c, w, h, t) {
+  sky(c, w, h, "#12283e", "#071521", 3);
+  const pathY = h * 0.67, turnX = w * 0.74, tile = h / 9;
+  c.strokeStyle = "#244055"; c.lineWidth = 1;
+  for (let x = 0; x < w; x += tile) { c.beginPath(); c.moveTo(x, 0); c.lineTo(x, h); c.stroke(); }
+  for (let y = 0; y < h; y += tile) { c.beginPath(); c.moveTo(0, y); c.lineTo(w, y); c.stroke(); }
+
+  c.beginPath(); c.moveTo(w * 0.11, pathY); c.lineTo(turnX, pathY); c.lineTo(turnX, h * 0.22); c.lineTo(w * 0.92, h * 0.22);
+  c.lineJoin = "round"; c.strokeStyle = "#36485a"; c.lineWidth = 28; c.stroke();
+  c.strokeStyle = "#62b79b"; c.lineWidth = 2; c.setLineDash([3, 6]); c.stroke(); c.setLineDash([]);
+  for (const [x, y, color] of [[w * 0.11, pathY, "#c77dff"], [w * 0.92, h * 0.22, "#5dff9b"]]) {
+    c.save(); c.shadowBlur = 15; c.shadowColor = color; c.strokeStyle = color; c.fillStyle = "#111b32";
+    c.lineWidth = 3; c.beginPath(); c.ellipse(x, y, 12, 17, 0, 0, TAU); c.fill(); c.stroke(); c.restore();
+  }
+
+  const enemyX = w * (0.22 + 0.42 * ((t * 0.45) % 1));
+  for (let i = 2; i >= 0; i--) {
+    const x = w * (0.15 + 0.52 * ((t * 0.45 + i / 3) % 1));
+    eyeAlien(c, x, pathY + Math.sin(t * 11 + i) * 2, h * 0.055, ["#5dff9b", "#ffd25d", "#ff5d7a"][i], t);
+  }
+  for (const [x, y, color] of [[w * 0.35, h * 0.32, "#4fd1ff"], [w * 0.58, h * 0.84, "#ffd25d"]]) {
+    const radius = h * 0.09, aim = Math.atan2(pathY - y, enemyX - x);
+    const body = c.createLinearGradient(x - radius, y - radius, x + radius, y + radius);
+    body.addColorStop(0, "#becce4"); body.addColorStop(1, "#3a4664");
+    c.fillStyle = "#101a30"; c.beginPath(); c.ellipse(x, y + 6, radius * 1.28, radius * 0.9, 0, 0, TAU); c.fill();
+    c.fillStyle = body; c.beginPath(); c.arc(x, y, radius, 0, TAU); c.fill();
+    c.save(); c.translate(x, y); c.rotate(aim);
+    c.fillStyle = "#2a354e"; c.beginPath(); c.roundRect(-5, -5, radius * 1.75, 10, 3); c.fill();
+    c.fillStyle = color; c.fillRect(radius * 1.25, -4, 4, 8); c.restore();
+    const shot = (t * 2) % 1;
+    if (shot < 0.42) {
+      c.strokeStyle = color; c.lineWidth = 2;
+      c.beginPath(); c.moveTo(x + Math.cos(aim) * radius, y + Math.sin(aim) * radius);
+      c.lineTo(enemyX, pathY); c.stroke();
+    }
+  }
+}
+function launchLander(c, x, y, r, ang, t, thrusting) {
+  c.save(); c.translate(x, y); c.rotate(ang);
+  if (thrusting) { const fl = 0.7 + 0.3 * Math.sin(t * 40); // flame
+    const g = c.createLinearGradient(0, r * 0.6, 0, r * 2); g.addColorStop(0, "#fff6c0"); g.addColorStop(0.4, "#ffb84d"); g.addColorStop(1, "rgba(255,90,40,0)");
+    c.fillStyle = g; c.beginPath(); c.moveTo(-r * 0.35, r * 0.6); c.quadraticCurveTo(0, r * (1.6 + fl * 0.8), r * 0.35, r * 0.6); c.fill(); }
+  c.strokeStyle = "#9aa6c0"; c.lineWidth = r * 0.12; c.lineCap = "round"; // legs
+  c.beginPath(); c.moveTo(-r * 0.55, r * 0.35); c.lineTo(-r * 0.95, r * 0.95); c.moveTo(r * 0.55, r * 0.35); c.lineTo(r * 0.95, r * 0.95); c.stroke();
+  c.beginPath(); c.moveTo(-r * 1.15, r * 0.95); c.lineTo(-r * 0.75, r * 0.95); c.moveTo(r * 0.75, r * 0.95); c.lineTo(r * 1.15, r * 0.95); c.stroke();
+  const b = c.createLinearGradient(0, -r, 0, r); b.addColorStop(0, "#e8f0ff"); b.addColorStop(0.5, "#9aa6c0"); b.addColorStop(1, "#4a5578"); // body
+  c.fillStyle = b; c.beginPath(); c.ellipse(0, r * 0.25, r, r * 0.45, 0, 0, TAU); c.fill(); c.strokeStyle = "#2a3350"; c.lineWidth = r * 0.07; c.stroke();
+  for (let k = -2; k <= 2; k++) { c.fillStyle = (Math.floor(t * 6) + k) % 2 ? "#ffd25d" : "#4fd1ff"; c.beginPath(); c.arc(k * r * 0.38, r * 0.32, r * 0.07, 0, TAU); c.fill(); }
+  c.fillStyle = "rgba(190,235,255,0.35)"; c.beginPath(); c.arc(0, -r * 0.05, r * 0.6, PI, 0); c.fill(); // glass dome
+  c.strokeStyle = "rgba(220,245,255,0.7)"; c.lineWidth = r * 0.05; c.stroke();
+  c.fillStyle = "#5dff9b"; c.beginPath(); c.arc(0, r * 0.1, r * 0.4, PI, 0); c.fill(); // Zib
+  c.fillStyle = "#fff"; c.beginPath(); c.arc(0, -r * 0.12, r * 0.2, 0, TAU); c.fill();
+  c.fillStyle = "#10162c"; c.beginPath(); c.arc(r * 0.05, -r * 0.1 + (thrusting ? -r * 0.04 : r * 0.03), r * 0.09, 0, TAU); c.fill();
+  c.strokeStyle = "#5dff9b"; c.lineWidth = r * 0.06; c.beginPath(); c.moveTo(0, -r * 0.3); c.lineTo(0, -r * 0.5); c.stroke();
+  c.fillStyle = "#ffd25d"; c.beginPath(); c.arc(0, -r * 0.52, r * 0.06, 0, TAU); c.fill();
+  c.restore();
+}
+
+function launchFuelCell(c, x, y, r, t) {
+  c.save(); c.translate(x, y + Math.sin(t * 3) * r * 0.2);
+  const pulse = 0.5 + 0.5 * Math.sin(t * 5);
+  c.fillStyle = `rgba(93,255,155,${0.12 + pulse * 0.12})`; c.beginPath(); c.arc(0, 0, r * 1.9, 0, TAU); c.fill();
+  c.rotate(Math.sin(t * 1.5) * 0.2);
+  const g = c.createLinearGradient(-r, 0, r, 0); g.addColorStop(0, "#1f8a50"); g.addColorStop(0.5, "#8bffbf"); g.addColorStop(1, "#1f8a50");
+  c.fillStyle = g; c.beginPath(); c.roundRect(-r * 0.7, -r, r * 1.4, r * 2, r * 0.45); c.fill();
+  c.strokeStyle = "#e8fff2"; c.lineWidth = Math.max(1.5, r * 0.12); c.stroke();
+  c.fillStyle = "#c9d3e6"; c.fillRect(-r * 0.35, -r * 1.25, r * 0.7, r * 0.28);
+  c.fillStyle = "#0b3a22"; c.beginPath(); c.moveTo(r * 0.12, -r * 0.6); c.lineTo(-r * 0.3, r * 0.08); c.lineTo(0, r * 0.08); c.lineTo(-r * 0.12, r * 0.6); c.lineTo(r * 0.3, -r * 0.08); c.lineTo(0, -r * 0.08); c.closePath(); c.fill();
+  c.restore();
+}
+
+function launchIceSpire(c, x, y0, y1, w, seed, top) {
+  c.save();
+  const g = c.createLinearGradient(x - w, 0, x + w, 0); g.addColorStop(0, "#5a8ab8"); g.addColorStop(0.5, "#e8f6ff"); g.addColorStop(1, "#4a7aa8");
+  c.fillStyle = g; c.beginPath();
+  const tip = top ? y1 : y0, base = top ? y0 : y1, dir = top ? 1 : -1;
+  c.moveTo(x - w, base); for (let k = 0; k <= 6; k++) { const yy = base + (tip - base) * k / 6; c.lineTo(x - w * (1 - k / 7) + Math.sin(seed + k * 2) * w * 0.15, yy); }
+  c.lineTo(x, tip + dir * w * 0.25); for (let k = 6; k >= 0; k--) { const yy = base + (tip - base) * k / 6; c.lineTo(x + w * (1 - k / 7) + Math.sin(seed + k * 3) * w * 0.15, yy); }
+  c.closePath(); c.fill(); c.strokeStyle = "rgba(255,255,255,0.7)"; c.lineWidth = 2; c.stroke();
+  c.restore();
+}
+
+function artLaunch(c, w, h, t) { // Oort Gate approach
+  sky(c, w, h, "#060c1c", "#14284a", 7);
+  const padX = w * 0.8, planetY = h * 0.23, planetR = h * 0.12;
+  const planet = c.createRadialGradient(padX - planetR * 0.3, planetY - planetR * 0.3, planetR * 0.1, padX, planetY, planetR);
+  planet.addColorStop(0, "#e8f6ff"); planet.addColorStop(1, "#6a9ac8");
+  c.fillStyle = planet; c.beginPath(); c.arc(padX, planetY, planetR, 0, TAU); c.fill();
+
+  launchIceSpire(c, w * 0.19, -4, h * 0.25, h * 0.12, 1, true);
+  launchIceSpire(c, w * 0.19, h * 0.71, h + 4, h * 0.12, 4, false);
+
+  const ground = h * 0.86, padWidth = Math.min(h * 0.35, w * 0.2);
+  const terrain = c.createLinearGradient(0, ground, 0, h);
+  terrain.addColorStop(0, "#bcd8f0"); terrain.addColorStop(1, "#5a7a9c");
+  c.fillStyle = terrain; c.beginPath();
+  c.moveTo(w * 0.56, h); c.lineTo(w * 0.58, ground + 4); c.lineTo(w * 0.65, ground - 2);
+  c.lineTo(w * 0.7, ground); c.lineTo(w * 0.9, ground);
+  c.lineTo(w * 0.95, ground - 3); c.lineTo(w, ground + 2); c.lineTo(w, h); c.closePath(); c.fill();
+
+  const beamTop = h * 0.44, padLeft = padX - padWidth / 2;
+  const beam = c.createLinearGradient(0, beamTop, 0, ground);
+  beam.addColorStop(0, "rgba(93,255,155,0)"); beam.addColorStop(1, "rgba(93,255,155,0.28)");
+  c.fillStyle = beam; c.fillRect(padLeft, beamTop, padWidth, ground - beamTop);
+  c.fillStyle = "#2a3350"; c.fillRect(padLeft, ground - 3, padWidth, 8);
+  c.fillStyle = "#5dff9b"; c.fillRect(padLeft, ground - 5, padWidth, 3);
+  for (let k = 0; k < 5; k++) {
+    c.fillStyle = Math.floor(t * 4) % 5 === k ? "#fff" : "#5dff9b";
+    c.beginPath(); c.arc(padLeft + padWidth * k / 4, ground - 7, 2, 0, TAU); c.fill();
+  }
+
+  launchFuelCell(c, w * 0.55, h * 0.29, h * 0.045, t);
+  const sway = Math.sin(t * 1.7);
+  launchLander(c, w * (0.48 + sway * 0.045), h * (0.53 + sway * 0.055),
+    h * 0.12, 0.09 * Math.cos(t * 1.7), t, Math.cos(t * 1.7) < 0);
+}
+
+function snakeSaucer(c, x, y, r, ang, t) {
+  c.save(); c.translate(x, y);
+  c.fillStyle = "rgba(0,0,0,0.35)"; c.beginPath(); c.arc(r * 0.12, r * 0.18, r, 0, TAU); c.fill();
+  const g = c.createRadialGradient(-r * 0.3, -r * 0.3, r * 0.1, 0, 0, r); g.addColorStop(0, "#e8f8ff"); g.addColorStop(0.55, "#4fd1ff"); g.addColorStop(1, "#1b5a86");
+  c.fillStyle = g; c.beginPath(); c.arc(0, 0, r, 0, TAU); c.fill(); c.strokeStyle = "#0d2a44"; c.lineWidth = r * 0.08; c.stroke(); // board units: keep outlines thin
+  c.save(); c.rotate(t * 3);
+  for (let k = 0; k < 8; k++) { const a = k / 8 * TAU, on = (Math.floor(t * 8) + k) % 2; c.fillStyle = on ? "#fff7b0" : "#ffb84d"; c.beginPath(); c.arc(Math.cos(a) * r * 0.8, Math.sin(a) * r * 0.8, r * 0.09, 0, TAU); c.fill(); }
+  c.restore();
+  c.fillStyle = "rgba(200,240,255,0.4)"; c.beginPath(); c.arc(0, 0, r * 0.52, 0, TAU); c.fill();
+  // pilot: one big eye looking where we fly
+  c.fillStyle = "#5dff9b"; c.beginPath(); c.arc(0, 0, r * 0.36, 0, TAU); c.fill();
+  c.fillStyle = "#fff"; c.beginPath(); c.arc(Math.cos(ang) * r * 0.08, Math.sin(ang) * r * 0.08, r * 0.22, 0, TAU); c.fill();
+  c.fillStyle = "#10162c"; c.beginPath(); c.arc(Math.cos(ang) * r * 0.16, Math.sin(ang) * r * 0.16, r * 0.1, 0, TAU); c.fill();
+  // little thruster flame behind
+  const fl = 0.7 + 0.3 * Math.sin(t * 30);
+  c.fillStyle = `rgba(255,200,120,${0.7 * fl})`; c.beginPath(); c.ellipse(-Math.cos(ang) * r * 1.15, -Math.sin(ang) * r * 1.15, r * 0.3 * fl, r * 0.16, ang, 0, TAU); c.fill();
+  c.restore();
+}
+function loopPath(x0, y0, w, h) { // rectangle loop through square centres
+  const per = 2 * (w + h);
+  return s => { s = ((s % per) + per) % per;
+    if (s < w) return { x: x0 + s, y: y0 }; s -= w; if (s < h) return { x: x0 + w, y: y0 + s }; s -= h;
+    if (s < w) return { x: x0 + w - s, y: y0 + h }; s -= w; return { x: x0, y: y0 + h - s }; };
+}
+
+const R = "#ff5d7a";
+function shade(hex, f) {
+  const n = parseInt(hex.slice(1), 16);
+  let r = n >> 16, g = (n >> 8) & 255, b = n & 255;
+  const m = f < 0 ? 0 : 255, a = Math.abs(f);
+  r = Math.round(r + (m - r) * a); g = Math.round(g + (m - g) * a); b = Math.round(b + (m - b) * a);
+  return `rgb(${r},${g},${b})`;
+}
+const circle = (c, x, y, r) => { c.beginPath(); c.arc(x, y, r, 0, TAU); };
+const oval = (c, x, y, rx, ry, rot = 0) => { c.beginPath(); c.ellipse(x, y, rx, ry, rot, 0, TAU); };
+function poly(c, pts) { c.beginPath(); pts.forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y)); c.closePath(); }
+function drawQueen(c, t, s, excitement) {
+  c.lineCap = "round";
+  for (let k = 0; k < 8; k++) {
+    const a = k * TAU / 8 + 0.2, x = Math.cos(a) * s * 0.6, y = Math.sin(a) * s * 0.6, L = s * 0.95, w = Math.sin(t * 3 + k) * (0.6 + 0.25 * excitement);
+    c.strokeStyle = shade(R, -0.45 - 0.1 * (k % 2)); c.lineWidth = s * 0.16;
+    const ex = x + Math.cos(a + w) * L, ey = y + Math.sin(a + w) * L;
+    c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x + Math.cos(a + w * 0.5) * L * 0.5, y + Math.sin(a + w * 0.5) * L * 0.5, ex, ey); c.stroke();
+    c.fillStyle = "#ffd0d8"; poly(c, [[ex - s * 0.04, ey], [ex + Math.cos(a + w) * s * 0.14, ey + Math.sin(a + w) * s * 0.14], [ex + s * 0.04, ey]]); c.fill();
+  }
+  const g = c.createRadialGradient(-s * 0.15, -s * 0.2, s * 0.1, 0, 0, s * 0.78); g.addColorStop(0, shade(R, 0.1)); g.addColorStop(1, shade(R, -0.55));
+  c.fillStyle = g; circle(c, 0, 0, s * 0.75); c.fill();
+  c.fillStyle = "#fff1f3"; circle(c, 0, -s * 0.18, s * 0.34); c.fill();
+  const lx = Math.cos(t * 0.9) * s * 0.11, ly = Math.sin(t * 1.3) * s * 0.08 - s * 0.18;
+  c.fillStyle = "#c41f3d"; circle(c, lx, ly, s * 0.18); c.fill(); c.fillStyle = "#120206"; oval(c, lx, ly, s * 0.05, s * 0.13); c.fill();
+  const m = 0.08 + 0.07 * Math.max(0, Math.sin(t * 2)) + 0.045 * excitement;
+  c.fillStyle = "#1a0408"; oval(c, 0, s * 0.38, s * 0.36, s * m * 2.2); c.fill();
+  c.save();
+  c.clip(); // Keep the teeth inside the animated mouth.
+  c.fillStyle = "#ffffff";
+  for (let k = 0; k < 6; k++) { const x = -s * 0.28 + k * s * 0.112; poly(c, [[x, s * 0.38 - s * m * 2], [x + s * 0.05, s * 0.38 - s * m * 0.6], [x + s * 0.1, s * 0.38 - s * m * 2]]); c.fill(); }
+  c.restore();
+  drawDoctorOutfit(c, s);
+}
+
+function drawDoctorOutfit(c, size) {
+  c.save();
+  c.scale(size, size);
+  c.lineWidth = 0.025;
+  c.strokeStyle = "#415476";
+  c.fillStyle = "#e6f6ff";
+  c.beginPath();
+  c.moveTo(-0.53, 0.49);
+  c.quadraticCurveTo(-0.82, 0.58, -0.9, 1.04);
+  c.quadraticCurveTo(0, 1.25, 0.9, 1.04);
+  c.quadraticCurveTo(0.82, 0.58, 0.53, 0.49);
+  c.lineTo(0, 0.85);
+  c.closePath();
+  c.fill();
+  c.stroke();
+  c.fillStyle = "#a5cbe0";
+  poly(c, [[-0.53, 0.49], [-0.63, 0.77], [-0.39, 0.75], [0, 1.12], [0, 0.85]]);
+  c.fill();
+  poly(c, [[0.53, 0.49], [0.63, 0.77], [0.39, 0.75], [0, 1.12], [0, 0.85]]);
+  c.fill();
+  c.strokeStyle = "#25405c";
+  c.lineWidth = 0.043;
+  c.beginPath();
+  c.moveTo(-0.52, 0.57);
+  c.bezierCurveTo(-0.8, 0.99, -0.22, 1.1, -0.2, 0.83);
+  c.bezierCurveTo(-0.13, 0.62, 0.25, 1.15, 0.53, 0.93);
+  c.stroke();
+  c.fillStyle = "#476783";
+  circle(c, 0.53, 0.93, 0.084);
+  c.fill();
+  c.fillStyle = "#b9eeff";
+  circle(c, 0.53, 0.93, 0.049);
+  c.fill();
+
+  c.translate(-0.08, -0.72);
+  c.rotate(-0.12);
+  c.fillStyle = "#e6f6ff";
+  c.strokeStyle = "#415476";
+  c.lineWidth = 0.025;
+  c.beginPath();
+  c.roundRect(-0.47, -0.36, 0.94, 0.43, [0.14, 0.14, 0.06, 0.06]);
+  c.fill();
+  c.stroke();
+  c.fillStyle = "#cf2f51";
+  c.fillRect(-0.04, -0.28, 0.08, 0.25);
+  c.fillRect(-0.125, -0.195, 0.25, 0.08);
+  c.restore();
+}
+
+function artLanding(c, w, h, t) {
+  sky(c, w, h, "#193958", "#091728", 11);
+  const x = w * 0.27, y = h * 0.58, radius = h * 0.18;
+  const runwayX = w * 0.52, runwayY = h * 0.72, runwayW = w * 0.42, runwayH = h * 0.16;
+  c.fillStyle = "#182a44"; c.beginPath(); c.roundRect(runwayX, runwayY, runwayW, runwayH, 6); c.fill();
+  c.strokeStyle = "#ffb84d"; c.lineWidth = 2; c.stroke();
+  c.strokeStyle = "#9daac4"; c.setLineDash([6, 6]);
+  c.beginPath(); c.moveTo(runwayX + 8, runwayY + runwayH / 2); c.lineTo(runwayX + runwayW - 8, runwayY + runwayH / 2); c.stroke(); c.setLineDash([]);
+
+  c.fillStyle = "#152b44"; c.strokeStyle = "#4fd1ff";
+  c.beginPath(); c.arc(x, y, radius, 0, TAU); c.fill(); c.stroke();
+  c.strokeStyle = "#5485a1"; c.beginPath(); c.arc(x, y, radius * 0.73, 0, TAU); c.stroke();
+  c.fillStyle = "#a1eaff"; c.textAlign = "center"; c.textBaseline = "middle"; c.font = "900 22px system-ui"; c.fillText("H", x, y);
+
+  const route = u => [(1 - u) ** 2 * w * 0.87 + 2 * u * (1 - u) * w * 0.35 + u * u * x,
+    (1 - u) ** 2 * h * 0.22 + 2 * u * (1 - u) * h * 0.1 + u * u * y];
+  c.fillStyle = "#5dff9b";
+  for (let i = 0; i < 21; i++) { const [dx, dy] = route(i / 20); c.beginPath(); c.arc(dx, dy, 1.6, 0, TAU); c.fill(); }
+  const approach = Math.min(1, (t % 5) / 4);
+  const [sx, sy] = route(approach);
+  saucer(c, sx, sy, h * (0.09 - approach * 0.02), t);
+
+  const hx = runwayX + runwayW * (0.28 + 0.45 * ((t % 5) / 5)), hy = runwayY + runwayH / 2;
+  const hull = c.createLinearGradient(0, hy - 9, 0, hy + 9);
+  hull.addColorStop(0, "#ffe0a8"); hull.addColorStop(0.55, "#ffb84d"); hull.addColorStop(1, "#a0601e");
+  c.fillStyle = "#b8742a"; c.beginPath(); c.moveTo(hx - 15, hy - 11); c.lineTo(hx - 3, hy); c.lineTo(hx - 15, hy + 11); c.closePath(); c.fill();
+  c.fillStyle = hull; c.beginPath(); c.roundRect(hx - 15, hy - 7, 32, 14, 6); c.fill();
+  c.fillStyle = "#bdefff"; c.beginPath(); c.arc(hx + 8, hy, 4.5, 0, TAU); c.fill();
+}
+
+function artSnake(c, w, h, t) {
+  sky(c, w, h, "#18284b", "#0a1429", 19);
+  const cell = h / 8;
+  c.strokeStyle = "#273755"; c.lineWidth = 1;
+  for (let x = 0; x < w; x += cell) { c.beginPath(); c.moveTo(x, 0); c.lineTo(x, h); c.stroke(); }
+  for (let y = 0; y < h; y += cell) { c.beginPath(); c.moveTo(0, y); c.lineTo(w, y); c.stroke(); }
+  const path = loopPath(w * 0.18, h * 0.25, w * 0.64, h * 0.51);
+  const distance = t * h * 0.43, radius = h * 0.07;
+  const strandedX = w * 0.5, strandedY = h * 0.51;
+  c.save(); c.strokeStyle = "#5dff9b"; c.globalAlpha = 0.4 + 0.15 * Math.sin(t * 5);
+  c.beginPath(); c.arc(strandedX, strandedY, radius * 1.22, 0, TAU); c.stroke(); c.restore();
+  eyeAlien(c, strandedX, strandedY, radius * 0.58, "#5dff9b", t);
+
+  const crew = ["#5dff9b", "#ff8bd0", "#ffd25d", "#7ab8ff"];
+  for (let i = crew.length; i > 0; i--) {
+    const { x, y } = path(distance - i * radius * 2.1);
+    const glass = c.createRadialGradient(x - radius * 0.3, y - radius * 0.3, 1, x, y, radius);
+    glass.addColorStop(0, "#667b9f"); glass.addColorStop(1, "#25304a");
+    c.fillStyle = glass; c.strokeStyle = crew[i - 1]; c.lineWidth = 1.5;
+    c.beginPath(); c.arc(x, y, radius * 0.88, 0, TAU); c.fill(); c.stroke();
+    eyeAlien(c, x, y + 1, radius * 0.48, crew[i - 1], t + i);
+  }
+  const head = path(distance), next = path(distance + 1);
+  snakeSaucer(c, head.x, head.y, radius * 1.12, Math.atan2(next.y - head.y, next.x - head.x), t);
+}
+
+function artDrAlien(c, w, h, t) {
+  sky(c, w, h, "#321830", "#100e22", 23);
+  const size = Math.min(h / 8, w / 16), bx = w * 0.11, by = (h - size * 7) / 2;
+  const bw = size * 8, bh = size * 7;
+  c.fillStyle = "#080f20"; c.strokeStyle = "#42537b"; c.lineWidth = 2;
+  c.beginPath(); c.roundRect(bx, by, bw, bh, 8); c.fill(); c.stroke();
+  c.strokeStyle = "#15233a"; c.lineWidth = 1;
+  for (let col = 1; col < 8; col++) { c.beginPath(); c.moveTo(bx + col * size, by); c.lineTo(bx + col * size, by + bh); c.stroke(); }
+  for (let row = 1; row < 7; row++) { c.beginPath(); c.moveTo(bx, by + row * size); c.lineTo(bx + bw, by + row * size); c.stroke(); }
+
+  const colors = ["#ff5d7a", "#ffd25d", "#4fd1ff"], marks = ["●", "▲", "◆"];
+  const piece = (col, row, color, shape) => {
+    const x = bx + col * size + 1, y = by + row * size + 1;
+    const round = size * 0.36, joined = size * 0.1;
+    const radii = shape === "top" ? [round, round, joined, joined] : shape === "bottom" ? [joined, joined, round, round] : [joined, round, joined, round];
+    c.beginPath(); c.roundRect(x, y, size - 2, size - 2, radii);
+    if (shape === "spore") {
+      c.fillStyle = shade(colors[color], -0.72); c.strokeStyle = colors[color]; c.fill(); c.stroke();
+      c.fillStyle = colors[color];
+    } else {
+      const glaze = c.createLinearGradient(x, y, x + size, y + size);
+      glaze.addColorStop(0, shade(colors[color], 0.5)); glaze.addColorStop(1, colors[color]);
+      c.fillStyle = glaze; c.fill(); c.fillStyle = "#101329";
+    }
+    c.font = `900 ${Math.round(size * 0.44)}px system-ui`; c.textAlign = "center"; c.textBaseline = "middle";
+    c.fillText(marks[color], x + (size - 2) / 2, y + (size - 2) / 2);
+  };
+  const cycle = t % 4, row = Math.min(2, Math.floor(cycle * 1.3));
+  for (const [col, r, color] of [[1, 5, 0], [2, 6, 1], [5, 6, 0], [6, 5, 2], [6, 6, 1]]) piece(col, r, color, "spore");
+  if (cycle < 3.35) {
+    c.save(); c.globalAlpha = cycle > 2.45 ? 0.45 + 0.55 * Math.abs(Math.sin(cycle * 22)) : 1;
+    for (let r = 4; r < 7; r++) piece(3, r, 2, "spore");
+    piece(3, row + 1, 2, "bottom"); c.restore();
+    piece(3, row, 1, "top");
+  }
+  c.save(); c.translate(w * 0.8, h * 0.53); drawQueen(c, t, Math.min(w * 0.105, h * 0.23), cycle > 2.45 ? 1 : 0); c.restore();
+}
+
+// ---------- Alien Herd: the Mars cliffs, with the herd at work ----------
+function herdAlien(c, x, y, s, dir, state, t, jet = false) { // the game's little alien, foot at (x, y), s = size unit
+  const bob = state === "walk" ? Math.abs(Math.sin(t * 8)) * s * 0.4 : 0;
+  c.save(); c.translate(x, y - bob);
+  if (jet) { c.fillStyle = "#4fd1ff"; c.beginPath(); c.ellipse(0, -9 * s, 5 * s, 2 * s, 0, Math.PI, 0); c.fill(); }
+  const col = state === "block" ? "#ff8bd0" : state === "bash" || state === "dig" ? "#ffd25d" : state === "build" ? "#4fd1ff" : "#5dff9b";
+  const step = state === "walk" ? Math.sin(t * 8) * s : 0;
+  c.strokeStyle = "#1a3a24"; c.lineWidth = s * 0.7; c.lineCap = "round";
+  c.beginPath(); c.moveTo(-s, -2 * s); c.lineTo(-1.2 * s + step, 0); c.moveTo(s, -2 * s); c.lineTo(1.2 * s - step, 0); c.stroke();
+  c.fillStyle = col; c.beginPath(); c.ellipse(0, -4.4 * s, 2.8 * s, 3.2 * s, 0, 0, TAU); c.fill();
+  if (state === "block") { c.strokeStyle = col; c.lineWidth = s; c.beginPath(); c.moveTo(-4.5 * s, -5 * s); c.lineTo(4.5 * s, -5 * s); c.stroke(); }
+  c.strokeStyle = col; c.lineWidth = s * 0.5; c.beginPath(); c.moveTo(0, -7.4 * s); c.lineTo(0, -9.2 * s); c.stroke();
+  c.fillStyle = "#ffd25d"; c.beginPath(); c.arc(0, -9.4 * s, s * 0.6, 0, TAU); c.fill();
+  c.fillStyle = "#fff"; c.beginPath(); c.arc(dir * 0.4 * s, -5 * s, 1.5 * s, 0, TAU); c.fill();
+  c.fillStyle = "#10162c"; c.beginPath(); c.arc(dir * 0.9 * s, -5 * s, 0.7 * s, 0, TAU); c.fill();
+  if (state === "bash") { const a = Math.sin(t * 12) * 0.8; c.strokeStyle = "#c9d3e6"; c.lineWidth = s * 0.6; c.beginPath(); c.moveTo(dir * 2 * s, -4 * s); c.lineTo(dir * (2 + Math.cos(a) * 3) * s, (-4 - Math.sin(a) * 3) * s); c.stroke(); }
+  if (state === "build") { c.fillStyle = "#c8744e"; c.fillRect(dir * 2 * s, -3 * s, 2.4 * s, 1.4 * s); }
+  c.restore();
+}
+function herdRock(c, x0, y0, x1, y1, seed) { // Mars rock: shaded, speckled, with a lighter top crust
+  const g = c.createLinearGradient(0, y0, 0, y1); g.addColorStop(0, "#b8603e"); g.addColorStop(1, "#7a3420");
+  c.fillStyle = g; c.fillRect(x0, y0, x1 - x0, y1 - y0);
+  let r = seed; const R = () => (r = (r * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < (x1 - x0) * (y1 - y0) / 40; i++) { c.fillStyle = R() < 0.5 ? "rgba(255,180,130,0.18)" : "rgba(40,10,6,0.25)"; c.fillRect(x0 + R() * (x1 - x0), y0 + R() * (y1 - y0), 2, 2); }
+  c.fillStyle = "#e0905e"; c.fillRect(x0, y0, x1 - x0, 2.5);
+}
+function artHerd(c, w, h, t) {
+  const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, "#1a0a08"); g.addColorStop(0.7, "#4a1c14"); g.addColorStop(1, "#2a0e0a"); c.fillStyle = g; c.fillRect(0, 0, w, h);
+  c.fillStyle = "rgba(240,160,112,0.85)"; c.beginPath(); c.arc(w * 0.9, h * 0.16, h * 0.09, 0, TAU); c.fill();
+  const s = h / 52, floor = h * 0.8, ledge = h * 0.42, gapL = w * 0.46, gapR = w * 0.58;
+  // lava in the gap, floor either side, the upper ledge with a rock wall being bashed through
+  const lg = c.createLinearGradient(0, floor + 4, 0, h); lg.addColorStop(0, "#ffb84d"); lg.addColorStop(1, "#c0301a"); c.fillStyle = lg; c.fillRect(gapL, floor + 6 + Math.sin(t * 2), gapR - gapL, h);
+  herdRock(c, 0, floor, gapL, h, 3); herdRock(c, gapR, floor, w, h, 5);
+  herdRock(c, 0, ledge, w * 0.36, ledge + h * 0.1, 7);
+  const bashed = Math.min(1, (t * 0.25) % 1.4), wx = w * 0.3, ww = w * 0.05;
+  herdRock(c, wx, h * 0.12, wx + ww, ledge, 9);
+  c.fillStyle = "#2a0e0a"; c.fillRect(wx, ledge - 10 * s, ww * bashed, 10 * s); // the tunnel
+  herdAlien(c, wx + ww * bashed - 1, ledge, s, 1, bashed < 1 ? "bash" : "walk", t);
+  if (bashed < 1 && Math.sin(t * 20) > 0) { c.fillStyle = "#e0905e"; c.fillRect(wx + ww * bashed + 2, ledge - 6 * s, 2, 2); }
+  herdAlien(c, w * 0.12 + ((t * 9) % (w * 0.14)), ledge, s, 1, "walk", t + 1);
+  // the builder's staircase over the lava gap, growing brick by brick
+  const bricks = 12, built = Math.min(bricks, Math.floor((t * 2.4) % 18)), bw = (gapR - gapL + 12) / bricks;
+  c.fillStyle = "#d27a52"; for (let i = 0; i < built; i++) c.fillRect(gapL - 6 + i * bw, floor - i * 0.9 - 1, bw + 4, 3);
+  if (built < bricks) herdAlien(c, gapL - 6 + built * bw, floor - built * 0.9 - 1, s, 1, "build", t);
+  // the saucer and its beam
+  const sx = w * 0.84, sy = h * 0.3;
+  const bg = c.createLinearGradient(0, sy, 0, floor); bg.addColorStop(0, "rgba(93,255,155,0.45)"); bg.addColorStop(1, "rgba(93,255,155,0.06)");
+  c.fillStyle = bg; c.beginPath(); c.moveTo(sx - 6, sy + 4); c.lineTo(sx + 6, sy + 4); c.lineTo(sx + 16, floor); c.lineTo(sx - 16, floor); c.closePath(); c.fill();
+  c.fillStyle = "#b8c4e6"; c.beginPath(); c.ellipse(sx, sy, 22, 6, 0, 0, TAU); c.fill();
+  c.fillStyle = "rgba(190,235,255,0.6)"; c.beginPath(); c.ellipse(sx, sy - 3, 9, 7, 0, Math.PI, 0); c.fill();
+  for (let i = -3; i <= 3; i++) { c.fillStyle = (Math.floor(t * 8) + i) % 2 ? "#ffd25d" : "#4fd1ff"; c.beginPath(); c.arc(sx + i * 5.5, sy + 1.5, 1.4, 0, TAU); c.fill(); }
+  // the herd walking home along the floor (over the finished stairs) and up the beam; a Blocker guards the left edge
+  herdAlien(c, w * 0.05, floor, s, 1, "block", t);
+  for (let k = 0; k < 4; k++) {
+    const x = w * 0.1 + ((t * 14 + k * 26) % (w * 0.76));
+    if (x > sx - 4) { const up = (x - sx + 4) * 1.6; c.globalAlpha = Math.max(0, 1 - up / (floor - sy)); herdAlien(c, sx, floor - up, s, 1, "fall", t + k); c.globalAlpha = 1; continue; }
+    const onStairs = x > gapL - 6 && x < gapR + 6, y = onStairs && built >= bricks ? floor - (x - gapL + 6) / bw * 0.9 - 1 : floor;
+    if (onStairs && built < bricks) continue; // waiting for the bridge
+    herdAlien(c, x, y, s, 1, "walk", t + k);
+  }
+}
+
+function artBreakout(c, w, h, t) {
+  sky(c, w, h, "#211d46", "#0b1329", 31);
+  const size = Math.min(w * 0.12, 40), x0 = (w - 6 * size) / 2;
+  const cycle = t % 2.3, targetX = x0 + 3.5 * size;
+  for (let row = 0; row < 2; row++) for (let col = 0; col < 6; col++) {
+    if (row === 1 && col === 3 && cycle > 1.08) continue;
+    const x = x0 + col * size, y = h * 0.17 + row * 26, crew = (row + col) % 4 !== 0;
+    c.fillStyle = crew ? "#1e4d56" : "#33284e";
+    c.strokeStyle = crew ? "#65f6cd" : "#c8a4ff";
+    c.lineWidth = 1.3;
+    c.beginPath(); c.roundRect(x + 2, y, size - 4, 21, 5); c.fill(); c.stroke();
+    if (crew) eyeAlien(c, x + size / 2, y + 11, 5, "#65f6cd", t + col);
+  }
+  const paddleY = h * 0.83, ballY = paddleY - 7 - Math.sin(Math.PI * cycle / 2.3) * h * 0.47;
+  const ballX = targetX + Math.sin((cycle - 1.08) * 0.9) * w * 0.26;
+  const paddleX = w * (0.55 + Math.sin(t * 1.6) * 0.12);
+  const hull = c.createLinearGradient(0, paddleY, 0, paddleY + 10);
+  hull.addColorStop(0, "#d6f7ff"); hull.addColorStop(1, "#477ba3");
+  c.fillStyle = hull; c.beginPath(); c.roundRect(paddleX - 34, paddleY, 68, 10, 5); c.fill();
+  c.fillStyle = "#65f6cd"; c.fillRect(paddleX - 12, paddleY + 3, 24, 2);
+  c.save(); c.shadowColor = "#ffd25d"; c.shadowBlur = 12; c.fillStyle = "#fff1ad";
+  c.beginPath(); c.arc(ballX, ballY, 5, 0, TAU); c.fill(); c.restore();
+}
+
+function artOrbitGuard(c,w,h,t) {
+  sky(c,w,h,"#0b142c","#244a62",43);
+  const ground=h*.84, tx=w*.37, ty=h*.43, phase=(t%2.8)/2.8;
+  c.fillStyle="#102334"; c.fillRect(0,ground,w,h-ground);
+  c.strokeStyle="#6bd9cb"; c.beginPath(); c.moveTo(0,ground); c.lineTo(w,ground); c.stroke();
+  for(const x of [w*.16,w*.32,w*.83])for(let i=-2;i<=2;i++){
+    const height=10+((i+2)*11)%22;
+    c.fillStyle="#193d52"; c.fillRect(x+i*8,ground-height,6,height);
+    c.fillStyle="#89f4df"; c.fillRect(x+i*8+2,ground-height+3,2,3);
+  }
+  for(let i=0;i<3;i++){
+    if(phase>.53+i*.09)continue;
+    const x=tx+i*w*.13-8+phase*12,y=ty-29+i*7+phase*48;
+    c.strokeStyle="#ff916c"; c.lineWidth=2; c.beginPath(); c.moveTo(x-7,y-18); c.lineTo(x,y); c.stroke();
+    c.fillStyle="#ffe6b1"; c.beginPath(); c.arc(x,y,3,0,TAU); c.fill();
+  }
+  c.fillStyle="#76efdc"; c.fillRect(w*.5-9,ground-8,18,8);
+  if(phase<.45){
+    const k=phase/.45,x=w*.5+(tx-w*.5)*k,y=ground+(ty-ground)*k;
+    c.strokeStyle="#76efdc"; c.lineWidth=2; c.beginPath(); c.moveTo(x+6,y+13); c.lineTo(x,y); c.stroke();
+  }
+  for(let i=0;i<2;i++){
+    const age=phase-.45-i*.15;
+    if(age<0||age>.44)continue;
+    c.beginPath(); c.arc(tx+i*w*.13,ty+i*8,Math.min(30,age*105),0,TAU);
+    c.strokeStyle=`rgba(${i?"255,199,108":"141,255,230"},${1-age/.44})`; c.lineWidth=2; c.stroke();
+  }
+}
+
+// ---------- build the cards ----------
+const grid = document.getElementById("grid");
+grid.innerHTML = GAMES.map((g, i) => `<a class="card" href="${ROOT + g.href}" style="--c:${g.color}">
+  <canvas data-i="${i}" role="img" aria-label="${g.name} gameplay"></canvas>
+  <div class="info"><h2>${g.name} <span class="tag">${g.tag}</span>${g.isNew ? ' <span class="tag new-game">New</span>' : ""}</h2><p>${g.desc}</p><span class="play">Play ▶</span></div></a>`).join("");
+document.getElementById("gameCount").textContent = `${GAMES.length} games from the same galaxy. Pick one and play.`;
+const canvases = [...grid.querySelectorAll("canvas[data-i]")];
+
+// ---------- background stars and Commander Zib ----------
+const bg = document.getElementById("stars"), bc = bg.getContext("2d");
+const STARS = Array.from({ length: 160 }, () => ({ x: Math.random(), y: Math.random(), z: 0.3 + Math.random() * 0.7 }));
+function drawStars(t) {
+  const d = Math.min(2, devicePixelRatio || 1), w = innerWidth, h = innerHeight;
+  if (bg.width !== Math.round(w * d)) { bg.width = Math.round(w * d); bg.height = Math.round(h * d); }
+  bc.setTransform(d, 0, 0, d, 0, 0);
+  const g = bc.createRadialGradient(w * 0.7, -h * 0.1, 0, w * 0.7, -h * 0.1, Math.max(w, h)); g.addColorStop(0, "#1a2350"); g.addColorStop(1, "#070b16");
+  bc.fillStyle = g; bc.fillRect(0, 0, w, h);
+  for (const s of STARS) { bc.globalAlpha = 0.3 + 0.5 * s.z * (0.7 + 0.3 * Math.sin(t * 2 + s.x * 40)); bc.fillStyle = "#fff"; bc.fillRect(s.x * w, ((s.y + t * 0.004 * s.z) % 1) * h, s.z * 2, s.z * 2); }
+  bc.globalAlpha = 1;
+}
+function drawZib(t) {
+  const c = document.getElementById("zib").getContext("2d"); c.setTransform(1.8, 0, 0, 1.8, 0, 0); c.clearRect(0, 0, 80, 80);
+  c.fillStyle = "#5dff9b"; c.beginPath(); c.arc(40, 62, 26, PI, 0); c.fill();
+  c.strokeStyle = "#5dff9b"; c.lineWidth = 3; c.beginPath(); c.moveTo(40, 36); c.lineTo(40, 22 + Math.sin(t * 3) * 2); c.stroke();
+  c.fillStyle = "#ffd25d"; c.beginPath(); c.arc(40, 20 + Math.sin(t * 3) * 2, 4, 0, TAU); c.fill();
+  const blink = t % 3.5 < 0.12;
+  c.fillStyle = "#fff"; c.beginPath(); c.ellipse(40, 52, 12, blink ? 1.5 : 12, 0, 0, TAU); c.fill();
+  if (!blink) { c.fillStyle = "#10162c"; c.beginPath(); c.arc(42 + Math.sin(t * 0.8) * 3, 52, 5.5, 0, TAU); c.fill(); }
+  c.strokeStyle = "#1a2240"; c.lineWidth = 4; c.beginPath(); c.arc(40, 56, 28, PI * 1.12, PI * 1.88); c.stroke();
+}
+
+// ---------- animate (only what's on screen) ----------
+const visible = new Set();
+const io = new IntersectionObserver(es => es.forEach(e => e.isIntersecting ? visible.add(e.target) : visible.delete(e.target)));
+canvases.forEach(cv => io.observe(cv));
+const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+function frame(now) {
+  const t = reduce ? 2 : now / 1000;
+  drawStars(t); drawZib(t);
+  for (const cv of canvases) {
+    if (!reduce && !visible.has(cv)) continue;
+    const d = Math.min(2, devicePixelRatio || 1), w = cv.clientWidth, h = cv.clientHeight;
+    if (cv.width !== Math.round(w * d) || cv.height !== Math.round(h * d)) { cv.width = Math.round(w * d); cv.height = Math.round(h * d); }
+    const c = cv.getContext("2d"); c.setTransform(d, 0, 0, d, 0, 0); c.clearRect(0, 0, w, h);
+    GAMES[+cv.dataset.i].art(c, w, h, t);
+  }
+  if (!reduce) requestAnimationFrame(frame);
+}
+if (reduce) window.addEventListener("resize", () => requestAnimationFrame(frame));
+requestAnimationFrame(frame);
+
+// ---------- Add to Home Screen ----------
+(() => {
+  const btn = document.getElementById("install"), sheet = document.getElementById("sheet"), box = document.getElementById("sheetBox");
+  const standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+  if (standalone) return; // already running from the home screen
+  const ua = navigator.userAgent, ios = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  const android = /Android/i.test(ua), chromeIOS = /CriOS/.test(ua);
+  const otherIOSBrowser = ios && /FxiOS|EdgiOS|OPiOS/.test(ua);
+  const hosted = location.protocol === "https:" ||
+    (location.protocol === "http:" && ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname));
+  if (!hosted) {
+    document.getElementById("installTip").textContent = "To install Alien Arcade, open its HTTPS web address in your browser.";
+  }
+  let prompt = null;
+  addEventListener("beforeinstallprompt", e => {
+    if (!hosted || android) return;
+    e.preventDefault();
+    prompt = e;
+    btn.classList.add("show");
+  });
+  addEventListener("appinstalled", () => { btn.classList.remove("show"); sheet.classList.remove("open"); });
+  if (ios || android) btn.classList.add("show"); // phones always get the button; desktop only when the browser can install
+  const share = '<svg viewBox="0 0 24 24" fill="none" stroke="#4fd1ff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-4-8 4-4 4 4"/><path d="M6 11H5a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-6a2 2 0 0 0-2-2h-1"/></svg>';
+  const plus = '<svg viewBox="0 0 24 24" fill="none" stroke="#5dff9b" stroke-width="2" stroke-linecap="round"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M12 8v8m-4-4h8"/></svg>';
+  const dots = '<svg viewBox="0 0 24 24" fill="#c9d3f0"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg>';
+  const tap = '<svg viewBox="0 0 24 24" fill="none" stroke="#ffd25d" stroke-width="2" stroke-linecap="round"><path d="M5 12l5 5L20 7"/></svg>';
+  function show(html) { box.innerHTML = html + '<button type="button" id="sheetClose">Got it</button>'; sheet.classList.add("open"); document.getElementById("sheetClose").onclick = () => sheet.classList.remove("open"); }
+  sheet.addEventListener("click", e => { if (e.target === sheet) sheet.classList.remove("open"); });
+  btn.addEventListener("click", async () => {
+    if (!hosted) {
+      show(`<h3 id="sheetTitle">Open the web version</h3>
+        <p>${location.protocol === "file:" ? "You're viewing a local HTML file." : "This address does not use HTTPS."}
+        Open Alien Arcade's <b>HTTPS web address</b> in Chrome or Safari, then use your browser's install menu.</p>`);
+      return;
+    }
+    if (prompt) {
+      const installPrompt = prompt;
+      prompt = null;
+      try {
+        await installPrompt.prompt();
+        const { outcome } = await installPrompt.userChoice;
+        if (outcome === "accepted") btn.classList.remove("show");
+        return;
+      } catch {
+        // The browser may revoke the prompt. Show its menu steps instead.
+      }
+    }
+    if (ios) show(`<h3 id="sheetTitle">Add to your Home Screen</h3>
+      <p>${otherIOSBrowser ? "Open Alien Arcade in <b>Safari</b> first. " : ""}Use the <b>Share</b> menu in ${chromeIOS ? "Chrome" : "Safari"}.</p>
+      <ol><li><span class="n">${share}</span><span>Tap <b>Share</b>${chromeIOS ? " next to the address bar" : ""}.</span></li>
+        <li><span class="n">${plus}</span><span>Tap <b>View More</b>${chromeIOS ? "" : " if shown"}, then choose <b>Add to Home Screen</b>.</span></li>
+        <li><span class="n">${tap}</span><span>${chromeIOS ? "" : "Turn on <b>Open as Web App</b> if offered. "}Tap <b>Add</b>.</span></li></ol>
+      <p>If the action is missing, open the arcade's HTTPS address in a regular browser tab.</p>`);
+    else if (android) show(`<h3 id="sheetTitle">Add to your Home Screen</h3>
+      <ol><li><span class="n">${dots}</span><span>In Chrome, open <b>More</b> (⋮).</span></li>
+        <li><span class="n">${plus}</span><span>Tap <b>Install and create shortcut</b>. On older versions, look for <b>Add to Home screen</b>.</span></li>
+        <li><span class="n">${tap}</span><span>Tap <b>Create shortcut</b> and confirm.</span></li></ol>`);
+    else show(`<h3 id="sheetTitle">Install Alien Arcade</h3>
+      <p>In Chrome, open <b>More</b> (⋮), then <b>Save and share</b>. Look for the install option.</p>`);
+  });
+})();
+</script>
+</body>
+</html>
