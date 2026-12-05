@@ -356,7 +356,7 @@
 </div>
 <div id="overlay" class="splash booting">
   <canvas id="splashCv" aria-hidden="true"></canvas>
-  <span id="gameVersion">v1.0.44</span>
+  <span id="gameVersion">v1.0.45</span>
   <div id="ovBox">
     <p id="bootStatus" role="status">Loading Alien Defense…</p>
     <button id="bootSound">Enable sound</button>
@@ -1040,7 +1040,7 @@ function drawScenery(c, theme, x, y) {
 // ============================================================
 //  CONFIG: tweak balance here
 // ============================================================
-const START_GOLD = 60, START_LIVES = 20;
+const START_LIVES = 20;
 const BASE_REFUND = 0.75;
 const HP_GROWTH = 1.16;          // enemy HP multiplier per wave
 const DIFF_HP = 0.2;             // +20% enemy HP per difficulty level above 1
@@ -1500,7 +1500,7 @@ function newGame(map, diff, started, variant = started ? firstCurrentVariant(map
   resize();
 }
 
-const blocks = j => ROCKS[j] || (S.grid[j] && !TOWERS[S.grid[j].type].walkable);
+const blocks = j => ROCKS[j] || S.grid[j];
 
 // BFS from exit over open cells. extraBlock = cell index to treat as blocked (for placement test).
 function computeDist(extraBlock) {
@@ -1525,7 +1525,7 @@ function canPlace(type, x, y) {
   if (isPortalCell(x, y) || (x === EXIT.x && y === EXIT.y)) return false;
   const i = idx(x, y);
   if (ROCKS[i] || S.grid[i]) return false;
-  // Every piece, Mines included, must leave enemies another way through.
+  // Every piece must leave enemies another way through.
   for (const e of S.enemies) {
     if (e.flying) continue;
     if (idx(e.tx, e.ty) === i) return false;
@@ -1553,8 +1553,7 @@ function placeTower(type, x, y) {
 
 function tryPlace(c) {
   if (S.gold < TOWERS[S.buildType].cost) { toast("Not enough gold"); return false; }
-  if (!placeTower(S.buildType, c.x, c.y)) { toast(S.grid[idx(c.x, c.y)] || ROCKS[idx(c.x, c.y)] ? "Cell taken"
-    : TOWERS[S.buildType].walkable ? "Mines can't go on the only route" : "Can't block the path"); return false; }
+  if (!placeTower(S.buildType, c.x, c.y)) { toast(S.grid[idx(c.x, c.y)] || ROCKS[idx(c.x, c.y)] ? "Cell taken" : "Can't block the path"); return false; }
   return true;
 }
 
@@ -1585,7 +1584,7 @@ function upgradeTower(t) {
 // Tower stats for its current level
 function stats(t) {
   const L = TOWERS[t.type].levels[t.level];
-  return { ...L, range: L.range || 0, reload: L.reload ?? L.rearm };
+  return { ...L, range: L.range || 0, reload: L.reload };
 }
 
 // ============================================================
@@ -1669,10 +1668,6 @@ function startNextWave() {
     saveRun();
   }
   S.wave++;
-  if (S.wave > 1 && stageOf(S.wave) !== stageOf(S.wave - 1)) {
-    const st = ALIENS.stages[stageOf(S.wave)];
-    toast(`${st.title}: ${st.sub.split(" · ")[0]}`);
-  }
   const hpMul = waveHpMul(S.wave);
   const arrivals = [];
   waveGroups(S.wave).forEach((group, i) => {
@@ -1704,7 +1699,6 @@ function startNextWave() {
     const stretch = 1 + Math.min(0.6, 8 / span);
     for (const spawn of arrivals) spawn.at = first + (spawn.at - first) * stretch;
   }
-  S.waveSize = S.enemies.length + S.spawnQ.length;
   S.spawnQ.sort((a, b) => a.at - b.at);
   S.pendingClear.push(S.wave);
   playSound("wave");
@@ -1747,7 +1741,6 @@ function releaseOffspring(parent, count) {
     baby.shieldUntil = S.time + (parent.type === "tank" ? TANK_SPLIT.shieldTime : BROOD.shieldTime);
     S.enemies.push(baby);
   }
-  S.waveSize = (S.waveSize || 0) + count;
   playSound("brood");
   for (let k = 0; k < 14; k++) {
     const a = Math.random() * Math.PI * 2, v = 1.5 + Math.random() * 2.5;
@@ -1845,16 +1838,6 @@ function update(dt) {
   for (const t of S.towers) {
     const def = TOWERS[t.type], st = stats(t);
     t.cd -= dt;
-    if (def.walkable) { // mine
-      if (t.cd > 0) continue;
-      const cx = t.x + 0.5, cy = t.y + 0.5;
-      for (const e of S.enemies) {
-        if (!e.flying && !hasBroodShield(e) && !onSpawnTile(e) && Math.abs(e.x - cx) < 0.45 && Math.abs(e.y - cy) < 0.45) {
-          explode(cx, cy, st.splash, st.dmg, def.color, ["spikes", "fire", "plasma"][t.level]); t.cd = st.reload; t.lastShot = S.time; break;
-        }
-      }
-      continue;
-    }
     const target = findTarget(t, def, st);
     if (target) t.angle = Math.atan2(target.y - (t.y + 0.5), target.x - (t.x + 0.5));
     if (t.cd > 0 || !target) continue;
@@ -2223,19 +2206,18 @@ function draw() {
 
   if (S.selected) {
     const st = stats(S.selected);
-    drawRange(S.selected.x, S.selected.y, TOWERS[S.selected.type].walkable ? st.splash : st.range, "rgba(79,209,255,0.10)");
+    drawRange(S.selected.x, S.selected.y, st.range, "rgba(79,209,255,0.10)");
   }
   if (S.ghost && S.buildType) {
     const def = TOWERS[S.buildType];
     const ok = canPlace(S.buildType, S.ghost.x, S.ghost.y) && S.gold >= def.cost;
     const st = stats({ type: S.buildType, level: 0 });
-    drawRange(S.ghost.x, S.ghost.y, def.walkable ? st.splash : st.range, ok ? "rgba(93,255,155,0.10)" : "rgba(255,93,122,0.10)");
+    drawRange(S.ghost.x, S.ghost.y, st.range, ok ? "rgba(93,255,155,0.10)" : "rgba(255,93,122,0.10)");
     ctx.fillStyle = ok ? "rgba(93,255,155,0.35)" : "rgba(255,93,122,0.35)";
     ctx.fillRect(S.ghost.x + 0.05, S.ghost.y + 0.05, 0.9, 0.9);
   }
 
-  for (const t of S.towers) if (TOWERS[t.type].walkable) drawMine(t);
-  for (const t of S.towers.filter(t => !TOWERS[t.type].walkable).sort((a, b) => a.y - b.y || a.x - b.x)) drawTower(t);
+  for (const t of S.towers.slice().sort((a, b) => a.y - b.y || a.x - b.x)) drawTower(t);
   // lower on screen = in front; flyers above everything on the ground
   const byDepth = (a, b) => ey(a) - ey(b);
   for (const e of S.enemies.filter(e => !e.flying).sort(byDepth)) drawEnemy(e);
@@ -2258,7 +2240,7 @@ function draw() {
       ctx.globalAlpha = a * 0.6; ctx.fillStyle = "#8a7a62";
       for (let k = 0; k < 6; k++) { const ang = k / 6 * Math.PI * 2 + f.seed, d = f.r * (1 - a) * 0.8;
         ctx.beginPath(); ctx.arc(f.x + Math.cos(ang) * d, f.y + Math.sin(ang) * d, f.r * (0.25 + 0.35 * (1 - a)), 0, Math.PI * 2); ctx.fill(); }
-    } else if (f.kind === "fire") { // shell / landmine explosion
+    } else if (f.kind === "fire") { // shell explosion
       const r = f.r * (1.15 - a * 0.55);
       const g = ctx.createRadialGradient(f.x, f.y, 0, f.x, f.y, r);
       g.addColorStop(0, `rgba(255,246,208,${a})`); g.addColorStop(0.4, `rgba(255,164,60,${a * 0.9})`); g.addColorStop(1, "rgba(255,80,40,0)");
@@ -2266,11 +2248,6 @@ function draw() {
     } else if (f.kind === "plasma") { // energy shockwave
       ctx.globalAlpha = a; ctx.fillStyle = "rgba(255,164,93,0.25)"; ctx.beginPath(); ctx.arc(f.x, f.y, f.r * (1.2 - a * 0.6), 0, Math.PI * 2); ctx.fill();
       ctx.strokeStyle = f.color; ctx.lineWidth = 0.1; ctx.stroke();
-    } else if (f.kind === "spikes") { // spike pit springs
-      ctx.globalAlpha = a; ctx.strokeStyle = "#c9b98a"; ctx.lineWidth = 0.05; ctx.lineCap = "round";
-      for (let k = 0; k < 8; k++) { const ang = k / 8 * Math.PI * 2 + f.seed, r0 = f.r * 0.2, r1 = f.r * (0.5 + 0.5 * (1 - a));
-        ctx.beginPath(); ctx.moveTo(f.x + Math.cos(ang) * r0, f.y + Math.sin(ang) * r0); ctx.lineTo(f.x + Math.cos(ang) * r1, f.y + Math.sin(ang) * r1); ctx.stroke(); }
-      ctx.lineCap = "butt";
     } else if (f.kind === "smoke") {
       ctx.globalAlpha = a * 0.35; ctx.fillStyle = "#9aa3b8"; ctx.beginPath(); ctx.arc(f.x, f.y, f.r * (1.6 - a), 0, Math.PI * 2); ctx.fill();
     } else if (f.kind === "spark") {
@@ -2751,13 +2728,6 @@ function drawBaseBar() {
   ctx.restore();
 }
 
-function drawRock(x, y) {
-  ctx.fillStyle = "#2a3048";
-  roundRect(x + 0.04, y + 0.04, 0.92, 0.92, 0.25); ctx.fill();
-  ctx.fillStyle = "#353c58";
-  roundRect(x + 0.18, y + 0.14, 0.45, 0.35, 0.15); ctx.fill();
-}
-
 // Dotted line = the exact route ground creatures walk (same rule as nextStep)
 function drawPath() {
   ctx.fillStyle = MARKERS.hexA(MARKERS.scheme().base, 0.35);
@@ -2829,17 +2799,6 @@ function evolveState(t) {
   const lt = S.time - t.evolveAt;
   if (lt < 0 || lt >= 0.9) return { level: t.level, k: -1 };
   return { level: lt < 0.3 ? Math.max(0, t.level - 1) : t.level, k: lt / 0.9 };
-}
-
-// glowPx: glow strength (icons only; off on the battlefield to keep phones smooth)
-function drawMine(t, glowPx = 0) {
-  const armed = t.cd <= 0, ev = evolveState(t);
-  ctx.save(); ctx.translate(t.x, t.y);
-  if (!armed && !t.icon && ev.k < 0) ctx.globalAlpha = 0.6; // a little dimmer while rearming
-  TOWER_ART.draw(ctx, "mine", ev.level, towerAnim(t), glowPx, ev.k);
-  ctx.restore();
-  if (S.selected === t) { ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 0.05; ctx.beginPath(); ctx.arc(t.x + 0.5, t.y + 0.6, 0.42, 0, Math.PI * 2); ctx.stroke(); }
-  drawPips(t);
 }
 
 // Upgrade flash for the three-quarter towers: a burst ring and "UPGRADE" over the cell
@@ -3039,7 +2998,7 @@ const ALIENS = (() => {
   // Every design is drawn upright (front or side view) at the origin; s = body radius in cells, t = seconds.
   const STAGES = [
   // ============================ STAGE 1 ============================
-  { title: "Stage 1 · First Contact", sub: "Curious little visitors… or are they? · waves 1–5", meta: "Friendly-looking first contact: bright, round and easy to read.", designs: [
+  { title: "Stage 1 · First Contact", sub: "Curious little visitors… or are they? · Oort Gate", meta: "Friendly-looking first contact: bright, round and easy to read.", designs: [
     { role: "Walker", name: "Blip", desc: "One-eyed blob that bounces along, antennae bobbing.",
       draw(c, t, s, hit = 0) {
         const b = Math.sin(t * 8); c.translate(0, s * 0.1); c.scale(1 - 0.06 * b, 1 + 0.08 * b);
@@ -3130,7 +3089,7 @@ const ALIENS = (() => {
       } },
   ] },
   // ============================ STAGE 2 ============================
-  { title: "Stage 2 · The Hunt Begins", sub: "The real invaders crawl out of the dark. · waves 6–10", meta: "The real invaders show up: darker, spikier, red-eyed and fanged.", designs: [
+  { title: "Stage 2 · The Hunt Begins", sub: "The real invaders crawl out of the dark. · Jupiter Storm", meta: "The real invaders show up: darker, spikier, red-eyed and fanged.", designs: [
     { role: "Walker", name: "Stalker", desc: "Spiny insect with clacking mandibles and four red eyes.",
       draw(c, t, s) {
         const st = Math.sin(t * 8);
@@ -3279,7 +3238,7 @@ const ALIENS = (() => {
       } },
   ] },
   // ============================ STAGE 3 ============================
-  { title: "Stage 3 · Invasion Fleet", sub: "Their ships touch down. · waves 11–15", meta: "The aliens bring machines. Silver hulls; each attacker's color moves to its lights and engine glow.", designs: [
+  { title: "Stage 3 · Invasion Fleet", sub: "Their ships touch down. · Mars", meta: "The aliens bring machines. Silver hulls; each attacker's color moves to its lights and engine glow.", designs: [
     { role: "Walker", name: "Hover Pod", desc: "Small piloted pod skimming the ground (that's a Blip at the controls).",
       draw(c, t, s) {
         shadow(c, s, 0.85, 0.75); c.translate(0, Math.sin(t * 4) * s * 0.06 - s * 0.05);
@@ -3382,7 +3341,7 @@ const ALIENS = (() => {
       } },
   ] },
   // ============================ STAGE 4 ============================
-  { title: "Stage 4 · The Armada", sub: "Everything they have. Hold the line. · waves 16+", meta: "Their best tech: dark hulls, energy shields and glowing cores.", designs: [
+  { title: "Stage 4 · The Armada", sub: "Everything they have. Hold the line. · Earth", meta: "Their best tech: dark hulls, energy shields and glowing cores.", designs: [
     { role: "Walker", name: "Tripod", desc: "Three-legged war walker with a sweeping eye beam.",
       draw(c, t, s) {
         c.lineCap = "round";
@@ -3515,7 +3474,7 @@ const enemyIcon = (type, wave) => (ENEMY_ICONS[stageOf(wave)] || {})[type] || ""
 const TOWER_ART = (() => {
   const TAU = Math.PI * 2, OUT = "#070a12";
   let GL = 0; // Glow is enabled in icons and previews.
-  const COL = { people: "#7ee8a0", bolt: "#4fd1ff", frost: "#9be7ff", cannon: "#ffa45d", arc: "#c78bff", mine: "#ff7070" };
+  const COL = { people: "#7ee8a0", bolt: "#4fd1ff", frost: "#9be7ff", cannon: "#ffa45d", arc: "#c78bff" };
   function hx(hex, f) { const n = parseInt(hex.slice(1), 16); let r = n >> 16, g = (n >> 8) & 255, b = n & 255; const m = f < 0 ? 0 : 255, a = Math.abs(f);
     r = Math.round(r + (m - r) * a); g = Math.round(g + (m - g) * a); b = Math.round(b + (m - b) * a); return `rgb(${r},${g},${b})`; }
   function ha(hex, a) { const n = parseInt(hex.slice(1), 16); return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${Math.max(0, Math.min(1, a))})`; }
@@ -3841,62 +3800,6 @@ const TOWER_ART = (() => {
     if (s.fire > 0.3) { c.fillStyle = ha("#ffffff", s.fire * 0.5); circ(c, 75, 35, 24); c.fill(); }
   }
 
-  function mineBase(c, era, col, t) {
-    const x = 75;
-    if (era === 0) {
-      c.fillStyle = "#4a3620"; rr(c, x - 36, 128, 72, 14, 4); c.fill();
-      c.fillStyle = "#6b5233"; rr(c, x - 36, 128, 72, 6, 3); c.fill();
-      c.strokeStyle = "#3a2a18"; c.lineWidth = 1;
-      for (let i = 1; i < 4; i++) { c.beginPath(); c.moveTo(x - 36 + i * 18, 128); c.lineTo(x - 36 + i * 18, 142); c.stroke(); }
-    } else if (era === 1) {
-      c.fillStyle = "#232a40"; rr(c, x - 38, 128, 76, 14, 5); c.fill();
-      c.fillStyle = "#3a4568"; rr(c, x - 38, 128, 76, 6, 3); c.fill();
-      c.fillStyle = col; c.fillRect(x - 30, 136, 60, 2);
-    } else {
-      const p = 0.5 + 0.5 * Math.sin(t * 2.4);
-      c.fillStyle = ha(col, 0.18 + 0.22 * p); c.beginPath(); c.ellipse(x, 138, 44, 10, 0, 0, TAU); c.fill();
-      c.fillStyle = "#161c30"; rr(c, x - 34, 128, 68, 12, 5); c.fill();
-      glowOn(c, col, 10); c.fillStyle = col; c.fillRect(x - 28, 131, 56, 3); glowOff(c);
-    }
-  }
-
-  function mine(c, era, s) {
-    const x = 75, col = COL.mine;
-    mineBase(c, era, col, s.t);
-    if (era === 0) { // Spike Pit: spikes twitch, then spring up when triggered
-      c.fillStyle = "#2a1f12"; c.fillRect(x - 30, 100, 60, 28);
-      c.strokeStyle = "#6b5233"; c.lineWidth = 5; c.strokeRect(x - 30, 100, 60, 28);
-      const up = s.fire > 0 ? 26 * s.fire : 2 + Math.sin(s.t * 3) * 1.5;
-      for (let i = 0; i < 5; i++) {
-        const sx = x - 22 + i * 11;
-        c.fillStyle = "#c9b98a"; c.beginPath(); c.moveTo(sx - 4, 112); c.lineTo(sx, 100 - up); c.lineTo(sx + 4, 112); c.closePath(); c.fill();
-        c.fillStyle = col; c.beginPath(); c.moveTo(sx - 1.5, 104 - up); c.lineTo(sx, 100 - up); c.lineTo(sx + 1.5, 104 - up); c.closePath(); c.fill();
-      }
-    } else if (era === 1) { // Landmine: red light blinks, jumps and flashes when triggered
-      const lift = s.fire * 10;
-      c.strokeStyle = "#8a7350"; c.lineWidth = 1.5; c.beginPath(); c.moveTo(x + 34, 112); c.quadraticCurveTo(x + 46, 116, x + 42, 128); c.stroke();
-      c.fillStyle = "rgba(0,0,0,0.35)"; c.beginPath(); c.ellipse(x, 120, 34, 8, 0, 0, TAU); c.fill();
-      c.fillStyle = "#3a4568"; c.beginPath(); c.ellipse(x, 112 - lift, 35, 14, 0, 0, TAU); c.fill();
-      c.strokeStyle = "#2a3350"; c.lineWidth = 2;
-      for (let k = 0; k < 10; k++) { const a = k / 10 * TAU; c.beginPath(); c.moveTo(x + Math.cos(a) * 29, 112 - lift + Math.sin(a) * 11); c.lineTo(x + Math.cos(a) * 34, 112 - lift + Math.sin(a) * 13); c.stroke(); }
-      c.fillStyle = "#2a3350"; c.beginPath(); c.ellipse(x, 108 - lift, 26, 9, 0, 0, TAU); c.fill();
-      c.fillStyle = col; c.fillRect(x - 26, 108 - lift, 52, 2);
-      const on = Math.sin(s.t * 5) > 0 || s.fire > 0;
-      if (on) glowOn(c, col, 10);
-      c.fillStyle = on ? col : "#5a2020"; circ(c, x, 105 - lift, 5); c.fill(); glowOff(c);
-      if (s.fire > 0.4) { c.fillStyle = "#ffe08a"; star(c, x, 96 - lift, 16, 6, 8); c.fill(); }
-    } else { // Energy Trap: dashes race around the ring, it bursts when triggered
-      const p = 0.5 + 0.5 * Math.sin(s.t * 3);
-      c.fillStyle = "#1f2740"; c.beginPath(); c.ellipse(x, 112, 37, 15, 0, 0, TAU); c.fill();
-      c.save(); c.setLineDash([8, 6]); c.lineDashOffset = -s.t * 24; glowOn(c, col, 10);
-      c.strokeStyle = ha(col, 0.65 + 0.3 * p); c.lineWidth = 3; c.beginPath(); c.ellipse(x, 112, 37, 15, 0, 0, TAU); c.stroke(); c.restore(); glowOff(c);
-      c.fillStyle = ha(col, 0.55 + 0.35 * p); c.beginPath(); c.ellipse(x, 110, 15, 6, 0, 0, TAU); c.fill();
-      c.fillStyle = "#ffd25d"; circ(c, x, 110, 3); c.fill();
-      for (let i = 0; i < 6; i++) { const a = s.t * 2 + i * Math.PI / 3; c.fillStyle = ha(col, 0.6); circ(c, x + Math.cos(a) * 42, 112 + Math.sin(a) * 17, 2); c.fill(); }
-      if (s.fire > 0) { c.strokeStyle = ha(col, s.fire); c.lineWidth = 3; c.beginPath(); c.ellipse(x, 112, 37 + (1 - s.fire) * 30, 15 + (1 - s.fire) * 12, 0, 0, TAU); c.stroke(); }
-    }
-  }
-
   // Upgrade flash: a ring and sparks burst out as a tower evolves (k: 0 → 1)
   function drawEvolve(c, k, col) {
     if (k <= 0 || k >= 1) return;
@@ -3908,7 +3811,7 @@ const TOWER_ART = (() => {
     c.fillText("▲ UPGRADE", x, 20 + (1 - k) * 10);
   }
 
-  const DRAW = { people, bolt, frost, cannon, arc, mine };
+  const DRAW = { people, bolt, frost, cannon, arc };
   return {
     // Draws a tower inside a 1×1 cell, with the existing upgrade flash.
     draw(c, type, level, st, glowScale, evo = -1) {
@@ -4295,7 +4198,7 @@ function buildIcons() {
     for (let level = 0; level < 3; level++) {
       ctx.setTransform(px, 0, 0, px, 0, 0); ctx.clearRect(0, 0, 1, 1);
       const t = { type, x: 0, y: 0, level, cd: 0, angle: -Math.PI / 2, icon: true };
-      (TOWERS[type].walkable ? drawMine : drawTower)(t, px / 150);
+      drawTower(t, px / 150);
       LEVEL_ICONS[type][level] = c.toDataURL();
     }
     ctx = saved;
@@ -4323,14 +4226,12 @@ function totalCost(type, level) {
   for (let i = 1; i <= level; i++) c += d.levels[i].cost;
   return c;
 }
-// Main damage number: HP removed per hit (per blast for mines)
+// Main damage number: HP removed per hit
 function power(type, level) { return stats({ type, level }).dmg; }
-const powerUnit = type => TOWERS[type].walkable ? "HP per blast" : "HP per hit";
-// Time between shots or mine triggers.
+// Time between shots.
 function speedText(type, level) {
   const st = stats({ type, level });
-  const seconds = Number(st.reload.toFixed(2));
-  return TOWERS[type].walkable ? `Rearm ${seconds}s` : `Reload ${seconds}s`;
+  return `Reload ${Number(st.reload.toFixed(2))}s`;
 }
 // Hits needed for the enemy's best counter tower (level 1) to destroy one enemy at wave n
 function hitsToKill(enemyType, n) {
@@ -4338,10 +4239,10 @@ function hitsToKill(enemyType, n) {
   const dmg = power(d.counter, 0) * (d.flying && t.airMul ? t.airMul : 1);
   return Math.max(1, Math.ceil(hpOf(enemyType, n) / dmg));
 }
-// "1 hit", "4 hits", "2 blasts"
+// "1 hit", "4 hits"
 function hitsLabel(enemyType, n) {
-  const h = hitsToKill(enemyType, n), blast = TOWERS[ENEMIES[enemyType].counter].walkable;
-  return `${h} ${blast ? "blast" : "hit"}${h === 1 ? "" : "s"}`;
+  const h = hitsToKill(enemyType, n);
+  return `${h} hit${h === 1 ? "" : "s"}`;
 }
 function targetsText(def) { return def.air && def.ground ? "Ground + Air" : def.air ? "Air only" : "Ground only"; }
 function targetIcons(def) {
@@ -4377,7 +4278,7 @@ function guideMenu(back = "main", page = 0) {
     return `<div class="guide">
       <div class="hd"><img src="${ICONS[type]}" alt=""><span class="t">${def.name}</span>${targetIcons(def)}</div>
       <div class="sub">${def.best}${def.airMul ? ` · ×${def.airMul} damage to flyers` : ""}</div>
-      <table><tr><th>Lvl</th><th>Cost</th><th>Damage</th><th>${def.walkable ? "Rearm" : "Reload"}</th></tr>${rows}</table>
+      <table><tr><th>Lvl</th><th>Cost</th><th>Damage</th><th>Reload</th></tr>${rows}</table>
     </div>`;
   });
   const summary = Object.entries(TOWERS).map(([type, def]) => `<tr>
@@ -4493,8 +4394,7 @@ function refreshBar() {
       const npw = power(t.type, t.level + 1);
       up = `Upgrade to <b>${def.levelNames[t.level + 1]}</b> for ${next.cost}◆: <b>${fmt(npw)} ${unit}</b> <span class="up">(+${fmt(npw - pw)})</span> · ${speedText(t.type, t.level + 1)}`;
     } else up = "Fully upgraded.";
-    hintEl.innerHTML = `Now: <b>${fmt(pw)} ${unit}</b>${def.airMul ? ` (${fmt(pw * def.airMul)} vs flyers)` : ""} · ${speedText(t.type, t.level)}` +
-      `${def.walkable ? "" : ` · range ${fmt(st.range)}`}<br>${up}`;
+    hintEl.innerHTML = `Now: <b>${fmt(pw)} ${unit}</b>${def.airMul ? ` (${fmt(pw * def.airMul)} vs flyers)` : ""} · ${speedText(t.type, t.level)} · range ${fmt(st.range)}<br>${up}`;
   } else {
     buildEl.style.display = "grid"; infoEl.style.display = "none";
     if (firstDeploymentHint() && !S.towers.length) {
@@ -4581,8 +4481,7 @@ function updateStartCard() {
     start.hidden = !preview;
     start.textContent = guided ? "Start Wave ▶" : "Start ▶";
     const nw = S.wave + 1;
-    if (nw > 1 && stageOf(nw) !== stageOf(nw - 1)) $("scTitle").textContent = `⚠ Wave ${nw}: ${ALIENS.stages[stageOf(nw)].title}`;
-    else $("scTitle").textContent = S.wave === 0 ? "Wave 1 preview" : `Wave ${S.wave} cleared! Wave ${nw} next`;
+    $("scTitle").textContent = S.wave === 0 ? "Wave 1 preview" : `Wave ${S.wave} cleared! Wave ${nw} next`;
     $("scCd").textContent = P.autoStart && S.wave > 0 ? `Auto-start in ${secs}s` : "";
     card.querySelector(".cd").style.display = P.autoStart && S.wave > 0 ? "" : "none";
   }
@@ -4639,7 +4538,7 @@ function enemyCard(type, wave, n, baby, live) {
   const d = ENEMIES[type], tw = TOWERS[d.counter];
   const full = baby ? babyHp(type, wave, baby) : hpOf(type, wave);
   const hits = Math.max(1, Math.ceil(full / (power(d.counter, 0) * (d.flying && tw.airMul ? tw.airMul : 1))));
-  const unit = tw.walkable ? "blast" : "hit", spd = d.speed < 1.1 ? "slow" : d.speed < 2 ? "normal" : "fast";
+  const unit = "hit", spd = d.speed < 1.1 ? "slow" : d.speed < 2 ? "normal" : "fast";
   let liveHtml = "";
   if (live) {
     const pct = Math.max(0, Math.min(100, 100 * live.hpLeft / (n * full)));
@@ -4701,7 +4600,7 @@ $("startPreview").onclick = () => {
   updateStartCard();
 };
 
-// Sum of tower damage if every tower is firing (mines: average over rearm time)
+// Sum of tower damage if every tower is firing
 function yourDps() {
   let ground = 0, air = 0;
   for (const t of S.towers) {
