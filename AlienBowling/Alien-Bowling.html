@@ -52,10 +52,16 @@ h2{margin:3px 0;font-size:1.55rem;letter-spacing:-.04em}.panel p{font-size:.88re
 .how b{color:var(--accent)}.how b.r{color:#ff8f9f}.how b.y{color:#ffd25d}
 .dots{display:flex;justify-content:center;gap:6px;margin:6px 0 8px}.dots i{width:7px;height:7px;border-radius:50%;background:#424464}.dots i.on{background:var(--accent)}
 /* boot splash: the animated title screen that plays while the page starts (same style as Alien Defense) */
-#splash{position:fixed;inset:0;z-index:40;background:radial-gradient(ellipse at 50% 18%,#2b1e4d,#0b0d22 74%);overflow:hidden}
+/* The splash is the outermost layer: during the intro it covers everything; afterwards it keeps
+   drawing behind the menu (like Alien Defense) until the first ball is rolled. */
+#splash{position:fixed;inset:0;z-index:60;background:radial-gradient(ellipse at 50% 18%,#2b1e4d,#0b0d22 74%);overflow:hidden}
+#splash.behind{pointer-events:none}
 #splashCv{position:absolute;inset:0;width:100%;height:100%;display:block}
 #splashSound{position:absolute;top:calc(12px + env(safe-area-inset-top));right:12px;z-index:2}
 #splashSkip{position:absolute;top:calc(12px + env(safe-area-inset-top));left:12px;z-index:2}
+/* while the splash is behind the menu, the menu sits above it and its own dim backdrop turns gentle
+   (the splash canvas is opaque, so without this the menu would be hidden underneath) */
+body.splashBehind .overlay,body.splashBehind .arcade-menu{z-index:70;background:rgba(5,5,16,.32)}
 .topRight{display:flex;align-items:center;gap:8px}#fsBtn{min-width:44px;padding:4px 8px}
 #fsSheet{position:fixed;inset:0;z-index:20;display:flex;align-items:flex-end;justify-content:center;background:#04071099;padding:12px}
 #fsSheet .box{width:100%;max-width:420px;background:#25233e;border:1px solid #6d658a;border-radius:16px;padding:16px 14px calc(14px + env(safe-area-inset-bottom))}
@@ -427,14 +433,14 @@ const WORLDS=[
   {name:"Earth",caption:"Saucer traffic",sky:"#16244a",ground:"#24536b",trim:"#a8ff91",event:"Saucer traffic",hint:"Time your roll between the saucers.",kind:"saucer",beat:2.5,unlock:0,stars:[90,135,175]},
 ];
 const STORAGE="alienArcade.bowling.v1", FINISH_Y=17.5, HALF_LANE=1.13, PIN_R=.153, BALL_R=.185;
-const BALL_SPEED=7.5, BALL_MASS=1.6, PIN_TIP_SPEED=1.32;
+const BALL_SPEED=7.5, BALL_MASS=1.6, PIN_TIP_SPEED=2.6, PIN_MASS=.5;
 // ---------- the ball rack: each ball rolls differently ----------
 // speed = how fast it rolls, mass = how hard it hits pins, hook = how much a hook bends it, wobble = how quickly the aim marker moves away from the starting line
 const BALLS=[
   {name:"Comet",desc:"All-rounder. Good at everything.",colors:["#eaffc7","#7db84f","#233f49"],speed:1,mass:1,hook:1,wobble:1,stats:[3,3,3,3]},
   {name:"Ice Moon",desc:"Light and steady. Easiest to aim.",colors:["#ffffff","#9fe8ff","#1a5a90"],speed:.88,mass:.8,hook:.7,wobble:.7,stats:[2,2,2,5]},
   {name:"Plasma",desc:"Bends like crazy on a hook.",colors:["#ffe0ff","#c77dff","#3a1460"],speed:1,mass:.95,hook:1.75,wobble:1.05,stats:[3,5,3,2]},
-  {name:"Meteor",desc:"Fast and heavy, but the aim jumps around.",colors:["#fff0c0","#ff8f5d","#5a1a10"],speed:1.24,mass:1.29,hook:.8,wobble:1.3,stats:[5,2,4,1]},
+  {name:"Meteor",desc:"Fast and heavy, but the aim jumps around.",colors:["#fff0c0","#ff8f5d","#5a1a10"],speed:1.24,mass:1.12,hook:.8,wobble:1.3,stats:[5,2,4,1]},
   {name:"Black Hole",desc:"Slow, but smashes everything it touches.",colors:["#c9b6ff","#3a2a6a","#05030c"],speed:.8,mass:1.78,hook:1.1,wobble:.9,stats:[1,3,5,3]},
 ];
 const BALL_KEY="alienArcade.bowling.ball";
@@ -478,7 +484,7 @@ try{
 }catch{}
 const laneRecords=WORLDS.map((_,w)=>LANES.map((_,l)=>validScore(storedLanes[w]?.[l],laneMax(l))));
 let worldIndex=0, laneIndex=0, frames=[], bankBonuses=[], frame=0, pins=[], ball=null, position=0, time=0, rollTime=0;
-let state="menu", resumeState="aim", last=0, carry=0, width=0,height=0,ratio=1, hitMessage="", hitCount=0;
+let state="menu", resumeState="aim", last=0, carry=0, width=0,height=0,ratio=1, hitMessage="", hitCount=0, downCount=0;
 let audioCtx,gesture=null,hook=0;
 const HOOK_START=7, HOOK_DISTANCE=7.12, MAX_HOOK=.44;
 const hookProgress=y=>clamp((y-HOOK_START)/HOOK_DISTANCE,0,1);
@@ -963,7 +969,7 @@ function start(i, l=0){
   worldIndex=i;laneIndex=l;frames=Array.from({length:10},()=>[]);bankBonuses=Array(10).fill(0);frame=0;time=0;position=0;hook=0;rack(true);ready();
 }
 function ready(){
-  state="aim";gesture=null;tauntT=.9;slideDirection=0;poked();ball=null;bubbles=[];hitMessage="";$("overlay").hidden=true;showControls(true);paintScore();setStatus(hint());
+  state="aim";gesture=null;tauntT=.9;slideDirection=0;poked();ball=null;bubbles=[];hitMessage="";splashEnd();$("overlay").hidden=true;showControls(true);paintScore();setStatus(hint());
 }
 function launch(curve=hook){
   if(state!=="aim")return;
@@ -971,13 +977,13 @@ function launch(curve=hook){
   moveHecklers();
   if(lane().kind==="moving")for(const pin of pins)pin.homeX=pin.x;
   const target=aim(), B=myBall(), sp=BALL_SPEED*B.speed;
-  ball={x:position,y:.52,vx:(target-position)*sp/13.6,vy:sp,spin:0,hook:curve*B.hook,hookVelocity:0,gutter:false,earlyGutter:false,touchedPin:false,scared:false,banked:false,dodged:slidingRack()||sidesteppingPins(),bumped:new Set()};
-  state="roll";rollTime=0;hitMessage="";hitCount=0;bubbles=[];showControls(true);
+  ball={x:position,y:.52,vx:(target-position)*sp/13.6,vy:sp,spin:0,hook:curve*B.hook,hookVelocity:0,gutter:false,earlyGutter:false,touchedPin:false,scared:false,banked:false,dodged:slidingRack()||sidesteppingPins(),bumped:new Set(),wobble:0};
+  state="roll";rollTime=0;hitMessage="";hitCount=0;downCount=0;bubbles=[];showControls(true);
   setStatus("Ball on the lane…");playSound(190,.26,"triangle");
 }
 function knock(p){
   if(p.down)return;
-  p.down=true;p.fall=0;p.act=null;p.spin=p.vx*2.2+(p.homeX<=0?-1:1)*3;hitCount++;
+  p.down=true;p.fall=0;p.act=null;p.spin=p.vx*2.2+(p.homeX<=0?-1:1)*3;downCount++;
   if(hitCount<=3&&Math.random()<.55)speak(p,nextLine(OUCH),1.4,"ouch");else if(hitCount<=6)voice(p.id,"ouch",1);
   if(hitCount<6)playSound(185+hitCount*45,.08,"triangle");
 }
@@ -991,8 +997,15 @@ function collide(a,b,ra,rb,ma,mb){
   if(toward<=0)return;
   const impact=toward*1.74/mass;
   a.vx-=impact*nx*mb;a.vy-=impact*ny*mb;b.vx+=impact*nx*ma;b.vy+=impact*ny*ma;
-  if(a!==ball&&Math.hypot(a.vx,a.vy)>PIN_TIP_SPEED)knock(a);
-  if(Math.hypot(b.vx,b.vy)>PIN_TIP_SPEED)knock(b);
+  // the ball bleeds speed every time it plows through an alien — a rack sweep drains momentum fast,
+  // so a straight-on hit can't bulldoze all ten like a bowling pin through a rack of pins would
+  if(a===ball)a.vx*=.94,a.vy*=.94;
+  // an alien only topples when it's shoved hard enough AND not lucky: a straight-on dead-center hit
+  // leaves aliens wobbling upright (they recover over the next few frames), so throwing straight
+  // down the middle is never a free strike — you need a pocket hit or a follow-up to sweep the rack
+  const topple=p=>{if(Math.hypot(p.vx,p.vy)>PIN_TIP_SPEED*(a===ball||b===ball?1:.85)&&Math.random()>.35)knock(p);};
+  if(a!==ball)topple(a);
+  if(b!==ball)topple(b);
 }
 const gravityWellX=()=>frame%2?-.68:.68;
 function update(dt){
@@ -1047,6 +1060,12 @@ function update(dt){
     }
   }
   if(ball.gutter)ball.x=Math.sign(ball.x)*1.27; // a gutter ball stays in its gutter
+  // a dead-center roll meets the headpin square-on and wobbles off its line; a slight angle threads
+  // the pocket — so the path you choose matters, and straight down the middle is the worst line
+  if(ball.touchedPin&&!ball.gutter){
+    ball.wobble=(ball.wobble||0)-dt;
+    if(ball.wobble<=0){ball.wobble=.05+Math.random()*.08;ball.vx+=(Math.random()-.5)*3;}
+  }
   for(const p of pins)if(!ball.gutter&&ball.y<FINISH_Y)collide(ball,p,BALL_R,PIN_R,BALL_MASS*myBall().mass,1);
   for(let i=0;i<pins.length;i++){
     const p=pins[i];
@@ -1057,8 +1076,9 @@ function update(dt){
     if(p.y>17.25){p.y=17.25;p.vy=0;p.vx*=.5;}
     if(p.y<13.6){p.y=13.6;p.vy=Math.abs(p.vy)*.3;}
     p.vx*=Math.exp(-dt*2.5);p.vy*=Math.exp(-dt*2.5);p.angle+=p.spin*dt;p.spin*=Math.exp(-dt*3);
-    if(!p.down&&(Math.abs(p.x-p.homeX)>.22||Math.abs(p.y-p.homeY)>.25))knock(p);
-    for(let j=i+1;j<pins.length;j++)collide(p,pins[j],PIN_R,PIN_R,1,1);
+    // a nudged alien can wobble back on its feet; only displacement with real motion topples it
+    if(!p.down&&(Math.abs(p.x-p.homeX)>.22||Math.abs(p.y-p.homeY)>.25)&&Math.hypot(p.vx,p.vy)>.8)knock(p);
+    for(let j=i+1;j<pins.length;j++)collide(p,pins[j],PIN_R,PIN_R,PIN_MASS,PIN_MASS);
   }
   const ballDone=ball.y>FINISH_Y||(rollTime>2&&Math.hypot(ball.vx,ball.vy)<.24);
   if(rollTime>3.65||(ballDone&&pins.every(p=>Math.hypot(p.vx,p.vy)<.23)))finishRoll();
@@ -1086,13 +1106,15 @@ function finishRoll(){
     const cleared=pins.every(p=>p.down);
     rolls().push(Number(cleared));
     rackAfterRoll=endAfterRoll=true;
-    hitMessage=cleared?"SPARE RESCUED!":hitCount?"Not quite cleared":"Missed the spare";
+    hitMessage=cleared?"SPARE RESCUED!":downCount?"Not quite cleared":"Missed the spare";
     setStatus(hitMessage);
     if(cleared)playSound(550,.27,"sine",820);
     state="settle";rollTime=0;paintScore();
     return;
   }
-  const r=rolls();r.push(hitCount);
+  // the score counts the aliens actually knocked over — a dead-straight ball plows through the headpin
+  // and wobbles away, leaving the rest standing, so a center throw can never strike on its own
+  const r=rolls();r.push(downCount);
   const sum=r[0]+(r[1]??0);
   if(frame<9){
     endAfterRoll=r[0]===10||r.length===2;rackAfterRoll=endAfterRoll;
@@ -1100,27 +1122,27 @@ function finishRoll(){
     endAfterRoll=r.length===3||(r.length===2&&r[0]!==10&&sum<10);
     rackAfterRoll=r.length===1&&r[0]===10||r.length===2&&((r[0]===10&&r[1]===10)||(r[0]!==10&&sum===10));
   }
-  const strike=hitCount===10, spare=r.length===2&&r[0]!==10&&sum===10;
+  const strike=downCount===10, spare=r.length===2&&r[0]!==10&&sum===10;
   const bankStrike=strike&&ball.banked;
   if(bankStrike)bankBonuses[frame]+=BANK_BONUS;
   const streak=strike?consecutiveStrikes():0;
   const callout=strike?strikeCallout(streak):"";
-  hitMessage=bankStrike?`${streak===1?"BANK STRIKE!":callout} +${BANK_BONUS}`:strike?callout:spare?"SPARE!":hitCount?`${hitCount} DOWN`:ball.earlyGutter?"GUTTER BALL":"MISS!";
+  hitMessage=bankStrike?`${streak===1?"BANK STRIKE!":callout} +${BANK_BONUS}`:strike?callout:spare?"SPARE!":downCount?`${downCount} DOWN`:ball.earlyGutter?"GUTTER BALL":"MISS!";
   setStatus(hitMessage);if(strike||spare)playSound(strike?630:500,.27,"sine",820);
   const up=pins.filter(p=>!p.down),downs=pins.filter(p=>p.down);
-  if(edition==="orbit"&&ball.earlyGutter&&!hitCount){
+  if(edition==="orbit"&&ball.earlyGutter&&!downCount){
     if(up.length)speak(pick(up),nextLine(GUTTER_LINES),2.8,"laugh");
-  }else if(!ball.earlyGutter||hitCount>0){
+  }else if(!ball.earlyGutter||downCount>0){
     bubbles=[];
     if(strike||spare){
       if(downs.length){
         const reaction=nextLine(ball.dodged?(strike?MOVING_STRIKE:MOVING_SPARE):(strike?STRIKE_LINES:SPARE_LINES));
         speak(pick(downs),streak>1?`${callout} ${reaction}`:reaction,2);
       }
-    }else if(hitCount===0)laughAt(ball.dodged?MOVING_MISS:MISS);
+    }else if(downCount===0)laughAt(ball.dodged?MOVING_MISS:MISS);
     else if(up.length&&ball.dodged)speak(pick(up),nextLine(MOVING_SURVIVOR),2);
     else if(up.length===1)speak(up[0],nextLine(LONE_PIN),2);
-    else if(up.length)speak(pick(up),nextLine(hitCount<=3?LIGHT_HIT:hitCount<=7?SOLID_HIT:CLOSE_HIT),2);
+    else if(up.length)speak(pick(up),nextLine(downCount<=3?LIGHT_HIT:downCount<=7?SOLID_HIT:CLOSE_HIT),2);
   }
   state="settle";rollTime=0;paintScore();
 }
@@ -1488,7 +1510,7 @@ document.addEventListener("click",e=>{
   if(button)act(button.dataset.act,Number(button.dataset.index));
 });
 document.addEventListener("keydown",e=>{
-  if(SPLASH.on){if(e.code==="Escape"||e.code==="Enter"||e.code==="Space"){$("splashSkip").click();e.preventDefault();}return;} // the splash has its own keys
+  if(SPLASH.mode==="boot"){if(e.code==="Escape"||e.code==="Enter"||e.code==="Space"){$("splashSkip").click();e.preventDefault();}return;} // the intro has its own keys
   poked();
   if(e.code==="Escape"){
     if(state==="pause")act("resume");else if(state==="setup")worldsMenu();else if(state==="help")act("helpBack");else pause();
@@ -1499,7 +1521,7 @@ document.addEventListener("keydown",e=>{
   if(!action)return;
   e.preventDefault();if(action!=="roll"||!e.repeat)act(action);
 });
-window.addEventListener("blur",()=>{if(!SPLASH.on)pause();});
+window.addEventListener("blur",()=>{if(SPLASH.mode!="boot")pause();});
 window.addEventListener("resize",resize);
 const compactBowling=matchMedia("(max-width: 600px), (pointer: coarse) and (max-width: 950px)");
 // ---------- boot splash: animated title screen with the same cartoon style and music as Alien Defense ----------
@@ -1598,7 +1620,9 @@ function splashBeat(track,now){
     track.step++;track.next+=step;
   }
 }
-const SPLASH={on:false,start:0,raf:0,track:{step:0,next:0},done:new Set(),st:{lv:null,lvT:-1,prev:0}};
+// mode: "boot" = full-screen intro; "behind" = keeps drawing (frozen scene) under the menu, like Defense;
+// "off" = gone for good once a game starts.
+const SPLASH={mode:"off",start:0,raf:0,track:{step:0,next:0},done:new Set(),st:{lv:null,lvT:-1,prev:0}};
 function splashSfx(name){
   if(SPLASH.done.has(name))return;
   SPLASH.done.add(name);
@@ -1629,11 +1653,13 @@ function splashBallArt(c,x,y,r,t){
   c.lineWidth=Math.max(1.5,r*.09);c.strokeStyle=INK;c.stroke();
   c.fillStyle="#25304b";for(let i=0;i<3;i++){const a=t*6+i*TAU/3;c.beginPath();c.arc(x+Math.cos(a)*r*.4,y+Math.sin(a)*r*.4,r*.14,0,TAU);c.fill();}
 }
-function drawSplashScene(c,t,W,H){
+function drawSplashScene(c,t,W,H,quiet){
   const p=Math.min(1,t/5),lv=clamp(Math.floor(p*4),0,3),L=SPLASH_LEVELS[lv];
+  const sfx=name=>{if(!quiet)splashSfx(name);}; // the menu backdrop draws silently
+  const once=(key,fn)=>{if(!quiet)splashOnce(key,fn);};
   // world swap: the old sky sinks away as the new one fades in, like Defense's fleet scene
   if(SPLASH.st.lv==null){SPLASH.st.lv=lv;SPLASH.st.prev=lv;SPLASH.st.lvT=t;}
-  if(lv!==SPLASH.st.lv){SPLASH.st.prev=SPLASH.st.lv;SPLASH.st.lv=lv;SPLASH.st.lvT=t;splashSfx("whoosh");splashSfx("boing");}
+  if(lv!==SPLASH.st.lv){SPLASH.st.prev=SPLASH.st.lv;SPLASH.st.lv=lv;SPLASH.st.lvT=t;sfx("whoosh");sfx("boing");}
   const swap=SPLASH.st.lvT<0?1:Math.min(1,(t-SPLASH.st.lvT)/.7);
   const skyFill=(cols,a)=>{const g=c.createLinearGradient(0,0,0,H);g.addColorStop(0,cols[0]);g.addColorStop(.6,cols[1]);g.addColorStop(1,cols[2]);c.globalAlpha=a;c.fillStyle=g;c.fillRect(0,0,W,H);c.globalAlpha=1;};
   skyFill(SPLASH_LEVELS[SPLASH.st.prev].sky,1);
@@ -1678,13 +1704,13 @@ function drawSplashScene(c,t,W,H){
     const k=beat/hitAt,bx=W*(-.06+k*.4),r=cs*.5;
     splashBallArt(c,bx,deck-r-k*Math.abs(Math.sin(t*8))*r*.2,r,t);
   }else{
-    splashOnce("hit"+lv,()=>splashSfx("crash"));
+    once("hit"+lv,()=>sfx("crash"));
     splashBurst(c,W*.38,deck-cs*1.2,cs*1.1,(beat-hitAt)/.38);
   }
   // title, world ribbon (pops in on each swap), loading bar with a bouncing alien
   const size=Math.min(W*.16,H*.075);
-  bounceWord(c,"ALIEN",W/2,H*.13,size,t,.15,["#ffe45d","#ff9a1f"],()=>splashSfx("plink"));
-  bounceWord(c,"BOWLING",W/2,H*.13+size*1.02,size*.92,t,.55,["#f2ffd0","#8fd44f"],()=>splashSfx("plink"));
+  bounceWord(c,"ALIEN",W/2,H*.13,size,t,.15,["#ffe45d","#ff9a1f"],()=>sfx("plink"));
+  bounceWord(c,"BOWLING",W/2,H*.13+size*1.02,size*.92,t,.55,["#f2ffd0","#8fd44f"],()=>sfx("plink"));
   const bs=easeOutBack(Math.min(1,swap<1?swap*1.4:1));
   c.save();c.translate(W/2,H*.13+size*1.95);c.scale(bs,bs);splashRibbon(c,0,0,Math.min(W*.62,330),Math.max(26,size*.42),L.name,L.banner);c.restore();
   if(p<1){
@@ -1692,39 +1718,53 @@ function drawSplashScene(c,t,W,H){
     splashBar(c,bx,by,bw,bh,p,t);
     // the runner rides just above the bar's leading edge, small enough to keep the % readable
     CHARS.draw(c,SPLASH_CHARS[lv],bx+bh*.4+(bw-bh*.8)*p,by-bh*.75-Math.abs(Math.sin(t*9))*6,bh*.95,t,0,0,0);
-    splashOnce("tk"+Math.floor(p*10),()=>splashSfx("tick"));
+    once("tk"+Math.floor(p*10),()=>sfx("tick"));
     splashText(c,SPLASH_TIPS[Math.floor(t/2.5)%SPLASH_TIPS.length],W/2,by+bh*1.75,Math.max(13,size*.22),["#ffffff","#d7dcff"],{outline:.2,max:W*.9});
   }else{ // loaded: STRIKE! burst over the finished bar
-    splashOnce("strike",()=>splashSfx("boing"));
+    once("strike",()=>sfx("boing"));
     const k=((t-5)%1.2)/1.2;
     splashBurst(c,W/2,H*.72,Math.min(W,H)*.12,k);
     splashText(c,"STRIKE!",W/2,H*.72,Math.min(W,H)*.07,["#f2ff92","#8fd44f"],{outline:.22});
   }
 }
 function splashFrame(now){
-  if(!SPLASH.on)return;
+  if(SPLASH.mode==="off")return;
   const cvs=$("splashCv"),d=Math.min(2,devicePixelRatio||1),W=innerWidth,H=innerHeight;
   if(cvs.width!==Math.round(W*d)||cvs.height!==Math.round(H*d)){cvs.width=Math.round(W*d);cvs.height=Math.round(H*d);}
   const c=cvs.getContext("2d");c.setTransform(d,0,0,d,0,0);
   const t=(now-SPLASH.start)/1000;
-  drawSplashScene(c,t,W,H);
+  if(SPLASH.mode==="behind"){
+    // Defense keeps the finished scene (t = 6) alive under the menu, quietly; redraw only on resize
+    const resized=cvs.width!==Math.round(W*d)||cvs.height!==Math.round(H*d);
+    if(resized||!SPLASH.settled){drawSplashScene(c,6,W,H,true);SPLASH.settled=true;}
+  }else{
+    drawSplashScene(c,t,W,H);
+    if(t>=SPLASH_DURATION||matchMedia("(prefers-reduced-motion: reduce)").matches)splashToMenu();
+  }
+  // Rocket Hop plays through the intro and keeps going while the menu sits on top of the scene
   if(audioCtx&&soundOn){
     if(!splashBus){try{splashBus=audioCtx.createGain();splashBus.gain.value=.5;splashBus.connect(audioCtx.destination);}catch{splashBus=null;}}
-    splashBeat(SPLASH.track,audioCtx.currentTime);
+    if(splashBus)splashBeat(SPLASH.track,audioCtx.currentTime);
   }
-  if(t>=SPLASH_DURATION||matchMedia("(prefers-reduced-motion: reduce)").matches)splashEnd(true);
   SPLASH.raf=requestAnimationFrame(splashFrame);
 }
 function splashStart(){
-  SPLASH.on=true;SPLASH.start=performance.now();SPLASH.done=new Set();SPLASH.track={step:0,next:0};
-  $("splash").hidden=false;
+  SPLASH.mode="boot";SPLASH.start=performance.now();SPLASH.done=new Set();SPLASH.track={step:0,next:0};SPLASH.settled=false;
+  $("splash").hidden=false;$("splash").classList.remove("behind");document.body.classList.remove("splashBehind");
+  cancelAnimationFrame(SPLASH.raf);
   SPLASH.raf=requestAnimationFrame(splashFrame);
 }
+// intro finished: the scene freezes behind the menu instead of vanishing, like Defense
+function splashToMenu(){
+  SPLASH.mode="behind";
+  $("splash").classList.add("behind");document.body.classList.add("splashBehind");
+}
+// a game is starting for real: the splash is done
 function splashEnd(){
-  SPLASH.on=false;$("splash").hidden=true;
+  SPLASH.mode="off";$("splash").hidden=true;document.body.classList.remove("splashBehind");
   cancelAnimationFrame(SPLASH.raf);
 }
-$("splashSkip").onclick=()=>splashEnd();
+$("splashSkip").onclick=()=>{if(SPLASH.mode==="boot")splashToMenu();};
 $("splashSound").onclick=()=>{enableSound();toggleSound();$("splashSound").textContent=soundLabel();showSound();};
 function deliveryRate(){
   // on compact screens the orbit ball rolls at 80% speed so the shot is easier to read

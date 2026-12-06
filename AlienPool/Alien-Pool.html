@@ -385,6 +385,13 @@ body.playing.cpu .ctl.mine { opacity: .35; pointer-events: none; }
 @media (max-width: 520px) { #panel .cues { grid-template-columns: 1fr; } }
 /* No holes in two-column button rows: an odd last button spans the row. */
 #panel.arcade-panel .actions > :last-child:nth-child(odd) { grid-column: 1 / -1; }
+/* ---- boot splash (same idea as Alien Defense / Alien Bowling) ---- */
+#splash { position: fixed; inset: 0; z-index: 40; background: radial-gradient(ellipse at 50% 18%, #1c2b4d, #0b0d22 74%); overflow: hidden; }
+#splash[hidden] { display: none; }
+#splashCv { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+#splashSkip { position: absolute; top: calc(12px + env(safe-area-inset-top)); left: 12px; z-index: 2; }
+#splashSound { position: absolute; top: calc(12px + env(safe-area-inset-top)); right: 12px; z-index: 2; }
+#splash :is(button) { font: 800 14px/1 system-ui, sans-serif; color: #eef0ff; background: #262841; border: 1px solid #575673; border-radius: 9px; min-height: 44px; padding: 8px 12px; cursor: pointer; }
 </style>
 </head>
 <body>
@@ -401,6 +408,11 @@ body.playing.cpu .ctl.mine { opacity: .35; pointer-events: none; }
 </div>
 <div class="ctl mine" id="power" aria-label="Power: drag down, release to shoot"><small>PULL<br>▼</small><div class="track"><div class="fill" id="powerFill"></div></div><b id="powerPct">0%</b></div>
 <section class="arcade-menu" id="overlay" aria-label="Game menu"><div class="arcade-panel" id="panel" style="--menu-accent:#8fe9dc"></div></section>
+<div id="splash" hidden>
+  <canvas id="splashCv" aria-hidden="true"></canvas>
+  <button id="splashSkip" type="button">Skip intro</button>
+  <button id="splashSound" type="button">🔇 Sound: Off</button>
+</div>
 <script src="../lib/three.min.js"></script>
 <script>
 "use strict";
@@ -1088,6 +1100,269 @@ const SFX = {
   foul() { blip(220, 0.18, 0.12, "square", 160); },
 };
 
+// ---------- boot splash: animated title screen in the same cartoon style and music as Alien Defense / Alien Bowling ----------
+const SPLASH_DURATION = 6.2;
+const clamp01 = x => x < 0 ? 0 : x > 1 ? 1 : x;
+const easeOutBack = x => 1 + 2.7 * Math.pow(x - 1, 3) + 1.7 * Math.pow(x - 1, 2);
+function easeOutBounce(x) { const n = 7.5625, d = 2.75; if (x < 1 / d) return n * x * x; if (x < 2 / d) return n * (x -= 1.5 / d) * x + .75; if (x < 2.5 / d) return n * (x -= 2.25 / d) * x + .9375; return n * (x -= 2.625 / d) * x + .984375; }
+const hash = k => { const v = Math.sin(k * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v); };
+const INK = "#160d2b", BUBBLE_FONT = '"Arial Rounded MT Bold","Trebuchet MS",system-ui,sans-serif';
+// one "room" per act: sky gradient, felt color for the table floor, banner color, rival pair, and the cue on display
+const SPLASH_LEVELS = [
+  { name: "TABLE 1 · THE BAR BOX", sky: ["#071531", "#0f3a55", "#1d7a63"], floor: "#11703f", banner: "#37e0a8", foes: ["blip", "jelly"], cue: CUES[2] },
+  { name: "TABLE 2 · HOME HALL", sky: ["#050b1e", "#122a5c", "#2e5fb0"], floor: "#17508f", banner: "#7ab8ff", foes: ["runner", "goo"], cue: CUES[0] },
+  { name: "TABLE 3 · TOURNAMENT", sky: ["#120826", "#33206b", "#6b4fc0"], floor: "#44308c", banner: "#c79bff", foes: ["chonk", "mother"], cue: CUES[1] },
+  { name: "TABLE 4 · CHAMPIONS", sky: ["#241505", "#5c3a12", "#b0821f"], floor: "#b8871f", banner: "#ffd25d", foes: ["mother", "blip"], cue: CUES[3] },
+];
+const SPLASH_TIPS = ["Hold Space and release to smash the break.", "Tap any ball to aim straight at it.", "Bottom spin pulls the cue ball back — top spin follows it through.", "In 9-ball, sink the 9 on a legal shot and you win, even on the break.", "Call shot: pick the ball, then the pocket. No luck, just nerve."];
+function splashText(c, str, x, y, size, col, opts = {}) { // bubbly outlined text, like the Defense title
+  c.save(); c.font = `${opts.weight || 900} ${size}px ${BUBBLE_FONT}`; c.textAlign = opts.align || "center"; c.textBaseline = "middle"; c.lineJoin = "round";
+  if (opts.max) { const w = c.measureText(str).width; if (w > opts.max) { const k = opts.max / w; c.translate(x, y); c.scale(k, k); x = 0; y = 0; } }
+  c.lineWidth = size * (opts.outline ?? .24); c.strokeStyle = INK; c.strokeText(str, x, y + size * .07); c.strokeText(str, x, y);
+  const g = c.createLinearGradient(0, y - size / 2, 0, y + size / 2); g.addColorStop(0, col[0]); g.addColorStop(1, col[1] || col[0]);
+  c.fillStyle = g; c.fillText(str, x, y); c.restore();
+}
+// letters drop in one by one, bounce, then keep wobbling; calls onLand(i) once per letter
+function bounceWord(c, word, cx, y, size, t, start, col, onLand) {
+  c.save(); c.font = `900 ${size}px ${BUBBLE_FONT}`; const sp = size * .04;
+  const widths = [...word].map(ch => c.measureText(ch).width + sp), total = widths.reduce((a, b) => a + b, 0); c.restore();
+  let x = cx - total / 2;
+  [...word].forEach((ch, i) => {
+    const lt = t - start - i * .07, w = widths[i];
+    if (lt > 0) {
+      const k = Math.min(1, lt / .55), drop = (1 - easeOutBounce(k)) * size * 2.2, sq = lt < .6 ? 1 + .18 * Math.sin(Math.min(1, lt / .6) * TAU * 1.5) * (1 - k) : 1;
+      if (lt >= .2 && onLand) onLand(i);
+      c.save(); c.translate(x + w / 2, y - drop + Math.sin(t * 3 + i * .8) * size * .03); c.rotate(Math.sin(t * 2 + i) * .04); c.scale(1 / sq, sq);
+      splashText(c, ch, 0, 0, size, col); c.restore();
+    }
+    x += w;
+  });
+}
+function splashRibbon(c, x, y, w, h, label, col) {
+  c.save(); c.lineJoin = "round"; c.lineWidth = h * .14; c.strokeStyle = INK;
+  for (const sg of [-1, 1]) { c.beginPath(); c.moveTo(x + sg * w / 2, y - h * .3); c.lineTo(x + sg * (w / 2 + h * .6), y - h * .3); c.lineTo(x + sg * (w / 2 + h * .4), y + h * .1); c.lineTo(x + sg * (w / 2 + h * .6), y + h * .5); c.lineTo(x + sg * w / 2, y + h * .5); c.closePath(); c.fillStyle = CHARS.shade(col, -.3); c.fill(); c.stroke(); }
+  c.beginPath(); c.roundRect(x - w / 2, y - h / 2, w, h, h * .2); c.fillStyle = col; c.fill(); c.stroke(); c.restore();
+  splashText(c, label, x, y, h * .6, ["#ffffff", "#ffe3ea"], { outline: .2, max: w - h * .4 });
+}
+function splashBar(c, x, y, w, h, p, t) {
+  c.beginPath(); c.roundRect(x, y + h * .15, w, h, h / 2); c.fillStyle = "rgba(0,0,0,0.35)"; c.fill();
+  c.beginPath(); c.roundRect(x, y, w, h, h / 2); c.fillStyle = INK; c.fill();
+  const ix = x + h * .16, iy = y + h * .16, iw = w - h * .32, ih = h * .68, fw = Math.max(ih, iw * p);
+  c.save(); c.beginPath(); c.roundRect(ix, iy, fw, ih, ih / 2); c.clip();
+  const g = c.createLinearGradient(0, iy, 0, iy + ih); g.addColorStop(0, "#ffe45d"); g.addColorStop(1, "#ff8a1f"); c.fillStyle = g; c.fillRect(ix, iy, fw, ih);
+  c.fillStyle = "rgba(255,255,255,0.22)"; for (let sx = ix - ih * 2 + ((t * 40) % (ih * 1.4)); sx < ix + fw; sx += ih * 1.4) { c.beginPath(); c.moveTo(sx, iy + ih); c.lineTo(sx + ih * .7, iy + ih); c.lineTo(sx + ih * 1.4, iy); c.lineTo(sx + ih * .7, iy); c.fill(); }
+  c.restore();
+  splashText(c, Math.round(p * 100) + "%", x + w / 2, y + h / 2, h * .62, ["#ffffff", "#e3e9ff"], { outline: .28 });
+}
+function splashStar(c, x, y, r, col) { c.beginPath(); for (let k = 0; k < 8; k++) { const a = k * TAU / 8 - TAU / 4, rr = k % 2 ? r * .4 : r; c.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); } c.closePath(); c.fillStyle = col; c.fill(); }
+// comic POW! star-burst; k = 0..1 age
+function splashBurst(c, x, y, r, k, label = "POW!") {
+  const s = easeOutBack(clamp01(k * 3)) * (1 - Math.max(0, k - .6) / .4);
+  if (s <= 0) return;
+  c.save(); c.translate(x, y); c.rotate(k * .6); c.scale(s, s);
+  splashStar(c, 0, 0, r, "#ffe45d"); c.lineWidth = r * .12; c.strokeStyle = INK; c.stroke();
+  splashStar(c, 0, 0, r * .58, "#ffffff");
+  c.restore();
+  splashText(c, label, x, y - r * .05, r * .5, ["#ff5d7a", "#c92a4f"], { outline: .2 });
+}
+function splashBallArt(c, x, y, r, id, t) { // numbered pool ball; stripes get a white band, 8/9 stay dark
+  const stripe = id > 8, base = id === 0 ? "#f4f1e6" : colorOf(id);
+  c.fillStyle = "rgba(0,0,0,0.3)"; c.beginPath(); c.ellipse(x, y + r * .85, r * .9, r * .25, 0, 0, TAU); c.fill();
+  c.save(); c.beginPath(); c.arc(x, y, r, 0, TAU); c.clip();
+  const g = c.createRadialGradient(x - r * .3, y - r * .35, r * .1, x, y, r * 1.1); g.addColorStop(0, "#ffffff"); g.addColorStop(.25, base); g.addColorStop(1, id === 0 ? "#c9c2ae" : CHARS.shade(base, -.45));
+  c.fillStyle = id === 0 || !stripe ? g : "#f4f1e6"; c.fillRect(x - r, y - r, r * 2, r * 2);
+  if (stripe && id !== 0) { const g2 = c.createLinearGradient(0, y - r * .62, 0, y + r * .62); g2.addColorStop(0, CHARS.shade(base, .25)); g2.addColorStop(.5, base); g2.addColorStop(1, CHARS.shade(base, -.35)); c.fillStyle = g2; c.fillRect(x - r, y - r * .62, r * 2, r * 1.24); }
+  c.restore();
+  c.lineWidth = Math.max(1.5, r * .09); c.strokeStyle = INK; c.beginPath(); c.arc(x, y, r, 0, TAU); c.stroke();
+  c.fillStyle = "rgba(255,255,255,0.55)"; c.beginPath(); c.ellipse(x - r * .35, y - r * .45, r * .28, r * .15, -.6, 0, TAU); c.fill();
+  if (id) { // number circle, counter-rotated so it stays readable as the ball rolls
+    c.save(); c.translate(x, y); c.rotate(Math.sin(t * 5) * .25);
+    c.fillStyle = "#f8f6ee"; c.beginPath(); c.arc(0, 0, r * .42, 0, TAU); c.fill();
+    splashText(c, String(id), 0, r * .02, r * .55, ["#10131f"], { outline: 0 });
+    c.restore();
+  }
+}
+function splashCueArt(c, x, y, len, ang, cue) { // cue stick lying at an angle, butt end down-right
+  c.save(); c.translate(x, y); c.rotate(ang);
+  c.fillStyle = "rgba(0,0,0,0.25)"; c.beginPath(); c.roundRect(-len * .02, len * .04, len, len * .07, len * .04); c.fill();
+  c.beginPath(); c.moveTo(0, -len * .017); c.lineTo(len * .72, -len * .03); c.lineTo(len * .72, len * .03); c.lineTo(0, len * .017); c.closePath(); c.fillStyle = cue.shaft; c.fill();
+  c.fillStyle = cue.body; c.fillRect(len * .72, -len * .03, len * .22, len * .06);
+  c.fillStyle = cue.wrap; c.fillRect(len * .8, -len * .03, len * .06, len * .06);
+  c.fillStyle = "#2b62d9"; c.beginPath(); c.roundRect(-len * .015, -len * .018, len * .05, len * .036, len * .012); c.fill();
+  c.lineWidth = Math.max(1, len * .008); c.strokeStyle = INK; c.strokeRect(0, -len * .03, len, len * .06);
+  c.restore();
+}
+// Rocket Hop: the same chiptune loop the other arcade splashes play, on a dedicated bus
+const ROCKET_HOP = { bpm: 126, lead: "sawtooth", bass: [43, null, 43, 50, null, 50, 47, null, 48, null, 48, 55, null, 55, 50, null, 43, null, 43, 50, null, 50, 47, null, 45, null, 47, null, 48, null, 50, null],
+  melody: [79, null, 83, null, 86, null, 83, 81, 79, null, null, 76, 78, null, 79, null, 81, null, 83, null, 86, null, 88, 86, 83, null, 81, null, 79, null, null, null], kick: [0, 8, 10, 16, 24, 26], snare: [4, 12, 20, 28], hat: 2 };
+const midiHz = note => 440 * Math.pow(2, (note - 69) / 12);
+let splashBus = null;
+function splashNote(type, f0, f1, dur, level, when) {
+  const o = actx.createOscillator(), g = actx.createGain();
+  o.type = type; o.frequency.setValueAtTime(f0, when);
+  if (f1 !== f0) o.frequency.exponentialRampToValueAtTime(f1, when + dur);
+  g.gain.setValueAtTime(.0001, when); g.gain.exponentialRampToValueAtTime(level, when + .012); g.gain.exponentialRampToValueAtTime(.0001, when + dur);
+  o.connect(g).connect(splashBus); o.start(when); o.stop(when + dur + .02);
+}
+function splashNoise(dur, level, when, f0, f1, filterType = "highpass") {
+  if (!splashBus.noise) { const buf = actx.createBuffer(1, Math.ceil(actx.sampleRate * .3), actx.sampleRate), d = buf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; splashBus.noise = buf; }
+  const src = actx.createBufferSource(); src.buffer = splashBus.noise;
+  const f = actx.createBiquadFilter(); f.type = filterType; f.frequency.setValueAtTime(f0, when); f.frequency.exponentialRampToValueAtTime(f1, when + dur);
+  const g = actx.createGain(); g.gain.setValueAtTime(level, when); g.gain.exponentialRampToValueAtTime(.0001, when + dur);
+  src.connect(f); f.connect(g); g.connect(splashBus); src.start(when); src.stop(when + dur + .02);
+}
+function splashBeat(track, now) {
+  if (!actx || !SAVE.sound || !splashBus) { track.next = now + 0.1; return; }
+  if (track.next < now) track.next = now + .05; // never queue up notes from a background tab
+  const { lead, bass, melody, kick, snare, hat } = ROCKET_HOP, step = 60 / ROCKET_HOP.bpm / 4;
+  while (track.next < now + .12) {
+    const k = track.step % bass.length;
+    if (bass[k] != null) splashNote("triangle", midiHz(bass[k]), midiHz(bass[k]), step * 1.8, .28, track.next);
+    if (melody[k] != null) { const f = midiHz(melody[k]); splashNote(lead, f, f, step * 1.5, .05, track.next); splashNote("sine", 2 * f, 2 * f, step, .03, track.next); }
+    if (kick.includes(k)) splashNote("sine", 150, 45, .18, .5, track.next);
+    if (snare.includes(k)) splashNoise(.12, .22, track.next, 1500, 1200);
+    if (k % hat === 0) splashNoise(.03, .08, track.next, 7000, 7000);
+    track.step++; track.next += step;
+  }
+}
+const SPLASH = { on: false, start: 0, raf: 0, track: { step: 0, next: 0 }, done: new Set(), st: { lv: null, lvT: -1, prev: 0 } };
+// one-shot splash sounds; built on the game's own tone/noise helpers so the mix matches
+function splashSfx(name) {
+  if (SPLASH.done.has(name)) return;
+  SPLASH.done.add(name);
+  if (document.hidden) return;
+  if (name === "crack") SFX.cue(6);
+  else if (name === "clack") { blip(2100 + Math.random() * 500, .04, .22, "sine"); noise(.05, .2, 3200, 1.6); }
+  else if (name === "pocket") SFX.pocket();
+  else if (name === "whoosh") blip(200, .3, .1, "sine", 640);
+  else if (name === "boing") blip(220, .2, .14, "triangle", 660);
+  else if (name === "plink") blip(880 + Math.random() * 220, .07, .1, "triangle", 1400);
+  else if (name === "tick") blip(1250, .04, .06, "square", 1100);
+}
+function splashOnce(key, fn) { if (!SPLASH.done.has(key)) { SPLASH.done.add(key); fn(); } }
+function drawSplashScene(c, t, W, H) {
+  const p = Math.min(1, t / 5), lv = Math.max(0, Math.min(3, Math.floor(p * 4))), L = SPLASH_LEVELS[lv];
+  // room swap: the old room slides down as the new one bounces up
+  if (SPLASH.st.lv == null) { SPLASH.st.lv = lv; SPLASH.st.prev = lv; SPLASH.st.lvT = t; }
+  if (lv !== SPLASH.st.lv) { SPLASH.st.prev = SPLASH.st.lv; SPLASH.st.lv = lv; SPLASH.st.lvT = t; splashSfx("whoosh"); splashSfx("boing"); }
+  const swap = SPLASH.st.lvT < 0 ? 1 : clamp01((t - SPLASH.st.lvT) / .7);
+  const skyFill = (room, a) => { const g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, room.sky[0]); g.addColorStop(.6, room.sky[1]); g.addColorStop(1, room.sky[2]); c.globalAlpha = a; c.fillStyle = g; c.fillRect(0, 0, W, H); c.globalAlpha = 1; };
+  skyFill(SPLASH_LEVELS[SPLASH.st.prev], 1);
+  if (swap < 1) skyFill(L, swap);
+  // stars: some twinkle as four-point sparkles
+  for (let i = 0; i < 40; i++) { const tw = .5 + .5 * Math.sin(t * 3 + i); c.globalAlpha = .35 + .6 * tw; c.fillStyle = "#fff6d8";
+    const x = hash(i) * W, y = hash(i + 50) * H * .7;
+    if (hash(i + 99) < .2) { const r = 2 + 2 * hash(i + 7); c.beginPath(); for (let k = 0; k < 8; k++) { const a = k * TAU / 4, rr = k % 2 ? r * .35 : r; c.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); } c.closePath(); c.fill(); }
+    else c.fillRect(x, y, 1.5, 1.5); }
+  c.globalAlpha = 1;
+  // hanging lamps, one per room; the current room's lamp glows warm
+  for (let k = 0; k < 4; k++) { const mx = W * (.16 + .227 * k), my = H * .065, on = k === lv;
+    c.strokeStyle = "#3a3f66"; c.lineWidth = 2; c.beginPath(); c.moveTo(mx, 0); c.lineTo(mx, my - H * .02); c.stroke();
+    if (on) { const gl = c.createRadialGradient(mx, my, 2, mx, my, H * .09); gl.addColorStop(0, "rgba(255,235,170,0.5)"); gl.addColorStop(1, "rgba(255,235,170,0)"); c.fillStyle = gl; c.beginPath(); c.arc(mx, my, H * .09, 0, TAU); c.fill(); }
+    c.beginPath(); c.moveTo(mx - W * .022, my); c.quadraticCurveTo(mx, my - H * .035, mx + W * .022, my); c.closePath();
+    c.fillStyle = on ? "#ffd25d" : CHARS.shade("#ffd25d", -.55); c.fill(); c.lineWidth = 2.5; c.strokeStyle = INK; c.stroke();
+    c.fillStyle = on ? "#fff2b8" : "#5a5648"; c.beginPath(); c.arc(mx, my + 3, 4, 0, TAU); c.fill(); }
+  // the floor: a wood-plank deck; the old floor sinks as the new one bounces up
+  const horizon = H * .66, R = Math.max(W * .9, H * .5), ex = W / 2, WOOD = "#5a3a20";
+  const ground = (off) => { const top = horizon + off, ey = top + R;
+    c.save(); c.beginPath(); c.arc(ex, ey, R, 0, TAU); c.clip();
+    c.fillStyle = WOOD; c.fillRect(ex - R, top, R * 2, R * 2);
+    c.fillStyle = "rgba(0,0,0,0.15)"; for (let k = -6; k <= 6; k++) { c.beginPath(); c.moveTo(ex + k * R * .18, top); c.lineTo(ex + k * R * .3, ey); c.lineTo(ex + k * R * .3 + R * .06, ey); c.lineTo(ex + k * R * .18 + R * .06, top); c.fill(); }
+    c.restore(); c.lineWidth = 7; c.strokeStyle = INK; c.beginPath(); c.arc(ex, ey, R, 0, TAU); c.stroke();
+    return top; };
+  if (swap < 1) ground(swap * H * .35);
+  const rise = swap < 1 ? (1 - easeOutBack(swap)) * H * .3 : 0, top = ground(rise);
+  // a huge pool table seen from above fills the floor: the current table's felt, diamond-sighted rails, six pockets
+  const tw = W * 1.14, th = Math.max(H * .14, Math.min(H * .28, H * .78 - top)), tx = W / 2 - tw / 2, ty = top + H * .02;
+  c.beginPath(); c.roundRect(tx, ty - th * .1, tw, th * 1.2, th * .18); c.fillStyle = "#6b4426"; c.fill(); c.lineWidth = 6; c.strokeStyle = INK; c.stroke();
+  c.beginPath(); c.roundRect(tx + tw * .04, ty, tw * .92, th, th * .1); c.fillStyle = CHARS.shade(L.floor, -.25); c.fill(); c.stroke();
+  const feltG = c.createLinearGradient(0, ty, 0, ty + th); feltG.addColorStop(0, CHARS.shade(L.floor, .12)); feltG.addColorStop(1, CHARS.shade(L.floor, -.18));
+  c.beginPath(); c.roundRect(tx + tw * .06, ty + th * .08, tw * .88, th * .84, th * .07); c.fillStyle = feltG; c.fill();
+  c.fillStyle = "rgba(255,255,255,0.07)"; c.beginPath(); c.ellipse(W / 2, ty + th * .35, tw * .3, th * .14, -.05, 0, TAU); c.fill();
+  // diamond sights on the rails
+  c.fillStyle = "#f2e6c8";
+  for (let k = 1; k < 8; k++) { if (k === 4) continue; const dx2 = tx + tw * .04 + (tw * .92) * k / 8;
+    c.beginPath(); c.arc(dx2, ty - th * .02, 3.2, 0, TAU); c.fill(); c.beginPath(); c.arc(dx2, ty + th * 1.02, 3.2, 0, TAU); c.fill(); }
+  const pr = th * .13;
+  for (const px of [tx + tw * .05, tx + tw / 2, tx + tw * .95]) for (const py of [ty + th * .02, ty + th * .98]) { c.beginPath(); c.arc(px, py, pr, 0, TAU); c.fillStyle = "#0a0a14"; c.fill(); }
+  // the two rivals watch from behind the far rail — nobody gets knocked over in pool; they just flinch and cheer
+  const beat = (p * 4) % 1, cs = Math.min(W, H) * .055, hitAt = .62, railY = ty - cs * .55, rackX = W / 2 + W * .17, cueX = W / 2 - W * .19;
+  const br = th * .12;
+  L.foes.forEach((id, i) => {
+    const x = W / 2 + (i === 0 ? -1 : 1) * W * .3;
+    // after the crack they hop with excitement (hit pose = wide-eyed flinch, then happy bounces)
+    const after = beat >= hitAt ? clamp01((beat - hitAt) / .25) : 0;
+    const hop = after >= 1 ? Math.abs(Math.sin(t * 8 + i)) * cs * .3 : 0;
+    CHARS.draw(c, id, x, railY - hop, cs, t + i, hop, beat > .45 && beat < hitAt ? Math.sin(t * 14 + i) * .08 : 0, beat > .5 && beat < hitAt ? .6 : 0);
+  });
+  if (beat < hitAt) { // the cue slides back, aiming at the racked balls
+    const k = beat / hitAt, pull = Math.sin(k * TAU / 2) * W * .05;
+    splashCueArt(c, cueX - pull, ty + th * .5, W * .17, Math.PI, L.cue);
+    // a triangle rack of numbered balls waiting at the far end
+    [[0, 0], [1, -1], [1, 1], [2, 0]].forEach(([row, off], i2) => splashBallArt(c, rackX + row * br * 1.9, ty + th * .5 + off * br * 1.1, br, i2 === 0 ? 0 : 1 + i2 * 3, t));
+  } else {
+    // the break: the cue ball rockets into the rack, then the numbered balls scatter across the felt
+    const k = clamp01((beat - hitAt) / (1 - hitAt));
+    const cx = cueX + (rackX - br * 2 - cueX) * Math.min(1, k * 2.2);
+    splashOnce("hit" + lv, () => { splashSfx("crack"); splashSfx("clack"); });
+    splashCueArt(c, cueX + W * .012, ty + th * .5, W * .17, Math.PI, L.cue);
+    splashBurst(c, rackX, ty + th * .5, cs * 1.15, (beat - hitAt - .24) / .38);
+    if (cx < rackX - br) splashBallArt(c, cx, ty + th * .5, br, 0, t); // the cue ball until it reaches the rack
+    // every racked ball flies out from the impact point, drifting apart and settling on the cloth
+    const sc = clamp01((k - .3) / .7);
+    [[1, 1, -1], [2, 1.3, -.5], [3, 1.3, .5], [4, 1, 1], [5, 2.4, -1.2], [6, 2.7, 0], [7, 2.4, 1.2], [9, 3.7, -.8], [11, 3.7, .8]].forEach(([id, dx, dz], n2) => {
+      const dist = easeOutBack(sc) * (W * .09 + hash(n2 + lv * 9) * W * .07), yDrift = dz * dist * .5;
+      const bx = rackX + dx * dist * .8, by = ty + th * .5 + yDrift + Math.sin(sc * TAU + n2) * th * .08 * (1 - sc);
+      splashBallArt(c, bx, by, br, id, t * 2 + n2);
+    });
+    if (k >= 1) splashOnce("pot" + lv, () => splashSfx("pocket"));
+  }
+  // title, room ribbon (pops in on each swap), loading bar with a bouncing alien
+  const size = Math.min(W * .16, H * .075);
+  bounceWord(c, "ALIEN", W / 2, H * .13, size, t, .15, ["#ffe45d", "#ff9a1f"], () => splashSfx("plink"));
+  bounceWord(c, "POOL", W / 2, H * .13 + size * 1.02, size * .92, t, .55, ["#d0fff2", "#37c9a8"], () => splashSfx("plink"));
+  const bs = easeOutBack(Math.min(1, swap < 1 ? swap * 1.4 : 1));
+  c.save(); c.translate(W / 2, H * .13 + size * 1.95); c.scale(bs, bs); splashRibbon(c, 0, 0, Math.min(W * .62, 330), Math.max(26, size * .42), L.name, L.banner); c.restore();
+  if (p < 1) {
+    const bw = Math.min(W * .82, 440), bh = Math.max(30, H * .045), bx = (W - bw) / 2, by = H * .84;
+    splashBar(c, bx, by, bw, bh, p, t);
+    // the runner rides just above the bar's leading edge, small enough to keep the % readable
+    CHARS.draw(c, ["blip", "runner", "goo", "jelly"][lv], bx + bh * .4 + (bw - bh * .8) * p, by - bh * .75 - Math.abs(Math.sin(t * 9)) * 6, bh * .95, t, 0, 0, 0);
+    splashOnce("tk" + Math.floor(p * 10), () => splashSfx("tick"));
+    splashText(c, SPLASH_TIPS[Math.floor(t / 2.5) % SPLASH_TIPS.length], W / 2, by + bh * 1.75, Math.max(13, size * .22), ["#ffffff", "#d7dcff"], { outline: .2, max: W * .9 });
+  } else { // loaded: BREAK! burst over the finished bar
+    splashOnce("brk", () => splashSfx("boing"));
+    const k = ((t - 5) % 1.2) / 1.2;
+    splashBurst(c, W / 2, H * .72, Math.min(W, H) * .12, k, "BREAK!");
+    splashText(c, "BREAK!", W / 2, H * .72, Math.min(W, H) * .07, ["#f2ff92", "#8fd44f"], { outline: .22 });
+  }
+}
+function splashFrame(now) {
+  if (!SPLASH.on) return;
+  const cvs = $("splashCv"), d = Math.min(2, devicePixelRatio || 1), W = innerWidth, H = innerHeight;
+  if (cvs.width !== Math.round(W * d) || cvs.height !== Math.round(H * d)) { cvs.width = Math.round(W * d); cvs.height = Math.round(H * d); }
+  const c = cvs.getContext("2d"); c.setTransform(d, 0, 0, d, 0, 0);
+  const t = (now - SPLASH.start) / 1000;
+  drawSplashScene(c, t, W, H);
+  if (actx && SAVE.sound) {
+    if (!splashBus) { try { splashBus = actx.createGain(); splashBus.gain.value = .5; splashBus.connect(actx.destination); } catch { splashBus = null; } }
+    if (splashBus) splashBeat(SPLASH.track, actx.currentTime);
+  }
+  if (t >= SPLASH_DURATION || matchMedia("(prefers-reduced-motion: reduce)").matches) splashEnd();
+  SPLASH.raf = requestAnimationFrame(splashFrame);
+}
+function splashStart() {
+  SPLASH.on = true; SPLASH.start = performance.now(); SPLASH.done = new Set(); SPLASH.track = { step: 0, next: 0 };
+  $("splash").hidden = false;
+  SPLASH.raf = requestAnimationFrame(splashFrame);
+}
+function splashEnd() {
+  SPLASH.on = false; $("splash").hidden = true;
+  cancelAnimationFrame(SPLASH.raf);
+}
+$("splashSkip").onclick = () => splashEnd();
+$("splashSound").onclick = () => { SAVE.sound = !SAVE.sound; persist(); $("splashSound").textContent = `🔊 Sound: ${SAVE.sound ? "On" : "Off"}`; audio(); };
+
 // ===================== RENDERER / SCENE =====================
 const canvas = $("view");
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
@@ -1747,6 +2022,7 @@ $("viewBtn").addEventListener("click", () => { viewMode = viewMode === "top" ? "
 // Keyboard.
 let spaceHeld = false;
 window.addEventListener("keydown", e => {
+  if (SPLASH.on) { if (e.key === "Escape" || e.key === "Enter" || e.key === " ") { e.preventDefault(); splashEnd(); } return; } // the splash has its own keys
   if (phase === "menu" || !game) return;
   if (e.key === "Escape" || e.key === "p") { if (phase === "paused" && histReturn) leaveHistory(); else if (phase === "paused" && !helpReturn) resume(); else if (phase !== "paused") pauseMenu(); return; }
   if (phase !== "aim") return;
@@ -2158,6 +2434,12 @@ balls = makeRack(T);
 syncBalls(0);
 mainMenu();
 requestAnimationFrame(frame);
+// The menu renders right away; the animated splash plays every time the file loads,
+// kicked off by the page's load event once everything is ready.
+$("splashSound").textContent = `🔊 Sound: ${SAVE.sound ? "On" : "Off"}`;
+const startIntro = () => splashStart();
+if (document.readyState === "complete") startIntro();
+else addEventListener("load", startIntro, { once: true });
 </script>
 </body>
 </html>
