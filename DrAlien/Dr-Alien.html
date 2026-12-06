@@ -141,6 +141,14 @@
   #surprise canvas { width: min(100vw, calc(100dvh * 16 / 9)); aspect-ratio: 16 / 9; display: block; }
   #surprise-skip { position: absolute; right: max(14px, env(safe-area-inset-right)); bottom: max(14px, env(safe-area-inset-bottom));
     padding: 8px 16px; border: 1px solid #3d5a92; border-radius: 10px; background: #16264acc; color: var(--ink); font: 700 14px system-ui, sans-serif; }
+  /* Boot intro: animated title screen on every load (same idea as Alien Defense, Bowling and Pool). */
+  #splash { position: fixed; inset: 0; z-index: 60; background: #070b16; overflow: hidden; touch-action: none; transition: opacity .45s ease; }
+  #splash[hidden] { display: none; }
+  #splash.leaving { opacity: 0; pointer-events: none; }
+  #splash-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  #splash-skip, #splash-sound { position: absolute; top: max(12px, env(safe-area-inset-top)); z-index: 1; background: #16264acc; border-color: #3d5a92; }
+  #splash-skip { left: max(12px, env(safe-area-inset-left)); }
+  #splash-sound { right: max(12px, env(safe-area-inset-right)); }
   .overlay[hidden] { display: none; }
   button, select {
     min-height: 38px; padding: 7px 10px; border-radius: 8px; border: 1px solid #42537b;
@@ -591,6 +599,11 @@
     </section>
   </div>
 </main>
+<div id="splash">
+  <canvas id="splash-canvas" aria-hidden="true"></canvas>
+  <button id="splash-skip" type="button">Skip intro</button>
+  <button id="splash-sound" type="button">🔇 Sound: Off</button>
+</div>
 <div id="surprise" role="dialog" aria-label="Surprise: bonus levels unlocked" hidden>
   <canvas id="surprise-canvas" width="640" height="360"></canvas>
   <button id="surprise-skip" type="button">Skip ▸</button>
@@ -1746,9 +1759,352 @@ const surpriseVideo = (() => {
   return { play };
 })();
 
+// ---------- Boot intro: "Code Spore" ----------
+// Plays on every load, like the Alien Defense, Bowling and Pool intros. The title bounces in while Dr. Hive Queen
+// lobs a capsule into each specimen jar (Rose, Gold, Cyan). Every capsule lands on the heart monitor's spike, the
+// heart rate calms down jar by jar, and the lab ends up CURED.
+const introSplash = (() => {
+  const DUR = 6.2, HIT = 0.55, BEAT = 1.25;
+  const root = byId("splash"), canvas = byId("splash-canvas"), skipBtn = byId("splash-skip"), soundBtn = byId("splash-sound");
+  const INK = "#0a0f22", FONT = '"Arial Rounded MT Bold","Trebuchet MS",system-ui,sans-serif';
+  const RED = "#ff5d7a", GOLD = "#ffd25d", CYAN = "#4fd1ff", MINT = "#5dff9b";
+  const JARS = [{ id: "mother", col: RED, mark: "●" }, { id: "runner", col: GOLD, mark: "▲" }, { id: "jelly", col: CYAN, mark: "◆" }];
+  const BEATS = [
+    { label: "ROSE SPORE ●", col: RED, line: "Spores in my lab?!", bpm: 142 },
+    { label: "GOLD SPORE ▲", col: GOLD, line: "One capsule, coming up!", bpm: 118 },
+    { label: "CYAN SPORE ◆", col: CYAN, line: "Hold still, patient!", bpm: 96 },
+    { label: "LAB SECURE", col: MINT, line: "Clean bill of health!", bpm: 72 },
+  ];
+  const TIPS = ["Line up four of one color in a row or column.", "Tap to rotate. Swipe to move. Swipe down to drop.",
+    "Falling halves can chain into another clear.", "Clear every spore to finish the level.", "Beat level 20 for a surprise…"];
+  const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
+  const hash = k => { const v = Math.sin(k * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v); };
+  const easeOutBack = x => 1 + 2.7 * (x - 1) ** 3 + 1.7 * (x - 1) ** 2;
+  function easeOutBounce(x) {
+    const n = 7.5625, d = 2.75;
+    if (x < 1 / d) return n * x * x;
+    if (x < 2 / d) return n * (x -= 1.5 / d) * x + 0.75;
+    if (x < 2.5 / d) return n * (x -= 2.25 / d) * x + 0.9375;
+    return n * (x -= 2.625 / d) * x + 0.984375;
+  }
+  let mode = "off", t0 = 0, raf = 0, fired = new Set(), lastBeat = -1, beatT = 0, lastMusic = "pulse";
+
+  // ----- sound: uses the game's own tone() so the Settings checkbox and music menu still apply -----
+  const effectsOn = () => byId("effects").checked && audioContext?.state === "running";
+  const soundOn = () => audioContext?.state === "running" && (byId("effects").checked || music.value !== "off");
+  function sfx(key, play) { if (fired.has(key)) return; fired.add(key); if (!document.hidden && effectsOn()) play(); }
+  const SFX = {
+    plink: i => tone(74 + (i % 5) * 3, 0, 0.07, 0.03, "triangle"),
+    whoosh: () => [55, 60, 64, 67, 72].forEach((n, i) => tone(n, i * 0.03, 0.08, 0.022, "sine")),
+    zap: () => [88, 83, 79, 72, 67].forEach((n, i) => tone(n, i * 0.028, 0.07, 0.035, "square")),
+    beep: () => tone(93, 0, 0.12, 0.045, "sine"),
+    cured: () => { [72, 76, 79, 84].forEach((n, i) => tone(n, i * 0.09, 0.24, 0.05, "triangle")); tone(88, 0.42, 0.5, 0.04, "sine"); },
+  };
+  const soundLabel = () => soundOn() ? "🔊 Sound: On" : "🔇 Sound: Off";
+  function refreshSound() { const s = soundLabel(); if (soundBtn.textContent !== s) soundBtn.textContent = s; }
+  soundBtn.addEventListener("click", () => {
+    const effects = byId("effects");
+    const set = (el, prop, v) => { if (el[prop] !== v) { el[prop] = v; el.dispatchEvent(new Event("change")); } };
+    if (soundOn()) {
+      if (music.value !== "off") lastMusic = music.value;
+      set(effects, "checked", false); set(music, "value", "off");
+    } else {
+      set(effects, "checked", true);
+      if (music.value === "off") set(music, "value", lastMusic);
+      unlockAudio();
+    }
+    refreshSound();
+  });
+
+  // ----- drawing helpers (bubbly outlined text, as in the other Alien Arcade intros) -----
+  function txt(c, str, x, y, size, col, opts = {}) {
+    c.save(); c.font = `${opts.weight || 900} ${size}px ${FONT}`; c.textAlign = opts.align || "center"; c.textBaseline = "middle"; c.lineJoin = "round";
+    if (opts.max) { const w = c.measureText(str).width; if (w > opts.max) { const k = opts.max / w; c.translate(x, y); c.scale(k, k); x = 0; y = 0; } }
+    c.lineWidth = size * (opts.outline ?? 0.24); c.strokeStyle = INK; c.strokeText(str, x, y + size * 0.07); c.strokeText(str, x, y);
+    const g = c.createLinearGradient(0, y - size / 2, 0, y + size / 2); g.addColorStop(0, col[0]); g.addColorStop(1, col[1] || col[0]);
+    c.fillStyle = g; c.fillText(str, x, y); c.restore();
+  }
+  // letters drop in one by one, bounce, then keep wobbling; onLand(i) fires once per letter
+  function bounceWord(c, word, cx, y, size, t, start, col, onLand) {
+    c.save(); c.font = `900 ${size}px ${FONT}`; const sp = size * 0.04;
+    const widths = [...word].map(ch => c.measureText(ch).width + sp), total = widths.reduce((a, b) => a + b, 0); c.restore();
+    let x = cx - total / 2;
+    [...word].forEach((ch, i) => {
+      const lt = t - start - i * 0.07, w = widths[i];
+      if (lt > 0) {
+        const k = Math.min(1, lt / 0.55), drop = (1 - easeOutBounce(k)) * size * 2.2;
+        const sq = lt < 0.6 ? 1 + 0.18 * Math.sin(Math.min(1, lt / 0.6) * Math.PI * 3) * (1 - k) : 1;
+        if (lt >= 0.2 && onLand) onLand(i);
+        c.save(); c.translate(x + w / 2, y - drop + Math.sin(t * 3 + i * 0.8) * size * 0.03); c.rotate(Math.sin(t * 2 + i) * 0.04); c.scale(1 / sq, sq);
+        txt(c, ch, 0, 0, size, col); c.restore();
+      }
+      x += w;
+    });
+  }
+  function ribbon(c, x, y, w, h, label, col) {
+    c.save(); c.lineJoin = "round"; c.lineWidth = h * 0.14; c.strokeStyle = INK;
+    for (const sg of [-1, 1]) {
+      c.beginPath(); c.moveTo(x + sg * w / 2, y - h * 0.3); c.lineTo(x + sg * (w / 2 + h * 0.6), y - h * 0.3); c.lineTo(x + sg * (w / 2 + h * 0.4), y + h * 0.1);
+      c.lineTo(x + sg * (w / 2 + h * 0.6), y + h * 0.5); c.lineTo(x + sg * w / 2, y + h * 0.5); c.closePath(); c.fillStyle = shade(col, -0.35); c.fill(); c.stroke();
+    }
+    c.beginPath(); c.roundRect(x - w / 2, y - h / 2, w, h, h * 0.2); c.fillStyle = col; c.fill(); c.stroke(); c.restore();
+    txt(c, label, x, y, h * 0.6, ["#ffffff", "#eef3ff"], { outline: 0.22, max: w - h * 0.4 });
+  }
+  function starPath(c, x, y, r, n = 8, inner = 0.45) {
+    c.beginPath();
+    for (let k = 0; k < n * 2; k++) { const a = k * Math.PI / n - Math.PI / 2, rr = k % 2 ? r * inner : r; c.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); }
+    c.closePath();
+  }
+  function sparkle(c, x, y, r) { starPath(c, x, y, r, 4, 0.3); c.fillStyle = "#fff6d8"; c.fill(); }
+  // comic star-burst with a word in it; k = 0..1 age
+  function burst(c, x, y, r, k, word, col) {
+    const s = easeOutBack(Math.min(1, k * 3)) * (1 - Math.max(0, k - 0.6) / 0.4);
+    if (s <= 0) return;
+    c.save(); c.translate(x, y); c.rotate(k * 0.6); c.scale(s, s);
+    starPath(c, 0, 0, r); c.fillStyle = col; c.fill(); c.lineWidth = r * 0.12; c.lineJoin = "round"; c.strokeStyle = INK; c.stroke();
+    starPath(c, 0, 0, r * 0.6); c.fillStyle = "#ffffff"; c.fill(); c.restore();
+    if (word) { c.save(); c.translate(x, y); c.scale(s, s); txt(c, word, 0, 0, r * 0.42, ["#ffffff", shade(col, 0.2)], { outline: 0.24 }); c.restore(); }
+  }
+  // a game capsule: two colored halves
+  function pill(c, x, y, r, rot, a, b) {
+    c.save(); c.translate(x, y); c.rotate(rot);
+    c.lineWidth = r * 0.3; c.strokeStyle = INK; c.beginPath(); c.roundRect(-2 * r, -r, 4 * r, 2 * r, r); c.stroke();
+    c.fillStyle = a; c.beginPath(); c.roundRect(-2 * r, -r, 2 * r, 2 * r, [r, 0, 0, r]); c.fill();
+    c.fillStyle = b; c.beginPath(); c.roundRect(0, -r, 2 * r, 2 * r, [0, r, r, 0]); c.fill();
+    c.fillStyle = "rgba(255,255,255,0.4)"; c.beginPath(); c.ellipse(-r * 0.7, -r * 0.45, r * 0.9, r * 0.22, 0, 0, TAU); c.fill();
+    c.restore();
+  }
+  function speech(c, x, y, str, size, alpha, W) {
+    if (alpha <= 0) return;
+    c.save(); c.globalAlpha = clamp(alpha); c.font = `800 ${size}px ${FONT}`;
+    const pad = size * 0.6, h = size * 1.8;
+    let w = c.measureText(str).width + pad * 2;
+    const k = Math.min(1, (W - x - 8) / w); // shrink to fit narrow screens
+    c.translate(x, y); c.scale(k, k);
+    c.lineWidth = Math.max(2, size * 0.14); c.lineJoin = "round"; c.strokeStyle = INK; c.fillStyle = "#f4f7ff";
+    c.beginPath(); c.roundRect(0, -h, w, h, h * 0.4); c.moveTo(size * 0.9, -1); c.lineTo(size * 0.4, size * 0.7); c.lineTo(size * 1.8, -1);
+    c.fill(); c.stroke();
+    c.fillStyle = "#f4f7ff"; c.fillRect(size * 0.9, -h * 0.2, size * 0.85, h * 0.2 - 0.5); // hide the seam under the tail
+    c.fillStyle = "#121a33"; c.textBaseline = "middle"; c.fillText(str, pad, -h / 2 + 1);
+    c.restore();
+  }
+
+  // ----- scene pieces -----
+  function background(c, W, H, t, glow) {
+    const g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, "#1b2751"); g.addColorStop(0.65, "#0c1430"); g.addColorStop(1, "#070b16");
+    c.fillStyle = g; c.fillRect(0, 0, W, H);
+    const step = Math.max(28, Math.min(W, H) * 0.07);
+    c.strokeStyle = "rgba(79,209,255,0.06)"; c.lineWidth = 1;
+    for (let x = step / 2; x < W; x += step) { c.beginPath(); c.moveTo(x, 0); c.lineTo(x, H); c.stroke(); }
+    for (let y = step / 2; y < H; y += step) { c.beginPath(); c.moveTo(0, y); c.lineTo(W, y); c.stroke(); }
+    if (glow) { // the target jar's color washes the wall behind it
+      const r = Math.min(W, H) * 0.42, gg = c.createRadialGradient(glow.x, glow.y, 0, glow.x, glow.y, r);
+      gg.addColorStop(0, glow.col + "30"); gg.addColorStop(1, glow.col + "00"); c.fillStyle = gg; c.fillRect(glow.x - r, glow.y - r, 2 * r, 2 * r);
+    }
+    for (let i = 0; i < 26; i++) { // lab bubbles drifting up the wall
+      const sp = 18 + hash(i + 3) * 40, r = 1.5 + hash(i + 11) * 4, x = hash(i) * W + Math.sin(t * 1.5 + i) * 6;
+      const y = H - ((hash(i + 40) * H + t * sp) % (H + 20));
+      c.globalAlpha = 0.15 + 0.25 * hash(i + 7); c.strokeStyle = "#9fe6ff"; c.lineWidth = 1.2; c.beginPath(); c.arc(x, y, r, 0, TAU); c.stroke();
+    }
+    c.globalAlpha = 1;
+  }
+  const G = (x, w) => Math.exp(-((x / w) ** 2));
+  const ecg = u => { const d = u - HIT; return 0.15 * G(d + 0.12, 0.02) - 0.2 * G(d + 0.018, 0.008) + G(d, 0.009) - 0.35 * G(d - 0.02, 0.009) + 0.25 * G(d - 0.12, 0.03); };
+  function monitor(c, x, y, w, h, b, beat) {
+    c.beginPath(); c.roundRect(x - 5, y - 5, w + 10, h + 10, 10); c.fillStyle = "#22345e"; c.fill(); c.lineWidth = 3; c.strokeStyle = INK; c.stroke();
+    c.save(); c.beginPath(); c.roundRect(x, y, w, h, 7); c.fillStyle = "#03101a"; c.fill(); c.clip();
+    c.strokeStyle = "rgba(93,255,155,0.08)"; c.lineWidth = 1;
+    for (let gx = x; gx < x + w; gx += h / 4) { c.beginPath(); c.moveTo(gx, y); c.lineTo(gx, y + h); c.stroke(); }
+    for (let gy = y; gy < y + h; gy += h / 4) { c.beginPath(); c.moveTo(x, gy); c.lineTo(x + w, gy); c.stroke(); }
+    const mid = y + h * 0.66, amp = h * 0.5, N = 120, pt = u => [x + u * w, mid - ecg(u) * amp];
+    c.lineWidth = Math.max(1.5, h * 0.035); c.lineJoin = "round"; c.strokeStyle = beat.col;
+    c.globalAlpha = 0.25; c.beginPath(); // last sweep, fading ahead of the head
+    for (let k = Math.ceil((b + 0.05) * N); k <= N; k++) { const [px, py] = pt(k / N); k === Math.ceil((b + 0.05) * N) ? c.moveTo(px, py) : c.lineTo(px, py); }
+    c.stroke(); c.globalAlpha = 1;
+    c.shadowColor = beat.col; c.shadowBlur = h * 0.15; c.beginPath();
+    for (let k = 0; k <= Math.floor(b * N); k++) { const [px, py] = pt(k / N); k ? c.lineTo(px, py) : c.moveTo(px, py); }
+    c.stroke();
+    const [hx, hy] = pt(b); c.fillStyle = "#ffffff"; c.beginPath(); c.arc(hx, hy, Math.max(2, h * 0.05), 0, TAU); c.fill();
+    c.shadowBlur = 0; c.restore();
+    const ls = Math.max(9, h * 0.2);
+    txt(c, "VITALS", x + h * 0.15, y + ls * 0.9, ls, ["#7fa0c8"], { align: "left", outline: 0, weight: 800 });
+    const pulse = 1 + 0.25 * Math.max(0, 1 - Math.abs(b - HIT) / 0.06);
+    txt(c, `♥ ${beat.bpm}`, x + w - h * 0.15, y + ls * 0.9, ls * pulse, [beat.col], { align: "right", outline: 0, weight: 900 });
+  }
+  function counter(c, W, H, deck) {
+    c.fillStyle = "#0e1838"; c.fillRect(0, deck, W, H - deck);
+    c.fillStyle = "#1a2a55"; c.fillRect(0, deck, W, Math.max(6, H * 0.018));
+    c.globalAlpha = 0.6; c.fillStyle = CYAN; c.fillRect(0, deck, W, 2); c.globalAlpha = 1;
+    const pw = Math.max(90, W / 6); c.strokeStyle = "rgba(79,209,255,0.12)"; c.lineWidth = 2;
+    for (let x = -pw * 0.3; x < W; x += pw) { c.beginPath(); c.roundRect(x + 6, deck + H * 0.04, pw - 12, H, 8); c.stroke(); }
+  }
+  function jar(c, x, deck, cs, t, i, state, k) { // state: idle | panic | zap | clear
+    const J = JARS[i], jw = cs * 2.3, jh = cs * 2.9, top = deck - jh, clear = state === "clear", rad = cs * 0.45;
+    c.fillStyle = "rgba(0,0,0,0.35)"; c.beginPath(); c.ellipse(x, deck + cs * 0.15, jw * 0.62, cs * 0.18, 0, 0, TAU); c.fill();
+    c.save(); c.beginPath(); c.roundRect(x - jw / 2, top, jw, jh, rad); c.clip();
+    c.fillStyle = "rgba(8,16,38,0.9)"; c.fillRect(x - jw / 2, top, jw, jh);
+    const level = top + jh * 0.26 + Math.sin(t * 2 + i) * cs * 0.05;
+    c.globalAlpha = 0.3; c.fillStyle = clear ? MINT : J.col; c.fillRect(x - jw / 2, level, jw, deck - level); c.globalAlpha = 1;
+    c.strokeStyle = "rgba(255,255,255,0.35)"; c.lineWidth = 1;
+    for (let n = 0; n < 4; n++) {
+      const by = deck - ((t * cs * (0.8 + hash(i * 9 + n)) + hash(n + i * 5) * jh) % (deck - level));
+      c.beginPath(); c.arc(x - jw * 0.3 + hash(n * 3 + i) * jw * 0.6, by, cs * (0.06 + hash(n + i) * 0.05), 0, TAU); c.stroke();
+    }
+    c.restore();
+    const sy = deck - jh * 0.42, ss = cs * 0.72;
+    if (state === "idle" || state === "panic") {
+      const panic = state === "panic", shake = panic ? Math.sin(t * 40 + i) * cs * 0.08 : 0;
+      virusCharacters.draw(c, J.id, x + shake, sy, ss, t * (panic ? 2.2 : 1) + i, Math.abs(Math.sin(t * 3 + i)) * cs * 0.12, panic ? Math.sin(t * 22 + i) * 0.15 : 0);
+    } else if (state === "zap") { // shrinks and spins away
+      const s2 = 1 - clamp(k / 0.45);
+      if (s2 > 0) virusCharacters.draw(c, J.id, x, sy - k * cs * 0.8, ss * s2, t * 3, 0, k * 9);
+    }
+    c.lineWidth = Math.max(2, cs * 0.1); c.strokeStyle = clear ? MINT : "rgba(160,225,255,0.75)";
+    if (clear) { c.shadowColor = MINT; c.shadowBlur = cs * 0.6; }
+    c.beginPath(); c.roundRect(x - jw / 2, top, jw, jh, rad); c.stroke(); c.shadowBlur = 0;
+    c.fillStyle = "rgba(255,255,255,0.12)"; c.beginPath(); c.roundRect(x - jw * 0.38, top + jh * 0.1, jw * 0.1, jh * 0.72, jw * 0.05); c.fill();
+    c.fillStyle = "#3a4d78"; c.strokeStyle = INK; c.lineWidth = Math.max(1.5, cs * 0.08);
+    c.beginPath(); c.roundRect(x - jw * 0.58, top - cs * 0.32, jw * 1.16, cs * 0.4, cs * 0.12); c.fill(); c.stroke();
+    c.beginPath(); c.roundRect(x - jw * 0.58, deck - cs * 0.14, jw * 1.16, cs * 0.38, cs * 0.12); c.fill(); c.stroke();
+    txt(c, clear ? "✓" : J.mark, x, deck + cs * 0.05, cs * 0.34, clear ? [MINT] : [J.col], { outline: 0.28 });
+    if (clear) for (let n = 0; n < 3; n++) {
+      const a = t * 2 + n * TAU / 3;
+      sparkle(c, x + Math.cos(a) * jw * 0.55, top + jh * 0.4 + Math.sin(a) * jh * 0.35, cs * 0.14 * (0.6 + 0.4 * Math.sin(t * 6 + n)));
+    }
+    return { top, jh };
+  }
+  function capsuleBar(c, x, y, w, h, p, t) {
+    c.beginPath(); c.roundRect(x, y + h * 0.15, w, h, h / 2); c.fillStyle = "rgba(0,0,0,0.35)"; c.fill();
+    c.beginPath(); c.roundRect(x, y, w, h, h / 2); c.fillStyle = INK; c.fill();
+    const ix = x + h * 0.16, iy = y + h * 0.16, iw = w - h * 0.32, ih = h * 0.68, fw = Math.max(ih, iw * p);
+    c.save(); c.beginPath(); c.roundRect(ix, iy, fw, ih, ih / 2); c.clip();
+    const g = c.createLinearGradient(ix, 0, ix + iw, 0); g.addColorStop(0, RED); g.addColorStop(0.5, GOLD); g.addColorStop(1, CYAN);
+    c.fillStyle = g; c.fillRect(ix, iy, fw, ih);
+    c.fillStyle = "rgba(255,255,255,0.22)";
+    for (let sx = ix - ih * 2 + ((t * 40) % (ih * 1.4)); sx < ix + fw; sx += ih * 1.4) { c.beginPath(); c.moveTo(sx, iy + ih); c.lineTo(sx + ih * 0.7, iy + ih); c.lineTo(sx + ih * 1.4, iy); c.lineTo(sx + ih * 0.7, iy); c.fill(); }
+    c.fillStyle = "rgba(255,255,255,0.3)"; c.fillRect(ix + ih * 0.4, iy + ih * 0.14, Math.max(0, fw - ih * 0.8), ih * 0.16);
+    c.restore();
+    c.fillStyle = INK; c.fillRect(x + w / 2 - h * 0.05, y, h * 0.1, h); // the capsule seam
+    txt(c, Math.round(p * 100) + "%", x + w / 2, y + h / 2, h * 0.62, ["#ffffff", "#e3e9ff"], { outline: 0.28 });
+  }
+
+  // ----- the whole scene at time t (seconds) -----
+  function draw(c, W, H, t) {
+    const p = Math.min(1, t / 5), lv = clamp(Math.floor(p * 4), 0, 3), b = p >= 1 ? (t / BEAT) % 1 : (p * 4) % 1, beat = BEATS[lv];
+    if (lv !== lastBeat) { if (lastBeat >= 0) sfx("w" + lv, SFX.whoosh); lastBeat = lv; beatT = t; }
+    const deck = H * 0.68, cs = Math.min(W * 0.075, H * 0.055), qs = Math.min(W * 0.095, H * 0.075);
+    const jx = i => W * (0.38 + 0.22 * i), jarMid = deck - cs * 1.4;
+    background(c, W, H, t, { x: lv < 3 ? jx(lv) : W / 2, y: jarMid, col: beat.col });
+    const mw = Math.min(W * 0.5, 380), mh = clamp(H * 0.1, 40, 96);
+    monitor(c, W / 2 - mw / 2, H * 0.33, mw, mh, b, beat);
+    counter(c, W, H, deck);
+    // the jars: cleared ones glow mint, the current one panics, then gets zapped
+    const jars = JARS.map((_, i) => {
+      let state = i < lv ? "clear" : "idle", k = 0;
+      if (i === lv && lv < 3) { if (b >= HIT) { state = "zap"; k = (b - HIT) / (1 - HIT); } else if (b > 0.3) state = "panic"; }
+      return jar(c, jx(i), deck, cs, t, i, state, k);
+    });
+    // Dr. Hive Queen: winds up, throws, cheers
+    const qx = Math.max(W * 0.15, qs * 1.7), qy = deck - qs * 1.32;
+    let exc = 0.2, tilt = 0;
+    if (lv < 3) {
+      if (b < 0.12) { exc = 0.2 + b / 0.12 * 0.8; tilt = -0.18 * Math.sin(b / 0.12 * Math.PI); }
+      else if (b > HIT) exc = 0.9 * (1 - (b - HIT) / (1 - HIT));
+    } else exc = 1;
+    const cheer = lv >= 3 || (b > HIT && b < HIT + 0.3);
+    const hop = cheer ? Math.abs(Math.sin(t * 8)) * qs * 0.16 : 0;
+    c.save(); c.translate(qx, qy - hop); c.rotate(tilt); drawQueen(c, t * (1 + exc), qs, exc); c.restore();
+    // her line for this beat
+    const bubbleSize = Math.max(11, Math.min(qs * 0.36, 22));
+    speech(c, Math.max(6, qx - qs * 0.55), qy - qs * 1.72, beat.line, bubbleSize, lv < 3 ? clamp(b / 0.08) * (1 - clamp((b - 0.86) / 0.1)) : clamp((t - 3.75) / 0.2), W);
+    // the capsule arcs from her tentacle into the jar, with a little motion trail
+    if (lv < 3 && b >= 0.1 && b < HIT) {
+      const sx = qx + qs * 0.7, sy = qy - qs * 0.9, ex = jx(lv), ey = jars[lv].top - cs * 0.3, arc = H * 0.12 + (ex - sx) * 0.12;
+      const at = k => [sx + (ex - sx) * k, sy + (ey - sy) * k - 4 * arc * k * (1 - k)];
+      const k = (b - 0.1) / (HIT - 0.1);
+      for (let g = 4; g >= 0; g--) {
+        const kk = k - g * 0.045; if (kk < 0) continue;
+        const [px, py] = at(kk); c.globalAlpha = g ? 0.16 * (5 - g) / 5 : 1;
+        pill(c, px, py, cs * 0.26, kk * TAU * 2, beat.col, BEATS[(lv + 1) % 3].col);
+      }
+      c.globalAlpha = 1;
+    }
+    if (lv < 3 && b >= HIT) {
+      sfx("z" + lv, () => { SFX.zap(); SFX.beep(); });
+      burst(c, jx(lv), jars[lv].top + jars[lv].jh * 0.4, cs * 1.35, (b - HIT) / 0.42, "ZAP!", beat.col);
+    }
+    // finale: capsule confetti rains down
+    if (t > 3.75) {
+      for (let i = 0; i < 28; i++) {
+        const sp = H * (0.22 + hash(i + 5) * 0.3), y = (t - 3.75) * sp - hash(i + 9) * H * 0.5 - cs;
+        if (y < -cs || y > deck) continue;
+        const x = hash(i) * W + Math.sin(t * 2 + i) * cs * 0.6;
+        pill(c, x, y, cs * 0.17, t * (2 + hash(i + 2) * 4) + i, BEATS[i % 3].col, BEATS[(i + 1) % 3].col);
+      }
+    }
+    // title, ribbon (pops on every beat), loading bar with Runner hurrying along it
+    const size = Math.min(W * 0.16, H * 0.075), ty = H * 0.11;
+    bounceWord(c, "DR.", W / 2, ty, size * 0.78, t, 0.15, ["#f2fbff", CYAN], i => sfx("d" + i, () => SFX.plink(i)));
+    bounceWord(c, "ALIEN", W / 2, ty + size * 0.95, size, t, 0.42, ["#ffe0e6", RED], i => sfx("a" + i, () => SFX.plink(i + 3)));
+    const bs = easeOutBack(clamp((t - beatT) / 0.45));
+    c.save(); c.translate(W / 2, ty + size * 1.95); c.scale(bs, bs);
+    ribbon(c, 0, 0, Math.min(W * 0.62, 330), H < 500 ? Math.max(18, size * 0.5) : Math.max(26, size * 0.42), beat.label, lv === 1 ? "#e0a420" : beat.col === MINT ? "#2fbf6b" : beat.col);
+    c.restore();
+    const bw = Math.min(W * 0.82, 440), bh = Math.max(H < 500 ? 22 : 30, H * 0.045), bx = (W - bw) / 2, by = Math.min(H * 0.84, H - bh * 2.5);
+    if (p < 1) {
+      capsuleBar(c, bx, by, bw, bh, p, t);
+      virusCharacters.draw(c, "runner", bx + bh * 0.4 + (bw - bh * 0.8) * p, by - bh * 0.62 - Math.abs(Math.sin(t * 9)) * 5, bh * 0.5, t, 0, 0);
+      txt(c, TIPS[Math.floor(t / 2.5) % TIPS.length], W / 2, by + bh * 1.75, Math.max(13, size * 0.22), ["#ffffff", "#d7dcff"], { outline: 0.2, max: W * 0.9 });
+    } else { // loaded: CURED! burst where the bar was
+      sfx("cured", SFX.cured);
+      const k = ((t - 5) % 1.2) / 1.2;
+      burst(c, W / 2, by + bh / 2, Math.min(W, H) * 0.12, Math.min(k, 0.59), null, MINT);
+      txt(c, "CURED!", W / 2, by + bh / 2, Math.min(W, H) * 0.075, ["#f2ffde", MINT], { outline: 0.22 });
+    }
+  }
+
+  // ----- lifecycle -----
+  function frameFn(now) {
+    if (mode !== "play") return;
+    const d = Math.min(2, window.devicePixelRatio || 1), W = innerWidth, H = innerHeight;
+    if (canvas.width !== Math.round(W * d) || canvas.height !== Math.round(H * d)) { canvas.width = Math.round(W * d); canvas.height = Math.round(H * d); }
+    const c = canvas.getContext("2d"); c.setTransform(d, 0, 0, d, 0, 0);
+    const t = (now - t0) / 1000;
+    draw(c, W, H, Math.min(t, DUR));
+    refreshSound();
+    if (t >= DUR) finish(); else raf = requestAnimationFrame(frameFn);
+  }
+  function finish() {
+    if (mode !== "play") return;
+    mode = "leaving"; cancelAnimationFrame(raf);
+    root.classList.add("leaving");
+    window.removeEventListener("keydown", onKey, true);
+    byId(phase === "ready" ? "play" : "resume-game").focus({ preventScroll: true });
+    setTimeout(() => { root.hidden = true; mode = "off"; }, 450);
+  }
+  function onKey(event) {
+    if (mode !== "play") return;
+    event.stopPropagation(); // keep the menu underneath from reacting
+    unlockAudio();
+    if (event.key === "Enter" || event.key === " " || event.key === "Escape") { event.preventDefault(); finish(); }
+  }
+  skipBtn.addEventListener("click", finish);
+  function start() {
+    if (stillPortrait.matches) { root.hidden = true; return; } // reduced motion: straight to the menu
+    mode = "play"; t0 = performance.now(); fired = new Set(); lastBeat = -1;
+    root.hidden = false; root.classList.remove("leaving");
+    window.addEventListener("keydown", onKey, true);
+    refreshSound();
+    skipBtn.focus({ preventScroll: true });
+    raf = requestAnimationFrame(frameFn);
+  }
+  return { start, draw };
+})();
+
 showMenu(true);
 render();
 requestAnimationFrame(frame);
+introSplash.start();
 
 // Catch any unhandled errors so the game doesn't silently freeze.
 window.addEventListener("error", (e) => {
