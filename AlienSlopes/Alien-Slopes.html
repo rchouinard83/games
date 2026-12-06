@@ -384,8 +384,9 @@ function each(arr, y0, y1, fn) { for (let i = lower(arr, y0); i < arr.length && 
 // ============================================================
 let si = 0, li = 0, S = STAGES[0], L = levelInfo(0, 0), state = "ready", readyT = 0, endT = 0, lostWhy = "", resultShown = false;
 let p = null, gob = null, hearts = MAX_HEARTS, maxHearts = MAX_HEARTS, score = 0, gatesHit = 0, crystalsGot = 0, tricks = 0, rideT = 0, growlT = 0, edgeT = 0;
-let trail = [], fx = [], pops = [], banner = null, camX = 0, shake = 0;
+let trail = [], fx = [], pops = [], banner = null, camX = 0, shake = 0, camPY = 0.27; // camPY: camera height on the rider, eased in follow()
 let cssW = 360, cssH = 640, K = 1, vw = 360, vh = 640, snowPat = null, SET = null;
+const SNOW_PATS = {}; // snow texture per stage; patterns belong to the canvas that made them
 const inp = { on: false, sx: 0, sy: 0, id: -1 }, keys = {};
 
 function loadLevel(s, l) {
@@ -396,14 +397,14 @@ function loadLevel(s, l) {
   score = 0; gatesHit = 0; crystalsGot = 0; tricks = 0; rideT = 0; endT = 0; growlT = 0; resultShown = false; lostWhy = "";
   trail = []; fx = []; pops = []; camX = 0; shake = 0; inp.on = false;
   state = "ready"; readyT = 1.3; banner = { text: `${S.short} · Level ${l + 1}`, sub: "Get ready…", t: 0, dur: 1.3 };
-  hud(true);
+  hud();
 }
 function starsFor() { const f = gates.length ? gatesHit / gates.length : 1; return f >= 1 ? 3 : f >= 0.7 ? 2 : 1; }
 function say(x, y, text, col = "#fff", big = false) { pops.push({ x, y, text, col, t: 0, big }); }
 function trick() { if (state !== "ride" || p.z <= 0 || p.tumble > 0) return; if (p.spin < TAU * 3) { p.spin += TAU; tone(660 + p.spinA * 30, 0.08, "triangle", 0.05, 1.5); } }
 function crash(msg) {
   hearts--; p.tumble = 0.9; p.s *= 0.3; p.inv = 1.8; p.spin = 0; p.spinA = 0; shake = 0.35; boomSound(); tone(160, 0.3, "sawtooth", 0.06, 0.5);
-  say(p.x, p.y - 30, msg, "#ff5d7a", true); puff(p.x, p.y, "#ffffff", 16); hud(true);
+  say(p.x, p.y - 30, msg, "#ff5d7a", true); puff(p.x, p.y, "#ffffff", 16); hud();
   score = Math.max(0, score - 100); if (gob.on) gob.y += 60 + 70 * L.gd; // a crash also costs points and lets the Gobbler close in
   if (hearts <= 0) { state = "lost"; lostWhy = "crash"; endT = 0; }
 }
@@ -444,7 +445,6 @@ function update(dt) {
   follow(dt);
   setWind(state === "ride" ? clamp(p.s / BASE_TOP, 0, 1.5) : 0);
 }
-let camPY = 0.27;
 function follow(dt) {
   const base = vh > 560 ? 0.27 : 0.23, gap = gob && gob.on && state === "ride" ? p.y - gob.y : 9999;
   const want = base + clamp((600 - gap) / 280, 0, 1) * (vh > 560 ? 0.2 : 0.14); camPY += (want - camPY) * Math.min(1, 2.5 * dt);
@@ -537,7 +537,7 @@ function puff(x, y, col, n) { for (let k = 0; k < n; k++) { const a = Math.rando
 function sparks(x, y, col, n) { for (let k = 0; k < n; k++) { const a = Math.random() * TAU, v = 40 + Math.random() * 90; fx.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 40, life: 0.4, max: 0.4, col, r: 1.5 + Math.random() * 1.5 }); } }
 function spray(x, y, d) { const sd = Math.sign(p.h - p.d) || (Math.random() < 0.5 ? -1 : 1), a = d + PI / 2 * sd; for (let k = 0; k < 2; k++) fx.push({ x: x + (Math.random() - 0.5) * 8, y: y + 3, vx: Math.sin(a) * (60 + Math.random() * 80) * -1, vy: -30 - Math.random() * 50, life: 0.4, max: 0.4, col: "#ffffff", r: 1.5 + Math.random() * 2 }); }
 
-function hud(force) {
+function hud() {
   $("hStage").textContent = S.short; $("hLevel").textContent = `Level ${li + 1}`;
   $("hHearts").innerHTML = "♥".repeat(Math.max(0, hearts)) + `<i>${"♥".repeat(Math.max(0, maxHearts - hearts))}</i>`;
   $("hGates").textContent = `${gatesHit}/${gates.length}`; $("hScore").textContent = score.toLocaleString();
@@ -601,12 +601,13 @@ function spriteSet(s) {
   });
 }
 function stamp(c, sp, x, y) { c.drawImage(sp.cv, x - sp.w / 2, y - sp.h + 4, sp.w, sp.h); }
-function makeSnow(s) {
+function makeSnow(s, into) {
+  if (SNOW_PATS[s]) return SNOW_PATS[s];
   const st = STAGES[s], n = 160, t = document.createElement("canvas"); t.width = t.height = n; const c = t.getContext("2d"), r = seeded(91 + s);
   c.fillStyle = st.snow; c.fillRect(0, 0, n, n);
   for (let i = 0; i < 80; i++) { c.globalAlpha = 0.3 + r() * 0.4; c.fillStyle = r() < 0.55 ? st.snow2 : "#ffffff"; const x = 8 + r() * (n - 16), y = 8 + r() * (n - 16); c.beginPath(); c.ellipse(x, y, 1 + r() * 4, 0.6 + r() * 1.4, 0, 0, TAU); c.fill(); }
   c.globalAlpha = 0.3; c.strokeStyle = st.snow2; c.lineWidth = 1.2; for (let i = 0; i < 7; i++) { const y = 10 + r() * (n - 20), x = 24 + r() * (n - 48); c.beginPath(); c.moveTo(x - 20, y); c.quadraticCurveTo(x, y - 4, x + 20, y); c.stroke(); }
-  c.globalAlpha = 1; return ctx.createPattern(t, "repeat");
+  c.globalAlpha = 1; return (SNOW_PATS[s] = into.createPattern(t, "repeat"));
 }
 
 // ============================================================
@@ -642,7 +643,7 @@ function drawGob(c, x, y, s, tt, open = 0.5) {
   c.fillStyle = "#ffffff"; for (let i = -3; i <= 3; i++) { const tx = i * s * 0.14; c.beginPath(); c.moveTo(tx - s * 0.06, s * 0.24 - mh * 0.85); c.lineTo(tx + s * 0.06, s * 0.24 - mh * 0.85); c.lineTo(tx, s * 0.24 - mh * 0.3); c.fill(); }
   c.restore();
 }
-function drawSled(c, q, tt) {
+function drawSled(c, q, tt, emit = true) {
   const dir = q.vx > 0 ? 1 : -1; c.save(); c.translate(q.x, q.y);
   c.fillStyle = "rgba(20,30,70,0.22)"; c.beginPath(); c.ellipse(0, 2, 17, 4.5, 0, 0, TAU); c.fill();
   c.strokeStyle = "#2a2f45"; c.lineWidth = 1.6; c.beginPath(); c.moveTo(-14, 1); c.lineTo(12 * dir + (dir > 0 ? 3 : -3), 1); c.stroke();
@@ -651,7 +652,7 @@ function drawSled(c, q, tt) {
   c.fillStyle = "#ffe35d"; c.beginPath(); c.arc(12, -6, 1.8, 0, TAU); c.fill();
   CHARS.draw(c, "runner", -3, -17, 5.5, tt);
   c.restore();
-  if (Math.random() < 0.4) fx.push({ x: q.x - dir * 14, y: q.y, vx: -dir * 40, vy: -20, life: 0.35, max: 0.35, col: "#ffffff", r: 2 });
+  if (emit && Math.random() < 0.4) fx.push({ x: q.x - dir * 14, y: q.y, vx: -dir * 40, vy: -20, life: 0.35, max: 0.35, col: "#ffffff", r: 2 });
 }
 function drawPole(c, x, y, col, dir) {
   c.strokeStyle = "#1c2440"; c.lineWidth = 2.2; c.beginPath(); c.moveTo(x, y); c.lineTo(x, y - 32); c.stroke();
@@ -669,7 +670,7 @@ function draw(tt) {
   const dpr = Math.min(3, devicePixelRatio || 1);
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.fillStyle = S.snow; ctx.fillRect(0, 0, cssW, cssH);
   if (!p) return;
-  if (!snowPat) snowPat = makeSnow(si);
+  if (!snowPat) snowPat = makeSnow(si, ctx);
   const pyf = camPY, sh = shake > 0 ? shake * 14 : 0;
   const camY = p.y - vh * pyf + (Math.random() - 0.5) * sh, cx = camX + (Math.random() - 0.5) * sh;
   ctx.setTransform(dpr * K, 0, 0, dpr * K, dpr * (cssW / 2 - cx * K), -dpr * camY * K);
@@ -720,7 +721,7 @@ function draw(tt) {
     const sp = hash(j * sd, k) < 0.75 ? SET.pine : SET.sapling; list.push({ y, f: () => stamp(c, sp, x, y) }); if (k > 30) break; }
   if (len > y0 - 60 && len < y1 + 60) list.push({ y: len, f: () => drawBanner(c, len, "FINISH") });
   if (y0 < 80) list.push({ y: 0, f: () => drawBanner(c, 0, "START") });
-  const gone = state === "lost" && lostWhy === "gob" && endT > 0.25;
+  const gone = (state === "lost" && lostWhy === "gob" && endT > 0.25);
   if (!gone) list.push({ y: p.y, f: () => { if (p.inv > 0 && p.tumble <= 0 && Math.floor(tt * 12) % 2) c.globalAlpha = 0.45; drawRider(c, SAVE.char, p.x, p.y, p.z, p.d, p.spinA, tt, 1.3, Math.max(0, p.tumble)); c.globalAlpha = 1; } });
   if (gob.on || state !== "ride") if (gob.y > y0 - 80) list.push({ y: gob.y, f: () => drawGob(c, gob.x, gob.y, 30, tt, state === "lost" ? 0.2 + Math.abs(Math.sin(tt * 10)) * 0.8 : 0.4 + Math.sin(tt * 4) * 0.3) });
   list.sort(byY); for (const it of list) it.f();
@@ -815,6 +816,7 @@ function openMenu(html, anim = null, name = "") { paused = true; menuName = name
   for (const b of $("box").querySelectorAll("[data-act]")) b.onclick = () => { audio(); ACT[b.dataset.act](b.dataset.arg); };
   for (const c of $("box").querySelectorAll("canvas[data-stage]")) stageIcon(c, +c.dataset.stage); }
 function closeMenu() { paused = false; menuAnim = null; menuName = ""; $("overlay").classList.add("hidden"); last = performance.now(); }
+
 const starStr = n => "★".repeat(n) + `<i>${"★".repeat(3 - n)}</i>`;
 const soundBtn = () => `<button class="big" data-act="sound">${SAVE.sound ? "🔊 Sound: On" : "🔇 Sound: Off"}</button>`;
 function fitCanvas(cvs) { const w = cvs.clientWidth, h = cvs.clientHeight, d = Math.min(2, devicePixelRatio || 1);
@@ -828,7 +830,7 @@ function stageIcon(cvs, s) {
   if (s === 2) { c.fillStyle = "#ff7a22"; c.fillRect(0, 34, m, 9); c.fillStyle = "#5a4a48"; c.fillRect(8, 33, 10, 11); }
   stamp(c, set.pine, 10, 22); stamp(c, set.pine, 47, 18); stamp(c, set.sapling, 22, 52);
   c.save(); c.translate(0, 0); drawPole(c, 18, 28, "#ff3d5e", -1); drawPole(c, 38, 28, "#ff3d5e", 1); c.restore();
-  if (s === 3) { c.save(); c.translate(44, 50); c.scale(0.7, 0.7); drawSled(c, { x: 0, y: 0, vx: -1, col: "#ff5d7a" }, 0); c.restore(); }
+  if (s === 3) { c.save(); c.translate(44, 50); c.scale(0.7, 0.7); drawSled(c, { x: 0, y: 0, vx: -1, col: "#ff5d7a" }, 0, false); c.restore(); }
   drawRider(c, ["blip", "runner", "jelly", "goo"][s], 28, 40, 0, 0.4, 0, 1, 0.75);
   if (!stageOpen(s)) { c.fillStyle = "rgba(5,8,20,0.65)"; c.fillRect(0, 0, m, m); c.font = "900 19px system-ui"; c.textAlign = "center"; c.fillText("🔒", m / 2, m / 2 + 7); }
 }
@@ -881,7 +883,8 @@ function stageMenu(s) {
     <div class="facts"><span>${{ craters: "Low gravity · craters", ice: "Ice sheets", lava: "Lava rivers", sleds: "Snow sleds" }[st.twist]}</span><span>Frost Gobbler</span></div>
     <p class="score"><span class="stars">${stageStars(s)}/24 ★</span></p>
     <div class="levels">${Array.from({ length: LEVELS }, (_, i) => `<button class="big ${levelOpen(s, i) && !SAVE.best[s][i] ? "main" : ""}" data-act="setup" data-arg="${s}|${i}" ${levelOpen(s, i) ? "" : "disabled"}>${levelOpen(s, i) ? i + 1 : "🔒"}<small>${starStr(SAVE.best[s][i])}</small></button>`).join("")}</div>
-    <button class="big" data-act="worlds">Back</button>`, null, "stage");
+    <button class="big" data-act="worlds">Back</button>
+    <a class="big" style="margin-top:14px" href="../AlienGameLauncher/AlienGameLauncher.html">← Back to Alien Arcade</a>`, null, "stage");
 }
 function resultMenu() {
   if (state === "won") {
@@ -895,14 +898,16 @@ function resultMenu() {
       ${next ? `<button class="big main" data-act="play" data-arg="${next[0]}|${next[1]}">${next[0] !== si ? `Next stage: ${STAGES[next[0]].short} ▶` : `Run ${next[1] + 1} ▶`}</button>`
         : si + 1 === STAGES.length && li + 1 === LEVELS ? `<p><b>You made it all the way home!</b> Go back for any missing stars.</p>` : ""}
       <button class="big" data-act="play" data-arg="${si}|${li}">Ride again</button>
-      <button class="big" data-act="stage" data-arg="${si}">All runs</button>`, null, "result");
+      <button class="big" data-act="stage" data-arg="${si}">All runs</button>
+      <a class="big" style="margin-top:14px" href="../AlienGameLauncher/AlienGameLauncher.html">← Back to Alien Arcade</a>`, null, "result");
   } else {
     const gobbed = lostWhy === "gob";
     openMenu(`<p class="kicker">${S.short} · Run ${li + 1}</p><h2>${gobbed ? "Gobbled!" : "Wiped out!"}</h2>
       <p>${gobbed ? "The <b>Frost Gobbler</b> caught you. Keep your speed up: every crash, missed gate and hard brake lets it close in." : "Out of hearts. Trees, rocks and lava each cost a <b>♥</b>. Stay near the gates: the path through them is always clear."}</p>
       <p class="score">You got ${Math.round(clamp(p.y / len, 0, 1) * 100)}% of the way down.</p>
       <button class="big main" data-act="play" data-arg="${si}|${li}">Try again</button>
-      <button class="big" data-act="stage" data-arg="${si}">All runs</button>`, null, "result");
+      <button class="big" data-act="stage" data-arg="${si}">All runs</button>
+      <a class="big" style="margin-top:14px" href="../AlienGameLauncher/AlienGameLauncher.html">← Back to Alien Arcade</a>`, null, "result");
   }
 }
 function pauseMenu() {
@@ -913,7 +918,8 @@ function pauseMenu() {
     <button class="big" data-act="help" data-arg="game|0">How to play</button>
     <button class="big" data-act="stage" data-arg="${si}">All runs</button>
     ${soundBtn()}
-    <button class="big" data-act="title">Main menu</button>`, null, "pause");
+    <button class="big" data-act="title">Main menu</button>
+    <a class="big" style="margin-top:14px" href="../AlienGameLauncher/AlienGameLauncher.html">← Back to Alien Arcade</a>`, null, "pause");
 }
 // How to play
 const HOWTO = [
@@ -1043,8 +1049,356 @@ function frame(now) {
 }
 resize();
 loadLevel(0, 0); banner = null;
-titleMenu();
+titleMenu(); // the boot intro (last script below) plays on top of the title menu
 requestAnimationFrame(frame);
+</script>
+<script>
+"use strict";
+// ---------- Boot intro (same style as the Alien Defense, Bowling, Pool and Dr. Alien intros) ----------
+// Plays for about 6 seconds on every load, then fades into the menu. Skip button / Enter / Space / Esc skip it.
+// Sound starts on its own when the browser allows it; otherwise it starts on the first tap or key press.
+function arcadeIntro(cfg) {
+  const DUR = 6.2, HIT = 0.55, BEAT = 1.25, INK = "#0a0f22";
+  const FONT = '"Arial Rounded MT Bold","Trebuchet MS",system-ui,sans-serif';
+  const css = document.createElement("style");
+  css.textContent = `#arcadeIntro{position:fixed;inset:0;z-index:9000;background:${cfg.bg || "#070b16"};overflow:hidden;touch-action:none;transition:opacity .45s ease}
+#arcadeIntro.leaving{opacity:0;pointer-events:none}#arcadeIntro canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+#arcadeIntro button{position:absolute;top:max(12px,env(safe-area-inset-top));z-index:1;min-height:38px;padding:7px 12px;border-radius:10px;border:1px solid #ffffff40;background:#0b1230cc;color:#eef2ff;font:700 14px system-ui,sans-serif;cursor:pointer}
+#arcadeIntro [data-k=skip]{left:max(12px,env(safe-area-inset-left))}#arcadeIntro [data-k=sound]{right:max(12px,env(safe-area-inset-right))}`;
+  document.head.appendChild(css);
+  const root = document.createElement("div");
+  root.id = "arcadeIntro";
+  root.innerHTML = `<canvas aria-hidden="true"></canvas><button type="button" data-k="skip">Skip intro</button><button type="button" data-k="sound">🔇 Sound: Off</button>`;
+  document.body.appendChild(root);
+  const canvas = root.querySelector("canvas"), skipBtn = root.querySelector("[data-k=skip]"), soundBtn = root.querySelector("[data-k=sound]");
+
+  const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
+  const lerp = (a, b, k) => a + (b - a) * k;
+  const hash = k => { const v = Math.sin(k * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v); };
+  const easeOutBack = x => 1 + 2.7 * (x - 1) ** 3 + 1.7 * (x - 1) ** 2;
+  function easeOutBounce(x) {
+    const n = 7.5625, d = 2.75;
+    if (x < 1 / d) return n * x * x;
+    if (x < 2 / d) return n * (x -= 1.5 / d) * x + 0.75;
+    if (x < 2.5 / d) return n * (x -= 2.25 / d) * x + 0.9375;
+    return n * (x -= 2.625 / d) * x + 0.984375;
+  }
+  function shade(hex, f) {
+    const n = parseInt(hex.slice(1), 16); let r = n >> 16, g = (n >> 8) & 255, b = n & 255;
+    const m = f < 0 ? 0 : 255, a = Math.abs(f);
+    return `rgb(${Math.round(r + (m - r) * a)},${Math.round(g + (m - g) * a)},${Math.round(b + (m - b) * a)})`;
+  }
+  function txt(c, str, x, y, size, col, opts = {}) {
+    c.save(); c.font = `${opts.weight || 900} ${size}px ${FONT}`; c.textAlign = opts.align || "center"; c.textBaseline = "middle"; c.lineJoin = "round";
+    if (opts.max) { const w = c.measureText(str).width; if (w > opts.max) { const k = opts.max / w; c.translate(x, y); c.scale(k, k); x = 0; y = 0; } }
+    if ((opts.outline ?? 0.24) > 0) { c.lineWidth = size * (opts.outline ?? 0.24); c.strokeStyle = INK; c.strokeText(str, x, y + size * 0.07); c.strokeText(str, x, y); }
+    const g = c.createLinearGradient(0, y - size / 2, 0, y + size / 2); g.addColorStop(0, col[0]); g.addColorStop(1, col[1] || col[0]);
+    c.fillStyle = g; c.fillText(str, x, y); c.restore();
+  }
+  function wordWidth(c, word, size) { c.save(); c.font = `900 ${size}px ${FONT}`; const w = [...word].reduce((a, ch) => a + c.measureText(ch).width + size * 0.04, 0); c.restore(); return w; }
+  function bounceWord(c, word, cx, y, size, t, start, col, onLand) {
+    c.save(); c.font = `900 ${size}px ${FONT}`; const sp = size * 0.04;
+    const widths = [...word].map(ch => c.measureText(ch).width + sp), total = widths.reduce((a, b) => a + b, 0); c.restore();
+    let x = cx - total / 2;
+    [...word].forEach((ch, i) => {
+      const lt = t - start - i * 0.07, w = widths[i];
+      if (lt > 0 && ch !== " ") {
+        const k = Math.min(1, lt / 0.55), drop = (1 - easeOutBounce(k)) * size * 2.2;
+        const sq = lt < 0.6 ? 1 + 0.18 * Math.sin(Math.min(1, lt / 0.6) * Math.PI * 3) * (1 - k) : 1;
+        if (lt >= 0.2 && onLand) onLand(i);
+        c.save(); c.translate(x + w / 2, y - drop + Math.sin(t * 3 + i * 0.8) * size * 0.03); c.rotate(Math.sin(t * 2 + i) * 0.04); c.scale(1 / sq, sq);
+        txt(c, ch, 0, 0, size, col); c.restore();
+      }
+      x += w;
+    });
+  }
+  function ribbon(c, x, y, w, h, label, col) {
+    c.save(); c.lineJoin = "round"; c.lineWidth = h * 0.14; c.strokeStyle = INK;
+    for (const sg of [-1, 1]) {
+      c.beginPath(); c.moveTo(x + sg * w / 2, y - h * 0.3); c.lineTo(x + sg * (w / 2 + h * 0.6), y - h * 0.3); c.lineTo(x + sg * (w / 2 + h * 0.4), y + h * 0.1);
+      c.lineTo(x + sg * (w / 2 + h * 0.6), y + h * 0.5); c.lineTo(x + sg * w / 2, y + h * 0.5); c.closePath(); c.fillStyle = shade(col, -0.35); c.fill(); c.stroke();
+    }
+    c.beginPath(); c.roundRect(x - w / 2, y - h / 2, w, h, h * 0.2); c.fillStyle = col; c.fill(); c.stroke(); c.restore();
+    txt(c, label, x, y, h * 0.6, ["#ffffff", "#eef3ff"], { outline: 0.22, max: w - h * 0.4 });
+  }
+  function starPath(c, x, y, r, n = 8, inner = 0.45) {
+    c.beginPath();
+    for (let k = 0; k < n * 2; k++) { const a = k * Math.PI / n - Math.PI / 2, rr = k % 2 ? r * inner : r; c.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); }
+    c.closePath();
+  }
+  function sparkle(c, x, y, r, col = "#fff6d8") { starPath(c, x, y, r, 4, 0.3); c.fillStyle = col; c.fill(); }
+  function burst(c, x, y, r, k, word, col) { // comic star-burst; k = 0..1 age
+    const s = easeOutBack(Math.min(1, k * 3)) * (1 - Math.max(0, k - 0.6) / 0.4);
+    if (s <= 0) return;
+    c.save(); c.translate(x, y); c.rotate(k * 0.6); c.scale(s, s);
+    starPath(c, 0, 0, r); c.fillStyle = col; c.fill(); c.lineWidth = r * 0.12; c.lineJoin = "round"; c.strokeStyle = INK; c.stroke();
+    starPath(c, 0, 0, r * 0.6); c.fillStyle = "#ffffff"; c.fill(); c.restore();
+    if (word) { c.save(); c.translate(x, y); c.scale(s, s); txt(c, word, 0, 0, r * 0.42, ["#ffffff", shade(col, 0.2)], { outline: 0.24, max: r * 1.9 }); c.restore(); }
+  }
+  function sky(c, W, H, t, cols, stars = 40) {
+    const g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, cols[0]); g.addColorStop(0.6, cols[1]); g.addColorStop(1, cols[2]);
+    c.fillStyle = g; c.fillRect(0, 0, W, H);
+    for (let i = 0; i < stars; i++) {
+      const tw = 0.5 + 0.5 * Math.sin(t * 3 + i); c.globalAlpha = 0.3 + 0.6 * tw; const x = hash(i) * W, y = hash(i + 50) * H;
+      if (hash(i + 99) < 0.2) sparkle(c, x, y, 2 + 2 * hash(i + 7)); else { c.fillStyle = "#fff6d8"; c.fillRect(x, y, 1.5, 1.5); }
+    }
+    c.globalAlpha = 1;
+  }
+  // a little flying saucer, side view; tilt in radians
+  function saucer(c, x, y, r, t, col = "#4fd1ff", tilt = 0, pilot = "blip") {
+    c.save(); c.translate(x, y); c.rotate(tilt);
+    c.fillStyle = "rgba(160,235,255,0.25)"; c.beginPath(); c.arc(0, -r * 0.18, r * 0.52, Math.PI, 0); c.fill();
+    if (pilot && typeof CHARS !== "undefined") { c.save(); c.beginPath(); c.arc(0, -r * 0.18, r * 0.5, Math.PI, 0); c.clip(); CHARS.draw(c, pilot, 0, -r * 0.2, r * 0.26, t); c.restore(); }
+    c.strokeStyle = "rgba(220,250,255,0.8)"; c.lineWidth = Math.max(1.5, r * 0.06); c.beginPath(); c.arc(0, -r * 0.18, r * 0.52, Math.PI, 0); c.stroke();
+    const g = c.createLinearGradient(0, -r * 0.3, 0, r * 0.3); g.addColorStop(0, "#dfe6f5"); g.addColorStop(1, "#6f7ea3");
+    c.fillStyle = g; c.beginPath(); c.ellipse(0, 0, r, r * 0.34, 0, 0, Math.PI * 2); c.fill();
+    c.lineWidth = Math.max(1.5, r * 0.08); c.strokeStyle = INK; c.stroke();
+    for (let k = 0; k < 5; k++) { const on = Math.floor(t * 6 + k) % 2 === 0; c.fillStyle = on ? col : shade(col, -0.6); c.beginPath(); c.arc((k - 2) * r * 0.38, r * 0.06, r * 0.08, 0, Math.PI * 2); c.fill(); }
+    c.restore();
+  }
+  const kit = { clamp, lerp, hash, easeOutBack, easeOutBounce, shade, txt, burst, sparkle, starPath, sky, saucer, INK, FONT, HIT, BEAT };
+
+  // ----- sound -----
+  let fired = new Set(), lastBeat = -1, beatT = 0, mode = "off", t0 = 0, raf = 0, musicStep = 0;
+  const beep = (...a) => { try { cfg.beep(...a); } catch (e) { /* audio unavailable */ } };
+  const canPlay = () => !document.hidden && cfg.soundOn();
+  const SOUNDS = Object.assign({
+    plink: i => beep(880 * 2 ** ((i % 6) * 2 / 12), 0.07, "triangle", 0.035),
+    whoosh: () => [330, 440, 554, 660].forEach((f, i) => beep(f, 0.08, "sine", 0.03, i * 0.03)),
+    shoot: () => { beep(620, 0.09, "square", 0.03); beep(930, 0.07, "square", 0.025, 0.04); },
+    hit: () => { beep(180, 0.16, "sawtooth", 0.05); beep(660, 0.1, "triangle", 0.05, 0.05); beep(990, 0.12, "triangle", 0.045, 0.1); },
+    win: () => { [523, 659, 784, 1047].forEach((f, i) => beep(f, 0.24, "triangle", 0.05, i * 0.09)); beep(1319, 0.5, "sine", 0.04, 0.42); },
+  }, cfg.sounds || {});
+  function play(key, name, ...args) { if (fired.has(key)) return; fired.add(key); if (canPlay() && SOUNDS[name]) SOUNDS[name](...args); }
+  // "Rocket Hop": the chiptune loop the other Alien Arcade intros use
+  const BPM = 126, STEP = 60 / BPM / 2;
+  const BASS = [43, null, 43, 50, null, 50, 47, null, 48, null, 48, 55, null, 55, 50, null, 43, null, 43, 50, null, 50, 47, null, 45, null, 47, null, 48, null, 50, null];
+  const MELODY = [79, null, 83, null, 86, null, 83, 81, 79, null, null, 76, 78, null, 79, null, 81, null, 83, null, 86, null, 88, 86, 83, null, 81, null, 79, null, null, null];
+  const hz = n => 440 * 2 ** ((n - 69) / 12);
+  function music(t) {
+    if (!canPlay() || cfg.music === false) { musicStep = Math.ceil(t / STEP); return; }
+    while (musicStep * STEP < t + 0.12) {
+      const k = musicStep % 32, delay = Math.max(0, musicStep * STEP - t);
+      if (musicStep * STEP >= t - 0.05) {
+        if (BASS[k] != null) beep(hz(BASS[k]), STEP * 1.6, "triangle", 0.05, delay);
+        if (MELODY[k] != null) beep(hz(MELODY[k] + (cfg.transpose || 0)), STEP * 1.4, "square", 0.018, delay);
+        if (k % 8 === 0 || k === 10 || k === 26) beep(150, 0.14, "sine", 0.09, delay, 0.3);
+        if (k % 8 === 4) beep(1800, 0.05, "square", 0.012, delay);
+      }
+      musicStep++;
+    }
+  }
+  const soundLabel = () => cfg.soundOn() ? "🔊 Sound: On" : "🔇 Sound: Off";
+  function refreshSound() { const s = soundLabel(); if (soundBtn.textContent !== s) soundBtn.textContent = s; }
+  soundBtn.addEventListener("click", () => {
+    if (cfg.toggleSound && cfg.soundOn()) cfg.toggleSound(false);
+    else { if (cfg.toggleSound) cfg.toggleSound(true); cfg.unlock(); }
+    if (cfg.refreshMenu) cfg.refreshMenu();
+    refreshSound();
+  });
+  // autoplay: try right away; if the browser blocks it, the first tap or key press anywhere starts it
+  const wake = () => { if (mode === "play") cfg.unlock(); };
+
+  // ----- the frame -----
+  function draw(c, W, H, t) {
+    const p = Math.min(1, t / 5), lv = clamp(Math.floor(p * 4), 0, 3), b = p >= 1 ? 1 : (p * 4) % 1, beat = cfg.beats[lv];
+    if (lv !== lastBeat) { if (lastBeat >= 0) play("w" + lv, "whoosh"); lastBeat = lv; beatT = t; }
+    const y0 = H * 0.33, y1 = H * 0.77, w = Math.min(W * 0.92, (y1 - y0) * 2.4);
+    const R = { x0: (W - w) / 2, x1: (W + w) / 2, y0, y1, w, h: y1 - y0, cx: W / 2, cy: (y0 + y1) / 2 };
+    c.save(); cfg.scene(c, W, H, t, { p, lv, b, R, beat, play, kit }); c.restore();
+    // title: words bounce in, shrunk to fit narrow screens
+    const size = Math.min(W * 0.16, H * 0.075), ty = H * 0.11;
+    const [w1, w2] = cfg.title, s1 = Math.min(size * (cfg.titleScale?.[0] ?? 0.78), W * 0.9 / wordWidth(c, w1, 1)), s2 = Math.min(size * (cfg.titleScale?.[1] ?? 1), W * 0.9 / wordWidth(c, w2, 1));
+    bounceWord(c, w1, W / 2, ty, s1, t, 0.15, cfg.titleColors[0], i => play("a" + i, "plink", i));
+    bounceWord(c, w2, W / 2, ty + size * 0.95, s2, t, 0.42, cfg.titleColors[1], i => play("b" + i, "plink", i + 3));
+    const bs = easeOutBack(clamp((t - beatT) / 0.45));
+    c.save(); c.translate(W / 2, ty + size * 1.95); c.scale(bs, bs);
+    ribbon(c, 0, 0, Math.min(W * 0.62, 330), H < 500 ? Math.max(18, size * 0.5) : Math.max(26, size * 0.42), beat.label, beat.ribbon || beat.col);
+    c.restore();
+    const bw = Math.min(W * 0.82, 440), bh = Math.max(H < 500 ? 22 : 30, H * 0.045), bx = (W - bw) / 2, by = Math.min(H * 0.84, H - bh * 2.5);
+    if (p < 1) {
+      c.beginPath(); c.roundRect(bx, by + bh * 0.15, bw, bh, bh / 2); c.fillStyle = "rgba(0,0,0,0.35)"; c.fill();
+      c.beginPath(); c.roundRect(bx, by, bw, bh, bh / 2); c.fillStyle = INK; c.fill();
+      const ix = bx + bh * 0.16, iy = by + bh * 0.16, iw = bw - bh * 0.32, ih = bh * 0.68, fw = Math.max(ih, iw * p);
+      c.save(); c.beginPath(); c.roundRect(ix, iy, fw, ih, ih / 2); c.clip();
+      const g = c.createLinearGradient(ix, 0, ix + iw, 0); cfg.barColors.forEach((col, i) => g.addColorStop(i / (cfg.barColors.length - 1), col));
+      c.fillStyle = g; c.fillRect(ix, iy, fw, ih);
+      c.fillStyle = "rgba(255,255,255,0.22)";
+      for (let sx = ix - ih * 2 + ((t * 40) % (ih * 1.4)); sx < ix + fw; sx += ih * 1.4) { c.beginPath(); c.moveTo(sx, iy + ih); c.lineTo(sx + ih * 0.7, iy + ih); c.lineTo(sx + ih * 1.4, iy); c.lineTo(sx + ih * 0.7, iy); c.fill(); }
+      c.restore();
+      txt(c, Math.round(p * 100) + "%", bx + bw / 2, by + bh / 2, bh * 0.62, ["#ffffff", "#e3e9ff"], { outline: 0.28 });
+      if (typeof CHARS !== "undefined") CHARS.draw(c, cfg.runner || "runner", bx + bh * 0.4 + (bw - bh * 0.8) * p, by - bh * 0.62 - Math.abs(Math.sin(t * 9)) * 5, bh * 0.5, t, 0, 0);
+      txt(c, cfg.tips[Math.floor(t / 2.5) % cfg.tips.length], W / 2, by + bh * 1.75, Math.max(13, size * 0.22), ["#ffffff", "#d7dcff"], { outline: 0.2, max: W * 0.9 });
+    } else {
+      play("win", "win");
+      const k = ((t - 5) % 1.2) / 1.2;
+      burst(c, W / 2, by + bh / 2, Math.min(W, H) * 0.12, Math.min(k, 0.59), null, cfg.finale.col);
+      txt(c, cfg.finale.word, W / 2, by + bh / 2, Math.min(W, H) * 0.075, ["#ffffff", cfg.finale.col], { outline: 0.22, max: W * 0.8 });
+    }
+  }
+  function frame(now) {
+    if (mode !== "play") return;
+    const d = Math.min(2, window.devicePixelRatio || 1), W = innerWidth, H = innerHeight;
+    if (canvas.width !== Math.round(W * d) || canvas.height !== Math.round(H * d)) { canvas.width = Math.round(W * d); canvas.height = Math.round(H * d); }
+    const c = canvas.getContext("2d"); c.setTransform(d, 0, 0, d, 0, 0);
+    const t = (now - t0) / 1000;
+    if (Math.floor(t * 2) !== Math.floor((t - 0.02) * 2)) cfg.unlock(); // keep asking: some browsers allow audio a moment later
+    music(t);
+    draw(c, W, H, Math.min(t, DUR));
+    refreshSound();
+    if (t >= DUR) finish(); else raf = requestAnimationFrame(frame);
+  }
+  function finish() {
+    if (mode !== "play") return;
+    mode = "leaving"; cancelAnimationFrame(raf);
+    root.classList.add("leaving");
+    window.removeEventListener("keydown", onKey, true);
+    document.removeEventListener("pointerdown", wake, true);
+    if (cfg.onDone) cfg.onDone();
+    setTimeout(() => { root.hidden = true; mode = "off"; }, 450);
+  }
+  function onKey(event) {
+    if (mode !== "play") return;
+    event.stopPropagation(); // the menu underneath must not react
+    cfg.unlock();
+    if (event.key === "Enter" || event.key === " " || event.key === "Escape") { event.preventDefault(); finish(); }
+  }
+  skipBtn.addEventListener("click", finish);
+  function start() {
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) { root.hidden = true; return; }
+    mode = "play"; t0 = performance.now(); fired = new Set(); lastBeat = -1; musicStep = 0;
+    window.addEventListener("keydown", onKey, true);
+    document.addEventListener("pointerdown", wake, true);
+    cfg.unlock();
+    refreshSound();
+    raf = requestAnimationFrame(frame);
+  }
+  return { start, draw, kit };
+}
+// "Downhill Dash": your alien carves an S-curve down each world with the Frost Gobbler bouncing behind it:
+// a gate on the Moon, a ramp spin on Comet ice, a jump over a Lava Ridge river, then dodging an Earth sled as the Gobbler lunges.
+// Uses the game's own art (drawRider, drawGob, drawSled, drawPole, spriteSet).
+(() => {
+  const TAU = Math.PI * 2;
+  const h01 = k => { const v = Math.sin(k * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v); };
+  const RIBBON = ["#6b78d6", "#2a9fd6", "#d9622f", "#2fbf6b"];
+  const WORDS = ["GATE!", "SPIN!", "JUMP!", "DODGE!"], WORD_COL = ["#b8c4ff", "#7fe8ff", "#ff8f5d", "#5dff9b"];
+  const AIR = [0.36, 0.8]; // takeoff and landing (fraction of a beat) for the Comet spin and the Lava jump
+  const intro = arcadeIntro({
+    bg: "#0a0f22",
+    title: ["ALIEN", "SLOPES"],
+    titleColors: [["#fff6c8", "#ffd25d"], ["#e8fbff", "#7fe8ff"]],
+    beats: STAGES.map((st, i) => ({ label: st.name.toUpperCase(), ribbon: RIBBON[i] })),
+    barColors: ["#b8c4ff", "#7fe8ff", "#ff8f5d", "#5dff9b"], runner: "runner",
+    finale: { word: "HOME FREE!", col: "#5dff9b" },
+    tips: ["Your alien heads toward your finger.", "Ride between the two flags of every gate.", "Hit a ramp to fly. Tap in the air to spin.",
+      "Trees, rocks, snowmen and saucers cost a heart.", "The Frost Gobbler rolls right behind you. Keep moving!"],
+    sounds: {
+      shoot: () => { tone(260, 0.3, "sine", 0.04, 2.4, 0); },
+      gate: () => { tone(880, 0.1, "triangle", 0.05, 0, 0); tone(1320, 0.14, "triangle", 0.05, 0, 0.08); },
+    },
+    beep: (f, d, type, v, delay = 0, slide = 0) => tone(f, d, type, v, slide, delay),
+    soundOn: () => SAVE.sound && !!AC && AC.state === "running",
+    toggleSound: on => { SAVE.sound = on; save(); if (!on && typeof keepAlive !== "undefined" && keepAlive) keepAlive.pause(); },
+    unlock: () => audio(),
+    refreshMenu: () => document.querySelectorAll('button[data-act="sound"]').forEach(b => { b.textContent = SAVE.sound ? "🔊 Sound: On" : "🔇 Sound: Off"; }),
+    scene(c, W, H, t, A) {
+      const { lv, b, R, kit: K } = A, HIT = K.HIT, BEAT = K.BEAT, st = STAGES[lv];
+      // sky and mountain ridge, then the snow slope; the world fades in on each beat
+      const top = R.y0 - H * 0.015, fade = K.clamp((t - lv * BEAT) / 0.35);
+      const paint = (s2, a) => {
+        c.globalAlpha = a;
+        const g = c.createLinearGradient(0, 0, 0, top); g.addColorStop(0, s2.sky[1]); g.addColorStop(1, s2.sky[0]); c.fillStyle = g; c.fillRect(0, 0, W, top + 2);
+        const sg = c.createLinearGradient(0, top, 0, H); sg.addColorStop(0, "#ffffff"); sg.addColorStop(1, s2.snow); c.fillStyle = sg; c.fillRect(0, top, W, H - top);
+        c.globalAlpha = 1;
+      };
+      paint(STAGES[Math.max(0, lv - (fade < 1 ? 1 : 0))], 1); if (fade < 1 && lv > 0) paint(st, fade);
+      for (let i = 0; i < 30; i++) { c.globalAlpha = 0.3 + 0.5 * Math.abs(Math.sin(t * 2 + i)); c.fillStyle = "#fff6d8"; c.fillRect(h01(i) * W, h01(i + 40) * top * 0.9, 1.5, 1.5); }
+      c.globalAlpha = 1;
+      c.fillStyle = st.snow2; c.beginPath(); c.moveTo(0, top + 2);
+      for (let x = 0; x <= W + 40; x += 40) c.lineTo(x, top - 6 - h01(Math.floor(x / 40) + lv * 9) * H * 0.035);
+      c.lineTo(W, top + 2); c.closePath(); c.fill();
+      // everything below is in game units (the game's art is drawn ~30 px wide), centred on the screen
+      const sc = Math.max(1.1, R.h / 210), half = W / 2 / sc, v = 250;
+      c.save(); c.beginPath(); c.rect(0, top, W, H - top); c.clip();
+      c.translate(W / 2, 0); c.scale(sc, sc);
+      const ry = (R.y0 + R.h * 0.62) / sc, amp = Math.min(62, half * 0.42);
+      const rx = tt => amp * Math.sin(TAU * (tt / BEAT - HIT)); // one S-curve per beat, crossing the centre on the beat
+      const heading = tt => Math.atan2(amp * TAU / BEAT * Math.cos(TAU * (tt / BEAT - HIT)), v);
+      const ahead = when => ry + (when - b) * BEAT * v; // where something we reach at beat fraction `when` is now
+      const scroll = t * v, set = spriteSet(lv);
+      // snow sparkle and side scenery scrolling up past us
+      c.fillStyle = "rgba(120,140,190,0.25)";
+      for (let i = 0; i < 40; i++) { const y = ((h01(i + 3) * 900 - scroll) % 900 + 900) % 900 + top / sc - 40; c.fillRect((h01(i) - 0.5) * 2 * half, y, 2, 2); }
+      const items = [];
+      for (let k = 0; k < 18; k++) {
+        const side = k % 2 ? 1 : -1, x = side * (amp + 50 + h01(k + 5) * Math.max(10, half - amp - 60)), span = 1100;
+        const y = ((k * 61 + h01(k) * 40 - scroll) % span + span) % span + top / sc - 60;
+        items.push({ y, f: () => {
+          if (lv === 0 && k % 3 === 0) { c.fillStyle = "rgba(60,64,110,0.22)"; c.beginPath(); c.ellipse(x, y, 22, 8, 0, 0, TAU); c.fill(); c.strokeStyle = "rgba(255,255,255,0.6)"; c.lineWidth = 1.5; c.stroke(); }
+          else stamp(c, k % 4 === 1 ? set.rock : lv === 3 && k % 5 === 2 ? set.snowman : k % 3 ? set.pine : set.sapling, x, y);
+        } });
+      }
+      for (let k = 0; k < 7; k++) { const y = ((k * 157 + h01(k + 30) * 90 - scroll) % 1100 + 1100) % 1100 + top / sc - 30, mx = (h01(k + 60) * 2 - 1) * half * 0.9; c.fillStyle = "rgba(110,130,180,0.16)"; c.beginPath(); c.ellipse(mx, y + 3, 15, 5, 0, 0, TAU); c.fill(); c.fillStyle = "rgba(255,255,255,0.9)"; c.beginPath(); c.ellipse(mx, y, 13, 4.5, 0, 0, TAU); c.fill(); } // moguls
+      if (lv === 1) for (let k = 0; k < 4; k++) { const y = ((k * 230 - scroll) % 920 + 920) % 920 + top / sc; c.fillStyle = "rgba(127,232,255,0.28)"; c.beginPath(); c.ellipse(Math.sin(k * 2.3) * amp, y, 46, 16, 0, 0, TAU); c.fill(); }
+      // this beat's set piece
+      if (lv === 0) { // a gate: red flags turn green as we ride through
+        const gy = ahead(HIT), done = b >= HIT;
+        c.strokeStyle = done ? "rgba(40,200,110,0.6)" : "rgba(30,40,80,0.25)"; c.setLineDash([5, 5]); c.lineWidth = 2; c.beginPath(); c.moveTo(-44, gy - 2); c.lineTo(44, gy - 2); c.stroke(); c.setLineDash([]);
+        items.push({ y: gy, f: () => { drawPole(c, -44, gy, done ? "#2fd47a" : "#ff4d6a", -1); drawPole(c, 44, gy, done ? "#2fd47a" : "#ff4d6a", 1); } });
+        if (done) A.play("g0", "gate");
+      }
+      if (lv === 1 || lv === 2) { // a ramp at takeoff
+        const ty = ahead(AIR[0]), tx = rx(lv * BEAT + AIR[0] * BEAT);
+        c.save(); c.translate(tx, ty); c.fillStyle = "#ffb35c"; c.strokeStyle = "#7a3d12"; c.lineWidth = 1.5;
+        c.beginPath(); c.moveTo(-18, 10); c.lineTo(18, 10); c.lineTo(14, -10); c.lineTo(-14, -10); c.closePath(); c.fill(); c.stroke();
+        c.fillStyle = "rgba(255,255,255,0.6)"; for (let k = -1; k <= 1; k++) c.fillRect(k * 9 - 2, -6, 4, 12); c.restore();
+      }
+      if (lv === 2) { // a lava river across the whole slope, with a rock bridge far to one side
+        const ly = ahead(HIT), g = c.createLinearGradient(0, ly - 18, 0, ly + 18);
+        g.addColorStop(0, "#ffcf5d"); g.addColorStop(0.5, "#ff5a1f"); g.addColorStop(1, "#c42a0a");
+        c.save(); c.shadowColor = "#ff6a2a"; c.shadowBlur = 18; c.fillStyle = g; c.beginPath(); c.moveTo(-half, ly - 16);
+        for (let x = -half; x <= half; x += 20) c.lineTo(x, ly - 16 + Math.sin(x * 0.07 + t * 3) * 3);
+        for (let x = half; x >= -half; x -= 20) c.lineTo(x, ly + 16 + Math.sin(x * 0.05 - t * 3) * 3);
+        c.closePath(); c.fill(); c.restore();
+        for (let k = 0; k < 6; k++) { const bx = ((h01(k) * 2 - 1) * half), by = ly + Math.sin(t * 4 + k) * 6; c.fillStyle = "rgba(255,240,170,0.8)"; c.beginPath(); c.arc(bx, by, 2.5, 0, TAU); c.fill(); }
+        c.fillStyle = "#6e5a52"; c.fillRect(-half + 10, ly - 18, 40, 36);
+      }
+      let sled = null;
+      if (lv === 3) { // a sled zips across, just missing us
+        const sy = ry + 14, sx = (HIT - b) * 420 - amp * 1.7;
+        sled = { x: sx, y: sy, vx: -1, col: "#ff5d7a" };
+        items.push({ y: sy + 0.1, f: () => drawSled(c, sled, t, false) });
+      }
+      // our rider: carving, airborne over ramps, spinning on the ice
+      let z = 0, spin = 0;
+      if ((lv === 1 || lv === 2) && b >= AIR[0] && b <= AIR[1]) { const k = (b - AIR[0]) / (AIR[1] - AIR[0]); z = 4 * (lv === 1 ? 36 : 44) * k * (1 - k); if (lv === 1) spin = k * TAU * 2; }
+      if ((lv === 1 || lv === 2) && b >= AIR[0]) A.play("s" + lv, "shoot");
+      const x = rx(t), d = heading(t);
+      c.strokeStyle = "rgba(120,140,190,0.4)"; c.lineWidth = 1.6; c.beginPath(); let pen = false;
+      for (let k = 0; k < 50; k++) {
+        const tt = t - k * 0.03, bb = ((tt / BEAT) % 1 + 1) % 1, inAir = (Math.floor(tt / BEAT) === 1 || Math.floor(tt / BEAT) === 2) && bb > AIR[0] && bb < AIR[1];
+        const px = rx(tt), py = ry - k * 0.03 * v;
+        if (inAir) { pen = false; continue; }
+        pen ? c.lineTo(px, py) : c.moveTo(px, py); pen = true;
+      }
+      c.stroke();
+      items.push({ y: ry, f: () => drawRider(c, SAVE.char || "blip", x, ry, z, d, spin, t, 1.3) });
+      // the Frost Gobbler bounces along behind; on Earth it lunges and just misses
+      const lunge = lv === 3 ? Math.sin(Math.PI * K.clamp((b - 0.15) / 0.7)) : 0;
+      const gy = ry - 88 + lunge * 52, gx = rx(t - 0.55) * 0.8;
+      items.push({ y: gy, f: () => drawGob(c, gx, gy, 17, t, 0.4 + Math.sin(t * 4) * 0.3 + lunge * 0.5) });
+      items.sort((a2, b2) => a2.y - b2.y).forEach(it => it.f());
+      c.restore();
+      if (b >= HIT) {
+        A.play("h" + lv, "hit");
+        K.burst(c, W / 2 + (x + (x > 0 ? -70 : 70)) * sc, (ry - 30 - z) * sc, R.h * 0.13, (b - HIT) / 0.42, WORDS[lv], WORD_COL[lv]);
+      }
+    },
+  });
+  window.__arcadeIntro = intro;
+  intro.start();
+})();
 </script>
 </body>
 </html>

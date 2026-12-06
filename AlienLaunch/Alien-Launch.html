@@ -68,9 +68,10 @@
 <div id="hud">
   <div class="chip"><small id="hStage">Oort Gate</small><span id="hMission">Mission 1</span></div>
   <div class="chip"><small>Score</small><span id="hScore">0</span></div>
+  <div class="chip" id="hBestChip"><small>Best</small><span id="hBest">0</span></div>
   <div class="chip" style="min-width:96px"><small>Fuel <span id="hFuelPct" style="float:right">100%</span></small><i class="bar"><b id="hFuel"></b></i></div>
   <div class="spacer"></div>
-  <button class="hudBtn" id="pauseBtn">❚❚</button>
+  <button class="hudBtn" id="pauseBtn" aria-label="Pause">❚❚</button>
 </div>
 <div id="bubble"><canvas id="zibFace" width="80" height="80"></canvas><span id="bubbleText"></span></div>
 <div id="overlay">
@@ -177,7 +178,7 @@ const safeSpeed = () => G.intro ? 0.6 : 0.42; // touchdown speed limit, in S per
 
 // ---------- save ----------
 const KEY = "alienLaunch.v1";
-let SAVE = { stars: {}, sound: true, seenHelp: false };
+let SAVE = { stars: {}, best: {}, sound: true, seenHelp: false };
 try {
   Object.assign(SAVE, JSON.parse(localStorage.getItem(KEY)) || {});
 } catch (e) {}
@@ -191,14 +192,22 @@ SAVE.pilotStars = Object.fromEntries(Object.keys(PILOTS).map(pilot => [
 ]));
 SAVE.worldOrder = 3;
 delete SAVE.stars;
+// best scores: keep per-pilot progress when worlds are reordered, then migrate legacy "stars"
+const priorBest = SAVE.best ?? SAVE.stars ?? {};
+SAVE.best = Object.fromEntries(Object.keys(PILOTS).map(pilot => [
+  pilot, Object.fromEntries(Object.entries(priorBest[pilot] || {}).map(([key, value]) => [
+    key.replace(/^[0-3](?=-)/, world => String(worldIndexMap[world])), value
+  ]))
+]));
 const selectedPilot = () => Object.hasOwn(PILOTS, SAVE.pilot) ? SAVE.pilot : "blip";
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(SAVE)); } catch (e) {} };
 const starsOf = (st, m) => SAVE.pilotStars[selectedPilot()][st + "-" + m] || 0;
 const unlocked = (st, m) => (st === 0 && m === 0) || (m > 0 ? starsOf(st, m - 1) > 0 : starsOf(st - 1, MISSIONS - 1) > 0);
 const totalStars = () => Object.values(SAVE.pilotStars[selectedPilot()]).reduce((a, b) => a + b, 0);
+const bestOf = (st, m) => SAVE.best[selectedPilot()][st + "-" + m] || 0;
 
 // ---------- sound ----------
-let AC = null, thrustNode = null;
+let AC = null, thrustNode = null, thrustBuffer = null;
 function audio() { if (!AC) try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} if (AC && AC.state === "suspended") AC.resume(); }
 function tone(f, dur, type = "sine", vol = 0.1, delay = 0, slide = 0) {
   if (!SAVE.sound || !AC) return;
@@ -210,9 +219,12 @@ function tone(f, dur, type = "sine", vol = 0.1, delay = 0, slide = 0) {
 function thrustSound(on) { // a soft rumble while thrusting
   if (!AC || !SAVE.sound) { on = false; }
   if (on && !thrustNode && AC) {
-    const n = AC.sampleRate, b = AC.createBuffer(1, n, n), d = b.getChannelData(0); for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
+    if (!thrustBuffer) { // one second of noise, generated once and reused for every thrust
+      const n = AC.sampleRate; thrustBuffer = AC.createBuffer(1, n, n);
+      const d = thrustBuffer.getChannelData(0); for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
+    }
     const src = AC.createBufferSource(), f = AC.createBiquadFilter(), g = AC.createGain();
-    src.buffer = b; src.loop = true; f.type = "lowpass"; f.frequency.value = 420; g.gain.value = 0.07; src.connect(f).connect(g).connect(AC.destination); src.start();
+    src.buffer = thrustBuffer; src.loop = true; f.type = "lowpass"; f.frequency.value = 420; g.gain.value = 0.07; src.connect(f).connect(g).connect(AC.destination); src.start();
     thrustNode = { src, g };
   } else if (!on && thrustNode) { thrustNode.src.stop(); thrustNode = null; }
 }
@@ -327,6 +339,8 @@ const debrisY = d => (d.y0 + d.amp * Math.sin(G.flightTime * d.w + d.ph)) * H;
 function hud() {
   if (!G) return;
   $("hStage").textContent = G.ST.short; $("hMission").textContent = `Mission ${G.m + 1}`; $("hScore").textContent = G.score;
+  $("hBest").textContent = bestOf(G.st, G.m);
+  $("hBestChip").style.display = bestOf(G.st, G.m) ? "" : "none"; // hide until a score exists
 }
 
 // ---------- terrain: rough ground with the launch pad near 0 and the landing pad at padX ----------
@@ -469,6 +483,7 @@ function update(dt) {
 }
 function touchdown() {
   G.done = true; G.endAt = G.t; G.y = groundY(G.padX) - SHIP_R() * 0.95; holding = false; thrustSound(false);
+  navigator.vibrate?.(40); // a soft tick to confirm a clean landing
   const soft = 1 - G.vy / (safeSpeed() * S), centre = 1 - Math.abs(G.x - G.padX) / (G.padW / 2);
   G.landing = { soft, centre, speed: G.vy / S };
   G.stars = 1 + (soft > 0.45 ? 1 : 0) + (soft > 0.45 && centre > 0.8 ? 1 : 0);
@@ -476,6 +491,9 @@ function touchdown() {
   const key = G.st + "-" + G.m;
   const pilotStars = SAVE.pilotStars[G.pilot];
   pilotStars[key] = Math.max(pilotStars[key] || 0, G.stars);
+  const pilotBest = SAVE.best[G.pilot];
+  G.newBest = G.score > (pilotBest[key] || 0);
+  pilotBest[key] = Math.max(pilotBest[key] || 0, G.score);
   save();
   SFX.land(); hud();
   say(G.stars === 3 ? "Perfect landing! Textbook, controller." : G.stars === 2 ? "Nice and soft. Well done!" : "Down in one piece. Try for a softer touch!", 3);
@@ -675,9 +693,9 @@ function debrisArt(c, x, y, r, theme, seed, t) {
 
 let skyKey = "", skyCv = document.createElement("canvas");
 function drawSky() {
-  const key = [G.st, W, H, DPR].join("|");
-  if (key !== skyKey) {
-    skyKey = key; skyCv.width = W * DPR; skyCv.height = H * DPR;
+  const skyId = [G.st, W, H, DPR].join("|");
+  if (skyId !== skyKey) {
+    skyKey = skyId; skyCv.width = W * DPR; skyCv.height = H * DPR;
     const c = skyCv.getContext("2d"); c.setTransform(DPR, 0, 0, DPR, 0, 0);
     const g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, G.ST.sky[1]); g.addColorStop(1, G.ST.sky[0]); c.fillStyle = g; c.fillRect(0, 0, W, H);
     const R = rand(5 + G.st * 13);
@@ -841,7 +859,8 @@ function missionsMenu() {
   openMenu(`<p class="kicker">Missions</p><h2>Choose a mission</h2>
     ${STAGES.map((st, i) => `<div class="stageHead"><canvas data-planet="${i}"></canvas><div><b>${i + 1} · ${st.name}</b><small>${st.feel}</small></div></div>
       <div class="missions">${Array.from({ length: MISSIONS }, (_, m) => `<button class="big ${unlocked(i, m) && !starsOf(i, m) ? "main" : ""}" data-act="go" data-arg="${i}|${m}" ${unlocked(i, m) ? "" : "disabled"}>
-        ${unlocked(i, m) ? `Mission ${m + 1}<br><span class="stars">${starStr(starsOf(i, m))}</span>` : `🔒<br><small>Mission ${m + 1}</small>`}</button>`).join("")}</div>`).join("")}
+        ${unlocked(i, m) ? `Mission ${m + 1}<br><span class="stars">${starStr(starsOf(i, m))}</span><small>Best ${bestOf(i, m) || "–"}</small>` : `🔒<br><small>Mission ${m + 1}</small>`}</button>`).join("")}</div>`).join("")}
+    <p style="font-size:12px;color:var(--dim);margin:8px 0 0">Earn ★ on a mission to unlock the next one.</p>
     <button class="big" data-act="title" style="margin-top:14px">Back</button>`);
 }
 function pauseMenu() {
@@ -855,7 +874,7 @@ function pauseMenu() {
 function crashMenu() {
   openMenu(`<p class="kicker">${G.ST.name} · Mission ${G.m + 1}</p><h2>Crashed!</h2>
     <p>${G.fuel <= 0 && G.why !== "obstacle" && G.why !== "debris" && G.why !== "tunnel" ? "You ran out of fuel. Grab the glowing fuel cells along the way, and save some for the landing." : { tunnel: "You scraped a tunnel wall. Start climbing or dropping before each bend.", debris: "You hit floating debris. It drifts between the gaps, so watch ahead.", obstacle: "You clipped an obstacle. Aim for the middle of each gap.", ground: "You dropped too low. Tap or hold to stay up.", rocks: "You touched down on the rocks. Wait until you're over the green pad.", hard: "You hit the pad too fast. Keep the speed meter green as you land." }[G.why]}</p>
-    <div class="stats"><div>${G.passed}/${G.gates.length + G.tunnels.length}<small>Obstacles</small></div><div>${G.score}<small>Score</small></div></div>
+    <div class="stats"><div>${G.passed}/${G.gates.length + G.tunnels.length}<small>Obstacles</small></div><div>${G.score}<small>Score</small></div><div>${bestOf(G.st, G.m) || "–"}<small>Best</small></div></div>
     <button class="big main" data-act="retry">Try again</button>
     <button class="big" data-act="missions">Missions</button>`);
 }
@@ -863,7 +882,8 @@ function landedMenu() {
   const next = G.m + 1 < MISSIONS ? [G.st, G.m + 1] : G.st + 1 < STAGES.length ? [G.st + 1, 0] : null;
   openMenu(`<p class="kicker">${G.ST.name} · Mission ${G.m + 1}</p><h2>Landed!</h2>
     <div class="bigStars">${starStr(G.stars)}</div>
-    <div class="stats"><div>${G.score}<small>Score</small></div><div>${G.landing.speed.toFixed(2)}<small>Touchdown speed</small></div><div>${Math.round(G.landing.centre * 100)}%<small>On target</small></div></div>
+    <div class="stats"><div>${G.score}<small>Score${G.newBest ? ' <span style="color:var(--gold);font-size:14px">NEW!</span>' : ""}</small></div><div>${G.landing.speed.toFixed(2)}<small>Touchdown speed</small></div><div>${Math.round(G.landing.centre * 100)}%<small>On target</small></div></div>
+    <p style="font-size:13px;color:var(--dim);margin:0 0 8px">Best on this mission: <b style="color:var(--ink)">${bestOf(G.st, G.m)}</b></p>
     <p style="font-size:13px;color:var(--dim)">★ landed · ★★ soft (under ${(safeSpeed() * 0.55).toFixed(2)}) · ★★★ soft and dead centre</p>
     ${next ? `<button class="big main" data-act="go" data-arg="${next[0]}|${next[1]}">Next: ${next[1] === 0 ? STAGES[next[0]].name : "Mission " + (next[1] + 1)} ▶</button>` : `<p><b style="color:var(--good)">Every mission complete!</b> Go back for 3 stars on each.</p>`}
     <button class="big" data-act="retry">Fly it again</button>
@@ -987,6 +1007,338 @@ function frame(now) {
 newMission(0, 0); paused = true; $("bubble").classList.remove("on"); bubbleT = 0;
 titleMenu();
 requestAnimationFrame(frame);
+</script>
+<script>
+"use strict";
+// ---------- Boot intro (same style as the Alien Defense, Bowling, Pool and Dr. Alien intros) ----------
+// Plays for about 6 seconds on every load, then fades into the menu. Skip button / Enter / Space / Esc skip it.
+// Sound starts on its own when the browser allows it; otherwise it starts on the first tap or key press.
+function arcadeIntro(cfg) {
+  const DUR = 6.2, HIT = 0.55, BEAT = 1.25, INK = "#0a0f22";
+  const FONT = '"Arial Rounded MT Bold","Trebuchet MS",system-ui,sans-serif';
+  const css = document.createElement("style");
+  css.textContent = `#arcadeIntro{position:fixed;inset:0;z-index:9000;background:${cfg.bg || "#070b16"};overflow:hidden;touch-action:none;transition:opacity .45s ease}
+#arcadeIntro.leaving{opacity:0;pointer-events:none}#arcadeIntro canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+#arcadeIntro button{position:absolute;top:max(12px,env(safe-area-inset-top));z-index:1;min-height:38px;padding:7px 12px;border-radius:10px;border:1px solid #ffffff40;background:#0b1230cc;color:#eef2ff;font:700 14px system-ui,sans-serif;cursor:pointer}
+#arcadeIntro [data-k=skip]{left:max(12px,env(safe-area-inset-left))}#arcadeIntro [data-k=sound]{right:max(12px,env(safe-area-inset-right))}`;
+  document.head.appendChild(css);
+  const root = document.createElement("div");
+  root.id = "arcadeIntro";
+  root.innerHTML = `<canvas aria-hidden="true"></canvas><button type="button" data-k="skip">Skip intro</button><button type="button" data-k="sound">🔇 Sound: Off</button>`;
+  document.body.appendChild(root);
+  const canvas = root.querySelector("canvas"), skipBtn = root.querySelector("[data-k=skip]"), soundBtn = root.querySelector("[data-k=sound]");
+
+  const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
+  const lerp = (a, b, k) => a + (b - a) * k;
+  const hash = k => { const v = Math.sin(k * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v); };
+  const easeOutBack = x => 1 + 2.7 * (x - 1) ** 3 + 1.7 * (x - 1) ** 2;
+  function easeOutBounce(x) {
+    const n = 7.5625, d = 2.75;
+    if (x < 1 / d) return n * x * x;
+    if (x < 2 / d) return n * (x -= 1.5 / d) * x + 0.75;
+    if (x < 2.5 / d) return n * (x -= 2.25 / d) * x + 0.9375;
+    return n * (x -= 2.625 / d) * x + 0.984375;
+  }
+  function shade(hex, f) {
+    const n = parseInt(hex.slice(1), 16); let r = n >> 16, g = (n >> 8) & 255, b = n & 255;
+    const m = f < 0 ? 0 : 255, a = Math.abs(f);
+    return `rgb(${Math.round(r + (m - r) * a)},${Math.round(g + (m - g) * a)},${Math.round(b + (m - b) * a)})`;
+  }
+  function txt(c, str, x, y, size, col, opts = {}) {
+    c.save(); c.font = `${opts.weight || 900} ${size}px ${FONT}`; c.textAlign = opts.align || "center"; c.textBaseline = "middle"; c.lineJoin = "round";
+    if (opts.max) { const w = c.measureText(str).width; if (w > opts.max) { const k = opts.max / w; c.translate(x, y); c.scale(k, k); x = 0; y = 0; } }
+    if ((opts.outline ?? 0.24) > 0) { c.lineWidth = size * (opts.outline ?? 0.24); c.strokeStyle = INK; c.strokeText(str, x, y + size * 0.07); c.strokeText(str, x, y); }
+    const g = c.createLinearGradient(0, y - size / 2, 0, y + size / 2); g.addColorStop(0, col[0]); g.addColorStop(1, col[1] || col[0]);
+    c.fillStyle = g; c.fillText(str, x, y); c.restore();
+  }
+  function wordWidth(c, word, size) { c.save(); c.font = `900 ${size}px ${FONT}`; const w = [...word].reduce((a, ch) => a + c.measureText(ch).width + size * 0.04, 0); c.restore(); return w; }
+  function bounceWord(c, word, cx, y, size, t, start, col, onLand) {
+    c.save(); c.font = `900 ${size}px ${FONT}`; const sp = size * 0.04;
+    const widths = [...word].map(ch => c.measureText(ch).width + sp), total = widths.reduce((a, b) => a + b, 0); c.restore();
+    let x = cx - total / 2;
+    [...word].forEach((ch, i) => {
+      const lt = t - start - i * 0.07, w = widths[i];
+      if (lt > 0 && ch !== " ") {
+        const k = Math.min(1, lt / 0.55), drop = (1 - easeOutBounce(k)) * size * 2.2;
+        const sq = lt < 0.6 ? 1 + 0.18 * Math.sin(Math.min(1, lt / 0.6) * Math.PI * 3) * (1 - k) : 1;
+        if (lt >= 0.2 && onLand) onLand(i);
+        c.save(); c.translate(x + w / 2, y - drop + Math.sin(t * 3 + i * 0.8) * size * 0.03); c.rotate(Math.sin(t * 2 + i) * 0.04); c.scale(1 / sq, sq);
+        txt(c, ch, 0, 0, size, col); c.restore();
+      }
+      x += w;
+    });
+  }
+  function ribbon(c, x, y, w, h, label, col) {
+    c.save(); c.lineJoin = "round"; c.lineWidth = h * 0.14; c.strokeStyle = INK;
+    for (const sg of [-1, 1]) {
+      c.beginPath(); c.moveTo(x + sg * w / 2, y - h * 0.3); c.lineTo(x + sg * (w / 2 + h * 0.6), y - h * 0.3); c.lineTo(x + sg * (w / 2 + h * 0.4), y + h * 0.1);
+      c.lineTo(x + sg * (w / 2 + h * 0.6), y + h * 0.5); c.lineTo(x + sg * w / 2, y + h * 0.5); c.closePath(); c.fillStyle = shade(col, -0.35); c.fill(); c.stroke();
+    }
+    c.beginPath(); c.roundRect(x - w / 2, y - h / 2, w, h, h * 0.2); c.fillStyle = col; c.fill(); c.stroke(); c.restore();
+    txt(c, label, x, y, h * 0.6, ["#ffffff", "#eef3ff"], { outline: 0.22, max: w - h * 0.4 });
+  }
+  function starPath(c, x, y, r, n = 8, inner = 0.45) {
+    c.beginPath();
+    for (let k = 0; k < n * 2; k++) { const a = k * Math.PI / n - Math.PI / 2, rr = k % 2 ? r * inner : r; c.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); }
+    c.closePath();
+  }
+  function sparkle(c, x, y, r, col = "#fff6d8") { starPath(c, x, y, r, 4, 0.3); c.fillStyle = col; c.fill(); }
+  function burst(c, x, y, r, k, word, col) { // comic star-burst; k = 0..1 age
+    const s = easeOutBack(Math.min(1, k * 3)) * (1 - Math.max(0, k - 0.6) / 0.4);
+    if (s <= 0) return;
+    c.save(); c.translate(x, y); c.rotate(k * 0.6); c.scale(s, s);
+    starPath(c, 0, 0, r); c.fillStyle = col; c.fill(); c.lineWidth = r * 0.12; c.lineJoin = "round"; c.strokeStyle = INK; c.stroke();
+    starPath(c, 0, 0, r * 0.6); c.fillStyle = "#ffffff"; c.fill(); c.restore();
+    if (word) { c.save(); c.translate(x, y); c.scale(s, s); txt(c, word, 0, 0, r * 0.42, ["#ffffff", shade(col, 0.2)], { outline: 0.24, max: r * 1.9 }); c.restore(); }
+  }
+  function sky(c, W, H, t, cols, stars = 40) {
+    const g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, cols[0]); g.addColorStop(0.6, cols[1]); g.addColorStop(1, cols[2]);
+    c.fillStyle = g; c.fillRect(0, 0, W, H);
+    for (let i = 0; i < stars; i++) {
+      const tw = 0.5 + 0.5 * Math.sin(t * 3 + i); c.globalAlpha = 0.3 + 0.6 * tw; const x = hash(i) * W, y = hash(i + 50) * H;
+      if (hash(i + 99) < 0.2) sparkle(c, x, y, 2 + 2 * hash(i + 7)); else { c.fillStyle = "#fff6d8"; c.fillRect(x, y, 1.5, 1.5); }
+    }
+    c.globalAlpha = 1;
+  }
+  // a little flying saucer, side view; tilt in radians
+  function saucer(c, x, y, r, t, col = "#4fd1ff", tilt = 0, pilot = "blip") {
+    c.save(); c.translate(x, y); c.rotate(tilt);
+    c.fillStyle = "rgba(160,235,255,0.25)"; c.beginPath(); c.arc(0, -r * 0.18, r * 0.52, Math.PI, 0); c.fill();
+    if (pilot && typeof CHARS !== "undefined") { c.save(); c.beginPath(); c.arc(0, -r * 0.18, r * 0.5, Math.PI, 0); c.clip(); CHARS.draw(c, pilot, 0, -r * 0.2, r * 0.26, t); c.restore(); }
+    c.strokeStyle = "rgba(220,250,255,0.8)"; c.lineWidth = Math.max(1.5, r * 0.06); c.beginPath(); c.arc(0, -r * 0.18, r * 0.52, Math.PI, 0); c.stroke();
+    const g = c.createLinearGradient(0, -r * 0.3, 0, r * 0.3); g.addColorStop(0, "#dfe6f5"); g.addColorStop(1, "#6f7ea3");
+    c.fillStyle = g; c.beginPath(); c.ellipse(0, 0, r, r * 0.34, 0, 0, Math.PI * 2); c.fill();
+    c.lineWidth = Math.max(1.5, r * 0.08); c.strokeStyle = INK; c.stroke();
+    for (let k = 0; k < 5; k++) { const on = Math.floor(t * 6 + k) % 2 === 0; c.fillStyle = on ? col : shade(col, -0.6); c.beginPath(); c.arc((k - 2) * r * 0.38, r * 0.06, r * 0.08, 0, Math.PI * 2); c.fill(); }
+    c.restore();
+  }
+  const kit = { clamp, lerp, hash, easeOutBack, easeOutBounce, shade, txt, burst, sparkle, starPath, sky, saucer, INK, FONT, HIT, BEAT };
+
+  // ----- sound -----
+  let fired = new Set(), lastBeat = -1, beatT = 0, mode = "off", t0 = 0, raf = 0, musicStep = 0;
+  const beep = (...a) => { try { cfg.beep(...a); } catch (e) { /* audio unavailable */ } };
+  const canPlay = () => !document.hidden && cfg.soundOn();
+  const SOUNDS = Object.assign({
+    plink: i => beep(880 * 2 ** ((i % 6) * 2 / 12), 0.07, "triangle", 0.035),
+    whoosh: () => [330, 440, 554, 660].forEach((f, i) => beep(f, 0.08, "sine", 0.03, i * 0.03)),
+    shoot: () => { beep(620, 0.09, "square", 0.03); beep(930, 0.07, "square", 0.025, 0.04); },
+    hit: () => { beep(180, 0.16, "sawtooth", 0.05); beep(660, 0.1, "triangle", 0.05, 0.05); beep(990, 0.12, "triangle", 0.045, 0.1); },
+    win: () => { [523, 659, 784, 1047].forEach((f, i) => beep(f, 0.24, "triangle", 0.05, i * 0.09)); beep(1319, 0.5, "sine", 0.04, 0.42); },
+  }, cfg.sounds || {});
+  function play(key, name, ...args) { if (fired.has(key)) return; fired.add(key); if (canPlay() && SOUNDS[name]) SOUNDS[name](...args); }
+  // "Rocket Hop": the chiptune loop the other Alien Arcade intros use
+  const BPM = 126, STEP = 60 / BPM / 2;
+  const BASS = [43, null, 43, 50, null, 50, 47, null, 48, null, 48, 55, null, 55, 50, null, 43, null, 43, 50, null, 50, 47, null, 45, null, 47, null, 48, null, 50, null];
+  const MELODY = [79, null, 83, null, 86, null, 83, 81, 79, null, null, 76, 78, null, 79, null, 81, null, 83, null, 86, null, 88, 86, 83, null, 81, null, 79, null, null, null];
+  const hz = n => 440 * 2 ** ((n - 69) / 12);
+  function music(t) {
+    if (!canPlay() || cfg.music === false) { musicStep = Math.ceil(t / STEP); return; }
+    while (musicStep * STEP < t + 0.12) {
+      const k = musicStep % 32, delay = Math.max(0, musicStep * STEP - t);
+      if (musicStep * STEP >= t - 0.05) {
+        if (BASS[k] != null) beep(hz(BASS[k]), STEP * 1.6, "triangle", 0.05, delay);
+        if (MELODY[k] != null) beep(hz(MELODY[k] + (cfg.transpose || 0)), STEP * 1.4, "square", 0.018, delay);
+        if (k % 8 === 0 || k === 10 || k === 26) beep(150, 0.14, "sine", 0.09, delay, 0.3);
+        if (k % 8 === 4) beep(1800, 0.05, "square", 0.012, delay);
+      }
+      musicStep++;
+    }
+  }
+  const soundLabel = () => cfg.soundOn() ? "🔊 Sound: On" : "🔇 Sound: Off";
+  function refreshSound() { const s = soundLabel(); if (soundBtn.textContent !== s) soundBtn.textContent = s; }
+  soundBtn.addEventListener("click", () => {
+    if (cfg.toggleSound && cfg.soundOn()) cfg.toggleSound(false);
+    else { if (cfg.toggleSound) cfg.toggleSound(true); cfg.unlock(); }
+    if (cfg.refreshMenu) cfg.refreshMenu();
+    refreshSound();
+  });
+  // autoplay: try right away; if the browser blocks it, the first tap or key press anywhere starts it
+  const wake = () => { if (mode === "play") cfg.unlock(); };
+
+  // ----- the frame -----
+  function draw(c, W, H, t) {
+    const p = Math.min(1, t / 5), lv = clamp(Math.floor(p * 4), 0, 3), b = p >= 1 ? 1 : (p * 4) % 1, beat = cfg.beats[lv];
+    if (lv !== lastBeat) { if (lastBeat >= 0) play("w" + lv, "whoosh"); lastBeat = lv; beatT = t; }
+    const y0 = H * 0.33, y1 = H * 0.77, w = Math.min(W * 0.92, (y1 - y0) * 2.4);
+    const R = { x0: (W - w) / 2, x1: (W + w) / 2, y0, y1, w, h: y1 - y0, cx: W / 2, cy: (y0 + y1) / 2 };
+    c.save(); cfg.scene(c, W, H, t, { p, lv, b, R, beat, play, kit }); c.restore();
+    // title: words bounce in, shrunk to fit narrow screens
+    const size = Math.min(W * 0.16, H * 0.075), ty = H * 0.11;
+    const [w1, w2] = cfg.title, s1 = Math.min(size * (cfg.titleScale?.[0] ?? 0.78), W * 0.9 / wordWidth(c, w1, 1)), s2 = Math.min(size * (cfg.titleScale?.[1] ?? 1), W * 0.9 / wordWidth(c, w2, 1));
+    bounceWord(c, w1, W / 2, ty, s1, t, 0.15, cfg.titleColors[0], i => play("a" + i, "plink", i));
+    bounceWord(c, w2, W / 2, ty + size * 0.95, s2, t, 0.42, cfg.titleColors[1], i => play("b" + i, "plink", i + 3));
+    const bs = easeOutBack(clamp((t - beatT) / 0.45));
+    c.save(); c.translate(W / 2, ty + size * 1.95); c.scale(bs, bs);
+    ribbon(c, 0, 0, Math.min(W * 0.62, 330), H < 500 ? Math.max(18, size * 0.5) : Math.max(26, size * 0.42), beat.label, beat.ribbon || beat.col);
+    c.restore();
+    const bw = Math.min(W * 0.82, 440), bh = Math.max(H < 500 ? 22 : 30, H * 0.045), bx = (W - bw) / 2, by = Math.min(H * 0.84, H - bh * 2.5);
+    if (p < 1) {
+      c.beginPath(); c.roundRect(bx, by + bh * 0.15, bw, bh, bh / 2); c.fillStyle = "rgba(0,0,0,0.35)"; c.fill();
+      c.beginPath(); c.roundRect(bx, by, bw, bh, bh / 2); c.fillStyle = INK; c.fill();
+      const ix = bx + bh * 0.16, iy = by + bh * 0.16, iw = bw - bh * 0.32, ih = bh * 0.68, fw = Math.max(ih, iw * p);
+      c.save(); c.beginPath(); c.roundRect(ix, iy, fw, ih, ih / 2); c.clip();
+      const g = c.createLinearGradient(ix, 0, ix + iw, 0); cfg.barColors.forEach((col, i) => g.addColorStop(i / (cfg.barColors.length - 1), col));
+      c.fillStyle = g; c.fillRect(ix, iy, fw, ih);
+      c.fillStyle = "rgba(255,255,255,0.22)";
+      for (let sx = ix - ih * 2 + ((t * 40) % (ih * 1.4)); sx < ix + fw; sx += ih * 1.4) { c.beginPath(); c.moveTo(sx, iy + ih); c.lineTo(sx + ih * 0.7, iy + ih); c.lineTo(sx + ih * 1.4, iy); c.lineTo(sx + ih * 0.7, iy); c.fill(); }
+      c.restore();
+      txt(c, Math.round(p * 100) + "%", bx + bw / 2, by + bh / 2, bh * 0.62, ["#ffffff", "#e3e9ff"], { outline: 0.28 });
+      if (typeof CHARS !== "undefined") CHARS.draw(c, cfg.runner || "runner", bx + bh * 0.4 + (bw - bh * 0.8) * p, by - bh * 0.62 - Math.abs(Math.sin(t * 9)) * 5, bh * 0.5, t, 0, 0);
+      txt(c, cfg.tips[Math.floor(t / 2.5) % cfg.tips.length], W / 2, by + bh * 1.75, Math.max(13, size * 0.22), ["#ffffff", "#d7dcff"], { outline: 0.2, max: W * 0.9 });
+    } else {
+      play("win", "win");
+      const k = ((t - 5) % 1.2) / 1.2;
+      burst(c, W / 2, by + bh / 2, Math.min(W, H) * 0.12, Math.min(k, 0.59), null, cfg.finale.col);
+      txt(c, cfg.finale.word, W / 2, by + bh / 2, Math.min(W, H) * 0.075, ["#ffffff", cfg.finale.col], { outline: 0.22, max: W * 0.8 });
+    }
+  }
+  function frame(now) {
+    if (mode !== "play") return;
+    const d = Math.min(2, window.devicePixelRatio || 1), W = innerWidth, H = innerHeight;
+    if (canvas.width !== Math.round(W * d) || canvas.height !== Math.round(H * d)) { canvas.width = Math.round(W * d); canvas.height = Math.round(H * d); }
+    const c = canvas.getContext("2d"); c.setTransform(d, 0, 0, d, 0, 0);
+    const t = (now - t0) / 1000;
+    if (Math.floor(t * 2) !== Math.floor((t - 0.02) * 2)) cfg.unlock(); // keep asking: some browsers allow audio a moment later
+    music(t);
+    draw(c, W, H, Math.min(t, DUR));
+    refreshSound();
+    if (t >= DUR) finish(); else raf = requestAnimationFrame(frame);
+  }
+  function finish() {
+    if (mode !== "play") return;
+    mode = "leaving"; cancelAnimationFrame(raf);
+    root.classList.add("leaving");
+    window.removeEventListener("keydown", onKey, true);
+    document.removeEventListener("pointerdown", wake, true);
+    if (cfg.onDone) cfg.onDone();
+    setTimeout(() => { root.hidden = true; mode = "off"; }, 450);
+  }
+  function onKey(event) {
+    if (mode !== "play") return;
+    event.stopPropagation(); // the menu underneath must not react
+    cfg.unlock();
+    if (event.key === "Enter" || event.key === " " || event.key === "Escape") { event.preventDefault(); finish(); }
+  }
+  skipBtn.addEventListener("click", finish);
+  function start() {
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) { root.hidden = true; return; }
+    mode = "play"; t0 = performance.now(); fired = new Set(); lastBeat = -1; musicStep = 0;
+    window.addEventListener("keydown", onKey, true);
+    document.addEventListener("pointerdown", wake, true);
+    cfg.unlock();
+    refreshSound();
+    raf = requestAnimationFrame(frame);
+  }
+  return { start, draw, kit };
+}
+// "Liftoff!": the lander climbs through a themed obstacle in each world — thread an ice-spire gate on Oort,
+// ride past a Jupiter storm wall, duck a Mars boulder arch, weave Earth skyscraper gates — then touches down
+// with a burst word. Uses the game's own art (lander, column, fuelCell). Drawn fresh each frame from t only.
+(() => {
+  const TAU = Math.PI * 2;
+  const RIBBON = ["#4f8fd6", "#c07a2a", "#c05a3a", "#2fae6b"];
+  const WORDS = ["GATE!", "GUST!", "DIP!", "PERFECT!"], WORD_COL = ["#7fe8ff", "#ffb84d", "#ff8f5d", "#5dff9b"];
+  const GAP = [0.5, 0.36, 0.56, 0.46]; // where the ship passes through the obstacle, per world
+  const intro = arcadeIntro({
+    bg: "#070b16",
+    title: ["ALIEN", "LAUNCH"],
+    titleColors: [["#fff6c8", "#ffd25d"], ["#e2f7ff", "#4fd1ff"]],
+    beats: [
+      { label: "OORT GATE", ribbon: RIBBON[0] }, { label: "JUPITER STORM", ribbon: RIBBON[1] },
+      { label: "MARS, THE RED WALL", ribbon: RIBBON[2] }, { label: "EARTH, FINAL STAND", ribbon: RIBBON[3] },
+    ],
+    barColors: ["#7fe8ff", "#ffb84d", "#ff8f5d", "#5dff9b"], runner: "blip",
+    finale: { word: "TOUCHDOWN!", col: "#5dff9b" },
+    tips: ["Hold to lift off and climb. Tap to boost.", "Thread the gaps between the obstacles.",
+      "Grab glowing fuel cells to keep the thruster running.", "Watch for wind gusts and rain squalls.",
+      "Hold to brake and keep the speed meter green on the pad."],
+    sounds: {
+      gate: () => { tone(880, 0.08, "triangle", 0.05); tone(1320, 0.1, "triangle", 0.04, 0.06); },
+      wind: () => { tone(300, 0.25, "sine", 0.035, 0, 1.8); tone(520, 0.2, "sine", 0.03, 0.08, 1.5); },
+    },
+    beep: (f, d, type, v, delay = 0, slide = 0) => tone(f, d, type, v, delay, slide),
+    soundOn: () => SAVE.sound && !!AC && AC.state === "running",
+    toggleSound: on => { SAVE.sound = on; save(); },
+    unlock: () => audio(),
+    refreshMenu: () => document.querySelectorAll('button[data-act="sound"]').forEach(b => { b.textContent = `Sound: ${SAVE.sound ? "On" : "Off"}`; }),
+    scene(c, W, H, t, A) {
+      const { lv, b, R, kit: K } = A, HIT = K.HIT, BEAT = K.BEAT;
+      const st = STAGES[lv], S = Math.min(R.w, R.h), shipR = S * 0.062;
+      // world sky cross-fading in as each beat starts
+      const fade = K.clamp((t - lv * BEAT) / 0.35);
+      const paint = (s2, a) => {
+        c.globalAlpha = a;
+        const g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, s2.sky[1]); g.addColorStop(1, s2.sky[0]);
+        c.fillStyle = g; c.fillRect(0, 0, W, H);
+        c.globalAlpha = 1;
+      };
+      paint(STAGES[Math.max(0, lv - (fade < 1 ? 1 : 0))], 1);
+      if (fade < 1 && lv > 0) paint(st, fade);
+      for (let i = 0; i < 26; i++) { c.globalAlpha = 0.25 + 0.5 * Math.abs(Math.sin(t * 2 + i)); c.fillStyle = "#fff6d8"; c.fillRect(K.hash(i) * W, K.hash(i + 40) * R.y0 * 0.9, 1.5, 1.5); }
+      c.globalAlpha = 1;
+      // ground strip across the bottom of the action band
+      const gy = R.y1 - S * 0.045;
+      const gg = c.createLinearGradient(0, gy, 0, R.y1 + 4); gg.addColorStop(0, st.ground[0]); gg.addColorStop(1, st.ground[1]);
+      c.fillStyle = gg; c.fillRect(0, gy, W, R.y1 - gy + 4);
+      // flight path: ship travels left to right, crossing the obstacle at the beat's HIT moment
+      const px = k => K.lerp(R.x0 + R.w * 0.1, R.x0 + R.w * 0.9, k);
+      const gapCy = R.y0 + GAP[lv] * R.h;
+      const py = k => {
+        const base = K.lerp(gy - shipR * 2.2, gapCy, K.clamp(k / HIT)); // climbs to gap height
+        const dip = Math.max(0, k - HIT) / (1 - HIT);
+        return base + Math.sin(K.clamp(k) * Math.PI) * -R.h * 0.04 + dip * dip * R.h * 0.3; // gentle arc, sinks after the gate
+      };
+      const tilt = k => K.clamp((py(k + 0.02) - py(k - 0.02)) / (S * 0.3), -1, 1) * 0.3;
+      const drawShip = (x, y, tl, thrust) => {
+        if (thrust) { // flame under the pod
+          const fl = 0.7 + 0.3 * Math.sin(t * 40);
+          c.save(); c.translate(x, y); c.rotate(tl);
+          const fg = c.createLinearGradient(0, shipR * 0.6, 0, shipR * (1.6 + fl * 0.8));
+          fg.addColorStop(0, "#fff6c0"); fg.addColorStop(0.4, "#ffb84d"); fg.addColorStop(1, "rgba(255,90,40,0)");
+          c.fillStyle = fg; c.beginPath(); c.moveTo(-shipR * 0.35, shipR * 0.6); c.quadraticCurveTo(0, shipR * (1.6 + fl * 0.8), shipR * 0.35, shipR * 0.6); c.fill();
+          c.restore();
+        }
+        lander(c, x, y, shipR, tl, t, false);
+      };
+      // the obstacle: themed columns top and bottom with a gap
+      const drawObstacle = (x) => {
+        const cw = shipR * 1.4, gap = shipR * 4.4;
+        column(c, x, R.y0 - 4, gapCy - gap / 2, cw, st.theme, 2 + lv, t, true);
+        column(c, x, gapCy + gap / 2, gy, cw, st.theme, 5 + lv, t, false);
+        if (lv === 1 && Math.sin(t * 3) > 0.8) { // storm-wall lightning
+          c.strokeStyle = "#fffbe0"; c.lineWidth = 2; c.beginPath();
+          c.moveTo(x - cw * 0.8, R.y0 + R.h * 0.08); c.lineTo(x + cw * 0.4, R.y0 + R.h * 0.18); c.lineTo(x - cw * 0.2, R.y0 + R.h * 0.26); c.stroke();
+        }
+      };
+      // fuel cells: one ahead on the approach (Oort, Earth), one just past the gate
+      if (lv === 0 || lv === 3) { const k = 0.42; fuelCell(c, px(k), py(k) - shipR * 1.7, shipR * 0.5, t); }
+      if (b < HIT + 0.12) { const k = HIT + 0.18; fuelCell(c, px(k), py(k) - shipR * 1.7, shipR * 0.5, t); }
+      // wind streaks on Jupiter's approach
+      if (lv === 1) {
+        c.strokeStyle = "rgba(255,230,200,0.3)"; c.lineWidth = 2;
+        for (let k = 0; k < 8; k++) {
+          const x = ((K.hash(k) * R.w + t * R.w * 0.6) % R.w) + R.x0, y = R.y0 + K.hash(k + 20) * R.h * 0.7;
+          c.beginPath(); c.moveTo(x, y); c.lineTo(x - S * 0.08, y + Math.sin(t * 4 + k) * 6); c.stroke();
+        }
+      }
+      drawObstacle(px(HIT));
+      // the ship: climbs to the gate, crosses at HIT, then sinks toward the ground
+      if (b < HIT) {
+        const k = K.clamp(b / HIT);
+        drawShip(px(k), py(k), tilt(k), true);
+        if (lv === 1 && k > 0.25) A.play("w", "wind");
+      } else {
+        A.play("h" + lv, lv === 1 ? "wind" : "gate");
+        const kk = K.clamp(HIT + (b - HIT));
+        const y = Math.min(py(kk), gy - shipR);
+        drawShip(px(kk), y, tilt(kk) * 0.5, b - HIT < 0.25);
+        K.burst(c, px(HIT), gapCy - shipR * 3.1, S * 0.15, (b - HIT) / 0.42, WORDS[lv], WORD_COL[lv]);
+      }
+    },
+  });
+  window.__arcadeIntro = intro;
+  intro.start();
+})();
 </script>
 </body>
 </html>

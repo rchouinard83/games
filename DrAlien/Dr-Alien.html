@@ -2094,6 +2094,7 @@ const introSplash = (() => {
     mode = "play"; t0 = performance.now(); fired = new Set(); lastBeat = -1;
     root.hidden = false; root.classList.remove("leaving");
     window.addEventListener("keydown", onKey, true);
+    unlockAudio(); // autoplay when the browser allows it; otherwise the first tap or key press starts the sound
     refreshSound();
     skipBtn.focus({ preventScroll: true });
     raf = requestAnimationFrame(frameFn);

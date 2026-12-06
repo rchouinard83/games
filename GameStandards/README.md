@@ -70,3 +70,11 @@ Insert the entry immediately after Alien Defense and set `isNew: true` on the ne
 Use [Alien Defense’s attacker gallery](../AlienDefense/Design/attacker-design.html) as the visual reference. It shows the animated silhouettes, colors, eyes, and movement for each alien. Blip is the green one-eyed blob, Jelly is the blue floating jellyfish, and Runner is the yellow alien with long legs and eye stalks. The gallery calls that Runner design **Zip**.
 
 For reusable canvas artwork, inspect the `CHARS` definitions in [Alien Slopes](../AlienSlopes/Alien-Slopes.html). Bring the relevant drawings into the new game’s HTML so the game stays self-contained.
+
+## Boot intro
+
+Every game opens with a 6-second animated intro (title bounces in, four beats with a ribbon and a burst word,
+loading bar with tips, finale), then fades into its menu. Skip button, Enter, Space or Esc skip it; sound
+autoplays when the browser allows it. Build new ones with the shared engine and scripts in
+[IntroKit](../IntroKit/README.md): copy a scene, run `inject.py`, check frames with `preview.py`.
+Draw the intro as its own scene; don't run the live game engine as a demo.
