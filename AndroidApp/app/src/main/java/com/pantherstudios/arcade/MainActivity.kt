@@ -50,13 +50,15 @@ class MainActivity : Activity() {
                     view: WebView,
                     url: String
                 ): Boolean {
-                    if (url.startsWith("mailto:")) {
+                    // Web links (the Panther Studios site, GitHub downloads) open in the
+                    // phone's browser: the games themselves are local files.
+                    if (url.startsWith("mailto:") || url.startsWith("http://") || url.startsWith("https://")) {
                         try {
                             startActivity(
                                 Intent(Intent.ACTION_VIEW, Uri.parse(url))
                             )
                         } catch (_: ActivityNotFoundException) {
-                            // No email app installed; stay in the game.
+                            // No app to open it with; stay in the game.
                         }
                         return true
                     }
