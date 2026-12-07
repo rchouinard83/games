@@ -1243,7 +1243,7 @@ function drawPanther(c, cx, cy, s, t) {
       const apk = (rel.assets || []).find((a) => /\.apk$/i.test(a.name || ""));
       if (!apk) return; // no APK on the release yet: keep /releases/latest
       link.href = apk.browser_download_url;
-      link.textContent = `\u2B07 Download Alien Arcade ${rel.tag_name} (APK)`;
+      link.textContent = "\u2B07 Download the latest Alien Arcade (APK)";
     })
     .catch(() => { link.href = fallback; }); // offline or rate-limited: browser fallback still works
 })();
