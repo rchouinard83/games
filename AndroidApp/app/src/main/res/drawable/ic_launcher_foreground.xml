@@ -1,51 +1,45 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Panther Studios launcher foreground: black panther head with glowing green eyes -->
+<!-- Alien Arcade launcher foreground: the one-eyed alien mascot (Commander Zib),
+     matching the launcher's canvas art: green dome, antenna with gold tip, big eye -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- ears -->
+    <!-- antenna stalk -->
     <path
-        android:fillColor="#05060C"
-        android:pathData="M36,40 L31,20 L50,30 Z" />
+        android:strokeColor="#5DFF9B"
+        android:strokeWidth="3"
+        android:strokeLineCap="round"
+        android:pathData="M54,38 L54,26" />
+    <!-- antenna gold tip -->
     <path
-        android:fillColor="#05060C"
-        android:pathData="M72,40 L77,20 L58,30 Z" />
-    <path
-        android:fillColor="#1D2440"
-        android:pathData="M37.5,37 L35,26 L45,31.5 Z" />
-    <path
-        android:fillColor="#1D2440"
-        android:pathData="M70.5,37 L73,26 L63,31.5 Z" />
-    <!-- head -->
-    <path
-        android:fillColor="#05060C"
-        android:pathData="M54,28 C38,28 29,40 29,52 C29,67 40,77 54,77 C68,77 79,67 79,52 C79,40 70,28 54,28 Z" />
-    <!-- face sheen -->
-    <path
-        android:fillColor="#0C1020"
-        android:pathData="M54,31 C41,31 33,41 33,52 C33,54 33.3,56 33.9,58 C40,52.5 47,49.5 54,49.5 C61,49.5 68,52.5 74.1,58 C74.7,56 75,54 75,52 C75,41 67,31 54,31 Z" />
-    <!-- green eyes -->
+        android:fillColor="#FFD25D"
+        android:pathData="M54,20 m-4,0 a4,4 0,1 1,8 0 a4,4 0,1 1,-8 0" />
+    <!-- head dome -->
     <path
         android:fillColor="#5DFF9B"
-        android:pathData="M37,50.5 Q44,44.5 50,51 Q44,56 37,50.5 Z" />
+        android:pathData="M54,34 C40,34 29,45 29,58 C29,68 36,76 45,78 L63,78 C72,76 79,68 79,58 C79,45 68,34 54,34 Z" />
+    <!-- dome shade -->
     <path
-        android:fillColor="#5DFF9B"
-        android:pathData="M71,50.5 Q64,44.5 58,51 Q64,56 71,50.5 Z" />
+        android:fillColor="#3FCC7C"
+        android:pathData="M79,58 C79,68 72,76 63,78 L45,78 C42,77.3 39.3,76 37,74.2 C45,75 60,73 68,64 C73,58.3 74.5,50 73.4,43.4 C76.9,47 79,52.2 79,58 Z" />
+    <!-- eye white -->
     <path
-        android:fillColor="#04170C"
-        android:pathData="M43.8,50.8 a1.5,3.4 0,1 1,3 0 a1.5,3.4 0,1 1,-3 0" />
+        android:fillColor="#FFFFFF"
+        android:pathData="M54,58 m-13,0 a13,13 0,1 1,26 0 a13,13 0,1 1,-26 0" />
+    <!-- pupil -->
     <path
-        android:fillColor="#04170C"
-        android:pathData="M61.2,50.8 a1.5,3.4 0,1 1,3 0 a1.5,3.4 0,1 1,-3 0" />
-    <!-- nose -->
+        android:fillColor="#10162C"
+        android:pathData="M57,58 m-6,0 a6,6 0,1 1,12 0 a6,6 0,1 1,-12 0" />
+    <!-- eye glint -->
     <path
-        android:fillColor="#232A48"
-        android:pathData="M51,61 L57,61 L54,65.5 Z" />
-    <!-- whiskers -->
+        android:fillColor="#FFFFFF"
+        android:pathData="M59.5,55.5 m-2,0 a2,2 0,1 1,4 0 a2,2 0,1 1,-4 0" />
+    <!-- mouth -->
     <path
-        android:strokeColor="#232A48"
-        android:strokeWidth="1"
-        android:pathData="M33,60 L45,62 M33.5,66 L45,64.5 M75,60 L63,62 M74.5,66 L63,64.5" />
+        android:strokeColor="#10162C"
+        android:strokeWidth="2.5"
+        android:strokeLineCap="round"
+        android:pathData="M48,73 Q54,77 60,73" />
 </vector>
