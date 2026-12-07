@@ -14,6 +14,9 @@ import android.view.WindowManager
 import android.webkit.WebChromeClient
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
 
 /**
  * Fullscreen WebView shell that loads the Alien Arcade launcher from assets.
@@ -76,6 +79,55 @@ class MainActivity : Activity() {
             webView.loadUrl(ARCADE_URL)
         }
         enterImmersiveMode()
+        checkForUpdate()
+    }
+
+    /**
+     * Quiet update check: asks GitHub for the newest release and compares its
+     * versionCode with this build. When a newer one exists, offers to open the
+     * permanent download link (the browser downloads it and Android updates
+     * the app in place — best scores and settings survive).
+     * Runs off the main thread; silent on any failure (offline, rate limits).
+     */
+    private fun checkForUpdate() {
+        Thread {
+            try {
+                val conn = (URL(LATEST_RELEASE_API).openConnection() as HttpURLConnection).apply {
+                    connectTimeout = 8000
+                    readTimeout = 8000
+                    setRequestProperty("Accept", "application/vnd.github+json")
+                }
+                if (conn.responseCode != HttpURLConnection.HTTP_OK) return@Thread
+                val text = conn.inputStream.bufferedReader().use { it.readText() }
+                val json = JSONObject(text)
+                // The release notes carry "versionCode: N" so we can compare
+                // builds without the tag name encoding a version.
+                val match = Regex("versionCode:\\s*(\\d+)").find(json.optString("body"))
+                    ?: return@Thread
+                val remoteCode = match.groupValues[1].toIntOrNull() ?: return@Thread
+                if (remoteCode > BuildConfig.VERSION_CODE) {
+                    runOnUiThread { offerUpdate() }
+                }
+            } catch (_: Exception) {
+                // Offline or blocked: no nagging, just play.
+            }
+        }.start()
+    }
+
+    private fun offerUpdate() {
+        if (isFinishing || isDestroyed) return
+        android.app.AlertDialog.Builder(this)
+            .setTitle("Alien Arcade update")
+            .setMessage("A newer version is available. Download it to update — your best scores are kept.")
+            .setPositiveButton("Download") { _, _ ->
+                try {
+                    startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(LATEST_APK_URL)))
+                } catch (_: ActivityNotFoundException) {
+                    // No browser: nothing else we can do.
+                }
+            }
+            .setNegativeButton("Not now", null)
+            .show()
     }
 
     /**
@@ -143,5 +195,12 @@ class MainActivity : Activity() {
         // The Arcade launcher is the hub page; games live beside it under www/.
         private const val ARCADE_URL =
             "file:///android_asset/www/AlienGameLauncher/AlienGameLauncher.html"
+
+        // Permanent update endpoints: the "latest" release is overwritten with
+        // each new build, so these URLs never change.
+        private const val LATEST_RELEASE_API =
+            "https://api.github.com/repos/rchouinard83/games/releases/latest"
+        private const val LATEST_APK_URL =
+            "https://github.com/rchouinard83/games/releases/download/latest/AlienArcade.apk"
     }
 }

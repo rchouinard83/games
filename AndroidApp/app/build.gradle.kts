@@ -7,6 +7,10 @@ android {
     namespace = "com.pantherstudios.arcade"
     compileSdk = 35
 
+    buildFeatures {
+        buildConfig = true // for BuildConfig.VERSION_CODE in the update check
+    }
+
     defaultConfig {
         applicationId = "com.pantherstudios.arcade"
         minSdk = 26
