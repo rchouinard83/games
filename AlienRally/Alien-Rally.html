@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<meta name="game-version" content="v1.0.0">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Alien Rally</title>
 <style>
@@ -64,6 +65,9 @@
   .race-tools button { background:#5c4326; border-color:#ba8a4d; }
   .race-tools button:disabled { opacity:.48; cursor:default; }
   .status { color:#96dbed; font-size:.83rem; font-weight:750; min-height:1.25em; margin:8px 0 0; }
+  .menu-links { margin-top:10px; }
+  .back-link { display:inline-flex; align-items:center; min-height:44px; padding:7px 14px; border:1px solid #496a87; border-radius:8px; background:#172d49; color:#eff8ff; font-size:.88rem; font-weight:800; text-decoration:none; }
+  .back-link:hover { border-color:#72ebff; }
   [hidden] { display:none !important; }
   @media(max-width:600px) {
     .track { font-size:.72rem; }
@@ -93,6 +97,7 @@
   <div class="race-tools" id="raceTools" hidden><strong id="item">No pickup</strong><button id="fire" data-act="fire" disabled>Fire · F</button></div>
   <p class="status" id="status" role="status"></p>
   <p class="notes"><b>Go</b> with ↑ or the touch button. <b>Steer</b> with ← →. <b>Brake</b> with ↓ or Space.</p>
+  <div class="menu-links"><a class="back-link" href="../AlienGameLauncher/AlienGameLauncher.html">← Back to Alien Arcade</a></div>
 </main>
 <script>
 "use strict";
@@ -360,6 +365,75 @@ const ITEMS = {
   shield:{name:"Shield",icon:"⛨",color:"#7dffaf"},
 };
 const SHIELD_TIME=5, SPIN_TIME=.52;
+// ---------- Sound (all synthesized; the game starts silent and stays muteable) ----------
+const AUDIO_KEY="alienRally.sound.v1";
+const audio={
+  ctx:null,master:null,engine:null,engineGain:null,skidGain:null,muted:false,skid:0,
+  load(){try{this.muted=localStorage.getItem(AUDIO_KEY)==="off";}catch{}},
+  init(){
+    if(this.ctx)return true;
+    try{
+      const AC=window.AudioContext||window.webkitAudioContext;
+      if(!AC)return false;
+      this.ctx=new AC();
+      this.master=this.ctx.createGain();
+      this.master.gain.value=this.muted?0:0.9;
+      this.master.connect(this.ctx.destination);
+      // hovering engine drone, always running; volume follows throttle and speed
+      this.engine=this.ctx.createOscillator();this.engine.type="sawtooth";this.engine.frequency.value=52;
+      const filter=this.ctx.createBiquadFilter();filter.type="lowpass";filter.frequency.value=420;
+      this.engineGain=this.ctx.createGain();this.engineGain.gain.value=0;
+      this.engine.connect(filter).connect(this.engineGain).connect(this.master);
+      this.engine.start();
+      // drifting skid noise: looped white noise through a bandpass
+      const len=this.ctx.sampleRate*.5, buf=this.ctx.createBuffer(1,len,this.ctx.sampleRate);
+      const data=buf.getChannelData(0);
+      for(let i=0;i<len;i++)data[i]=Math.random()*2-1;
+      const noise=this.ctx.createBufferSource();noise.buffer=buf;noise.loop=true;
+      const band=this.ctx.createBiquadFilter();band.type="bandpass";band.frequency.value=900;band.Q.value=.8;
+      this.skidGain=this.ctx.createGain();this.skidGain.gain.value=0;
+      noise.connect(band).connect(this.skidGain).connect(this.master);
+      noise.start();
+      return true;
+    }catch{return false;}
+  },
+  resume(){try{if(this.ctx&&this.ctx.state==="suspended")this.ctx.resume();}catch{}},
+  setMuted(m){
+    this.muted=m;
+    try{localStorage.setItem(AUDIO_KEY,m?"off":"on");}catch{}
+    if(this.master)this.master.gain.value=m?0:0.9;
+  },
+  tone(f,dur,type="sine",vol=.08,delay=0,slide=0){
+    if(!this.ctx||this.muted)return;
+    try{
+      const s=this.ctx.currentTime+delay,o=this.ctx.createOscillator(),g=this.ctx.createGain();
+      o.type=type;o.frequency.setValueAtTime(f,s);
+      if(slide)o.frequency.exponentialRampToValueAtTime(Math.max(30,f*slide),s+dur);
+      g.gain.setValueAtTime(.0001,s);g.gain.exponentialRampToValueAtTime(vol,s+.012);
+      g.gain.exponentialRampToValueAtTime(.0001,s+dur);
+      o.connect(g).connect(this.master);o.start(s);o.stop(s+dur+.05);
+    }catch{}
+  },
+  crash(){this.tone(150,.22,"sawtooth",.09,0,.4);this.tone(88,.3,"square",.06,.02,.5);},
+  pad(){this.tone(330,.28,"sawtooth",.07,0,3);this.tone(660,.2,"square",.05,.06,2);},
+  pickup(){this.tone(660,.09,"square",.07);this.tone(990,.12,"square",.06,0,.07);},
+  laser(){this.tone(880,.16,"sawtooth",.07,0,.25);this.tone(440,.12,"square",.05,.03,.5);},
+  alarm(){this.tone(1200,.09,"square",.05);this.tone(1200,.09,"square",.05,.14);},
+  light(final){final?(this.tone(880,.4,"square",.08),this.tone(1108,.4,"square",.05,.02)):this.tone(560,.16,"square",.07);},
+  fanfare(win){(win?[523,659,784,1047]:[523,659,784]).forEach((f,i)=>this.tone(f,.26,"triangle",.07,i*.1));if(win)this.tone(1319,.5,"sine",.05,.42);},
+  lap(){this.tone(700,.1,"triangle",.07);this.tone(940,.14,"triangle",.06,.09);},
+  slick(){this.tone(1500,.3,"sine",.05,0,.35);this.tone(700,.25,"triangle",.05,.08,.5);},
+  engineUpdate(speed,throttle,boost,active){
+    if(!this.ctx)return;
+    try{
+      const on=active&&state==="drive";
+      this.engineGain.gain.value=on?(throttle?.05:.028)+(boost?.03:0):0;
+      this.engine.frequency.value=46+speed*.5+(boost?26:0);
+      this.skidGain.gain.value=on?this.skid*.09:0;
+    }catch{}
+  },
+};
+audio.load();
 const roverHalfWidth=driver=>(driver.width+5+driver.podWidth)*CAR_SCALE;
 const wrapTrack=s=>((s%TRACK.total)+TRACK.total)%TRACK.total;
 const trackDelta=(a,b)=>wrapTrack(a-b+TRACK.total/2)-TRACK.total/2;
@@ -394,6 +468,7 @@ function loadCircuit(id){
 }
 let car,camera,state="title",W=0,H=0,DPR=1,last=performance.now();
 let ghostPath=[],nextSample=0,messageTimer=0,accumulator=0,lastHud=0,lastPaint=0;
+let shake=0;
 let countdown=0,goLight=0,resumeState="drive";
 let mode="trial",rivals=[],pickups=[],slicks=[],weapon=null,laser=null;
 const playerPlace=()=>1+rivals.filter(r=>r.finish!==null||r.progress>car.progress).length;
@@ -445,9 +520,12 @@ function renderLights(){
 }
 function advanceLights(dt){
   if(state==="countdown"){
+    const before=Math.ceil(countdown);
     countdown=Math.max(0,countdown-dt);
+    const after=Math.ceil(countdown);
+    if(after<before&&after>0)audio.light(false);
     if(countdown<=.000001){
-      state="drive";goLight=.85;accumulator=0;
+      state="drive";goLight=.85;accumulator=0;audio.light(true);
       notify("Go! Hold ↑ or Go to accelerate.",2.5);
     }
   }else if(state==="drive")goLight=Math.max(0,goLight-dt);
@@ -465,6 +543,7 @@ function place(s){
 function reset(){
   car={time:0,progress:0,driver:selected,hull:100,contact:null,hitFlash:0,shield:0,bump:0};
   place(0);rivals=[];pickups=[];slicks=[];weapon=laser=null;hazards=OBSTACLES;
+  shake=0;
   if(mode==="pack")setupPack();
   camera={x:car.x,z:car.z,a:car.a,y:roadHeight(0)};
   ghostPath=[];nextSample=lastHud=0;countdown=goLight=0;hud();
@@ -492,7 +571,8 @@ function title(){
       <div><small>0–60 mph</small><b>${(60/MPH_PER_SPEED_UNIT/rover.accel).toFixed(2)} s</b></div>
       <div><small>After one hit</small><b>${mph(speedLimit(rover,100-rover.damage))} mph</b></div>
     </div>
-    <div class="buttons"><button class="primary" data-act="pack">Pack race</button><button data-act="trial">Time trial</button><button data-act="help">How to drive</button></div>`);
+    <div class="buttons"><button class="primary" data-act="pack">Pack race</button><button data-act="trial">Time trial</button><button data-act="help">How to drive</button></div>
+    <div class="buttons" style="margin-top:7px"><button data-act="sound" aria-pressed="${!audio.muted}">${audio.muted?"🔇 Sound: Off":"🔊 Sound: On"}</button></div>`);
   for(const portrait of document.querySelectorAll("[data-portrait]")){
     const context=portrait.getContext("2d"),driver=driverFor(portrait.dataset.portrait);
     context.translate(36,39);driver.face(context,1.2,23,0);
@@ -515,7 +595,7 @@ function recover(){
 function finish(){
   if(mode==="pack"){
     const place=playerPlace();
-    hud();notify("Pack race complete.");
+    hud();notify("Pack race complete.");audio.fanfare(place===1);
     menu("result",`<div class="tag">${circuit.name} · 2 laps</div><h2>${place===1?"Race won!":`Finished ${place} of ${rivals.length+1}`}</h2>
       <p>Time <b>${timeText(car.time)}</b> · Hull <b>${car.hull}%</b></p>
       <div class="buttons"><button class="primary" data-act="start">Race again</button><button data-act="title">Main menu</button></div>`);
@@ -526,6 +606,7 @@ function finish(){
     best={time:car.time,path:ghostPath,driver:car.driver};
     try{localStorage.setItem(KEY,JSON.stringify(best));}catch{}
   }
+  audio.fanfare(record);
   hud();notify(record?"New two-lap best. Your ghost is ready.":"Time trial complete.");
   menu("result",`<div class="tag">${circuit.name}</div><h2>${record?"New time trial record":"Time trial complete"}</h2>
     <p>Time <b>${timeText(car.time)}</b> · Best <b>${timeText(best.time)}</b> · Hull <b>${car.hull}%</b></p>
@@ -548,7 +629,7 @@ function checkObstacles(dt,driver){
   if(obstacle && obstacle!==car.contact && car.shield<=0){
     car.hull=Math.max(0,car.hull-driver.damage);
     car.vx*=.75;car.vz*=.75;car.boost=0;
-    car.hitFlash=HIT_TIME;hud();
+    car.hitFlash=HIT_TIME;shake=.35;hud();audio.crash();
     notify(`${obstacle.kind==="ice"?"Ice scrape":"Cargo scrape"} · Hull ${car.hull}% · −${mph(driver.speed)-mph(speedLimit(driver,car.hull))} mph max`,2);
   }
   car.contact=obstacle??null;
@@ -584,6 +665,7 @@ function step(dt,input=driving()){
   car.progress+=ds>TRACK.total/2?ds-TRACK.total:ds<-TRACK.total/2?ds+TRACK.total:ds;
   car.time+=dt;
   if(lastLap===0&&car.progress>=TRACK.total){
+    audio.lap();
     if(mode==="pack"){
       hazards=[...OBSTACLES,...CROSSING_CARGO];
       notify("Final lap · Cargo crossing the track!",3);
@@ -594,10 +676,15 @@ function step(dt,input=driving()){
   }
   car.boost=Math.max(0,car.boost-dt);
   const pad=PADS.findIndex(p=>Math.abs(car.s-p.s)<22&&Math.abs(car.lat-p.off)<26);
-  if(pad!==-1&&car.pad!==pad&&car.vx*route.ny-car.vz*route.nx>0){car.boost=1.35;notify("Boost strip!",1.4);}
+  if(pad!==-1&&car.pad!==pad&&car.vx*route.ny-car.vz*route.nx>0){car.boost=1.35;notify("Boost strip!",1.4);audio.pad();shake=Math.max(shake,.18);}
   car.shield=Math.max(0,car.shield-dt);
   car.bump=Math.max(0,car.bump-dt);
   car.pad=pad;checkObstacles(dt,driver);
+  // Skid amount drives the looped noise: steering hard at speed sideways through the drift.
+  const fx0=Math.cos(car.a),fz0=Math.sin(car.a);
+  const latSpeed=Math.abs(car.vx*(-fz0)+car.vz*fx0);
+  audio.skid=lerp(audio.skid,clamp(latSpeed/70,0,1)*(speed>70?1:0),1-Math.exp(-dt*10));
+  audio.engineUpdate(Math.hypot(car.vx,car.vz),throttle,car.boost>0,true);
   if(mode==="pack")updatePack(dt);
   if(mode==="trial"&&car.time>=nextSample&&ghostPath.length<3000){
     ghostPath.push([car.time,car.x,car.z,car.a,car.progress]);nextSample=car.time+.09;
@@ -653,7 +740,7 @@ function updatePack(dt){
     rival.slow=Math.max(0,rival.slow-dt);
     rival.spin=Math.max(0,rival.spin-dt);
     rival.bump=Math.max(0,rival.bump-dt);
-    const closingBurst=gap>65&&gap<350&&curve<.24?10:0;
+    const closingBurst=gap>65&&gap<350&&curve<.24?10:gap<-320&&curve<.3?26:0;
     const top=rival.finish!==null?120:(driver.speed+closingBurst-Math.min(48,curve*70))*(rival.slow>0?.59:1);
     rival.speed+=clamp(top-rival.speed,-225*dt,driver.accel*dt);
     rival.lane=lerp(rival.lane,lane,1-Math.exp(-dt*2.2));
@@ -667,7 +754,7 @@ function updatePack(dt){
   if(!weapon){
     weapon=claimPickup(car.s,car.lat);
     if(weapon){
-      notify(ITEMS[weapon].name+" ready · "+(weapon==="shield"?"Shield or F":"Fire or F"),1.6);hud();
+      notify(ITEMS[weapon].name+" ready · "+(weapon==="shield"?"Shield or F":"Fire or F"),1.6);audio.pickup();hud();
     }
   }
   for(const rival of rivals){
@@ -696,7 +783,7 @@ function checkSlick(vehicle){
   if(vehicle===car){
     if(car.shield>0){notify("Shield blocked the ice slick!",1.2);return;}
     car.vx*=.62;car.vz*=.62;car.boost=0;car.hitFlash=HIT_TIME;
-    notify("You hit an ice slick!",1.35);
+    notify("You hit an ice slick!",1.35);audio.slick();shake=Math.max(shake,.22);
   }else if(slowRival(vehicle,1.6)){
     notify(driverFor(vehicle.driver).name+" hit an ice slick!",1.35);
   }
@@ -764,7 +851,7 @@ function updateRivalItem(rival,dt,gap){
     rival.windup-=dt;
     if(rival.windup>0)return;
     rival.windup=0;
-    rival.item=null;
+    rival.item=null;audio.laser();
     const from={x:rival.x,y:roadHeight(rival.s)+18,z:rival.z};
     const to=aimed?{x:car.x,y:roadHeight(car.s)+16,z:car.z}:onTrack(rival.s+245,rival.lane,18);
     laser={from,to,life:.19,color:"#ff827a"};
@@ -773,7 +860,7 @@ function updateRivalItem(rival,dt,gap){
     car.vx*=.65;car.vz*=.65;car.boost=0;car.hitFlash=HIT_TIME;
     notify(driverFor(rival.driver).name+" tagged you!",1.4);
   }else if(aimed&&!rivals.some(other=>other.windup>0)){
-    rival.windup=.85;
+    rival.windup=.85;audio.alarm();
     notify(driverFor(rival.driver).name+" locking on · Change lanes!",1.1);
   }
 }
@@ -802,6 +889,7 @@ function fireWeapon(){
     laser={from:{x:car.x+fx*14,y:roadHeight(car.s)+18,z:car.z+fz*14},
       to:target?{x:target.x,y:roadHeight(target.s)+16,z:target.z}:
         {x:car.x+fx*265,y:roadHeight(car.s)+18,z:car.z+fz*265},life:.19};
+    audio.laser();
     if(target){
       const name=driverFor(target.driver).name;
       notify(slowRival(target,1.45)?"Laser hit · "+name+" slowed":name+" blocked your laser",1.45);
@@ -1119,9 +1207,15 @@ function minimap(){
   }
   c.restore();
 }
-function draw(){
+function draw(dt=0){
   if(!W||!H)return;
-  c.setTransform(DPR,0,0,DPR,0,0);background();
+  c.setTransform(DPR,0,0,DPR,0,0);
+  shake=Math.max(0,shake-dt*1.6);
+  if(shake>0){
+    const amp=shake*shake*14;
+    c.translate(Math.sin(performance.now()*.09)*amp,Math.cos(performance.now()*.13)*amp*.7);
+  }
+  background();
   const project=projector(),surfaces=[],items=[];
   const add=(list,p,margin,paint)=>{
     const local=project.local(p),z=local.z;
@@ -1163,12 +1257,14 @@ document.addEventListener("keydown",e=>{
   if(e.code==="KeyR"&&!e.repeat&&state==="drive"){recover();return;}
   if((state!=="drive"&&state!=="countdown")||!driveKeys.includes(e.code))return;
   if(e.code==="Space"&&e.target instanceof HTMLButtonElement&&e.target.closest("#controls"))return;
+  if(audio.init())audio.resume();
   e.preventDefault();keys.add(e.code);
 });
 document.addEventListener("keyup",e=>keys.delete(e.code));
 for(const button of document.querySelectorAll("[data-drive]")){
   button.addEventListener("pointerdown",e=>{
     if((state!=="drive"&&state!=="countdown")||e.button!==0)return;
+    if(audio.init())audio.resume();
     e.preventDefault();pointers.set(e.pointerId,button.dataset.drive);
     button.setPointerCapture(e.pointerId);button.classList.add("active");
   });
@@ -1185,6 +1281,8 @@ document.addEventListener("click",e=>{
       selected=driverFor(button.dataset.driver).id;car.driver=selected;
       try{localStorage.setItem(DRIVER_KEY,selected);}catch{}
       title();break;
+    case "sound":
+      audio.init();audio.setMuted(!audio.muted);audio.resume();title();break;
     case "circuit":
       loadCircuit(button.dataset.circuit);mode="trial";reset();title();break;
     case "pack":start("pack");break;
@@ -1213,7 +1311,8 @@ function frame(now){
     updateCamera(dt);
     if(car.time-lastHud>.08){hud();lastHud=car.time;}
   }
-  if(state==="drive"||now-lastPaint>=32){draw();lastPaint=now;}
+  audio.engineUpdate(state==="drive"?Math.hypot(car.vx,car.vz):0,false,false,state==="drive"||state==="countdown");
+  if(state==="drive"||now-lastPaint>=32){draw(dt);lastPaint=now;}
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
@@ -1446,7 +1545,7 @@ function arcadeIntro(cfg) {
 // Uses the game's ROVERS art colours; the track is drawn from GLACIER-style geometry. From t only.
 (() => {
   const TAU = Math.PI * 2;
-  let AC = null; // private audio context (the game itself is silent)
+  let AC = null; // reuses the game's audio engine once the page unlocks it
   function tone(f, dur, type = "sine", vol = 0.08, slideTo = 0, delay = 0) {
     if (!AC || AC.state !== "running") return;
     const s = AC.currentTime + delay, o = AC.createOscillator(), g = AC.createGain();
@@ -1481,9 +1580,18 @@ function arcadeIntro(cfg) {
       skid: () => tone(160, 0.5, "sawtooth", 0.04, 0.6, 0),
     },
     beep: (f, d, type, v, delay = 0) => tone(f, d, type, v, 0, delay),
-    soundOn: () => { try { return !!AC && AC.state === "running"; } catch { return false; } },
+    soundOn: () => {
+      // create the context up front: on desktop it starts running immediately,
+      // on mobile it stays suspended until the first tap and then reports on
+      try { if (!AC && !audio.init()) return false; AC = AC || audio.ctx; return !!AC; } catch { return false; }
+    },
     toggleSound: () => { /* no persisted setting in this game */ },
-    unlock: () => { try { if (!AC) AC = new (window.AudioContext || window.webkitAudioContext)(); if (AC.state === "suspended") AC.resume(); } catch { /* no audio */ } },
+    unlock: () => {
+      try {
+        audio.init();
+        if (audio.ctx) { AC = audio.ctx; if (AC.state === "suspended") AC.resume(); } // share the game's engine sound
+      } catch { /* no audio */ }
+    },
     refreshMenu: () => { /* no sound control in the menu */ },
     scene(c, W, H, t, A) {
       const { lv, b, R, kit: K } = A, HIT = K.HIT, BEAT = K.BEAT;
@@ -1562,5 +1670,6 @@ function arcadeIntro(cfg) {
   intro.start();
 })();
 </script>
+<script src="../lib/panther-feedback.js" defer></script>
 </body>
 </html>

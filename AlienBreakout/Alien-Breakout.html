@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<meta name="game-version" content="v1.0.0">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Alien Breakout</title>
 <style>
@@ -183,6 +184,15 @@
 #panel.arcade-panel .balls button { justify-content: flex-start; text-align: left; }
 #panel.arcade-panel .balls button.on { background: #193d37; border-color: #589d80; }
 #panel.arcade-panel .stars { color: #ffd25d; }
+/* How to play: one short page per idea, each with a little animated demo */
+#panel.arcade-panel .how-cv { display: block; width: 100%; height: clamp(110px, 24dvh, 170px); border-radius: 12px;
+  background: radial-gradient(ellipse at 50% 80%, #24224f, #0b1231 72%); }
+#panel.arcade-panel ul.how { list-style: none; padding: 0; margin: 8px 0; display: grid; gap: 6px; text-align: left; }
+#panel.arcade-panel ul.how li { font-size: 14px; line-height: 1.35; padding: 7px 10px; background: #171a3a; border-radius: 9px; color: #dcdff7; }
+#panel.arcade-panel ul.how b { color: #87efd9; } #panel.arcade-panel ul.how .dim { color: #4a4f78; } #panel.arcade-panel ul.how b.y { color: #ffd25d; } #panel.arcade-panel ul.how b.r { color: #ff8f9f; }
+#panel.arcade-panel .dots { display: flex; justify-content: center; gap: 6px; margin: 6px 0 4px; }
+#panel.arcade-panel .dots i { width: 7px; height: 7px; border-radius: 50%; background: #424464; }
+#panel.arcade-panel .dots i.on { background: #87efd9; }
 
 #panel.arcade-panel .arcade-footer {
   display: flex;
@@ -446,13 +456,146 @@ function stageMenu(wi) {
       ${level.squeeze ? "<small>Closing walls</small>" : ""}</button>`;
   }).join("")}</div><div class="menu-actions"><button data-action="worlds">Back</button></div>${ARCADE_LINK}`);
 }
-function helpMenu() {
-  openMenu("help", `<h2>How to play</h2>
-    <p><b>Slide</b> along the bar under the board to steer, so your finger stays off the game. You can also drag on the board. On desktop, use the mouse or arrow keys.</p>
-    <p><b>Tap</b> or press <b>Space</b> to launch. Hit the paddle’s edge to aim wider.</p><p>Every five rescues charges a shield that saves one missed ball.</p>
-    <p><b>Free every alien.</b> <b>Gold armor</b> takes two hits. <b>Steel bumpers</b> deflect the ball and stay in place. <b>Closing walls</b> narrow later levels.</p>
-    <p class="stars">★★★ 0 balls lost · ★★☆ 1 lost · ★☆☆ 2 lost</p>
-    <div class="menu-actions"><button data-action="helpBack">Back</button></div>${ARCADE_LINK}`);
+// ---------- How to play: short pages with Next / Back, each with a looping demo ----------
+const HOWTO = [
+  { title: "Steer the shuttle", demo: "steer", lines: [
+    "<b>Slide</b> along the bar under the board to move the shuttle, so your finger never hides the game",
+    "You can also <b>drag on the board</b>, or use the <b>mouse</b> or <b>← →</b> keys"] },
+  { title: "Launch and aim", demo: "aim", lines: [
+    "<b>Tap</b> the board or press <b>Space</b> to launch the energy ball",
+    "Where the ball lands on the shuttle sets its angle: the <b>middle</b> sends it nearly straight up, the <b>edges</b> send it out wide"] },
+  { title: "Free the crew", demo: "crew", lines: [
+    "Cells with an <b>alien inside</b> are prison cells. Break every one of them to clear the stage",
+    "Empty <b>purple cells</b> are optional. A rescue is worth <b class='y'>100</b> points, an empty cell <b class='y'>40</b>"] },
+  { title: "Tough cells", demo: "tough", lines: [
+    "<b class='y'>Gold armor</b> takes two hits: the first one cracks it",
+    "<b>Steel bumpers</b> never break. They bounce the ball, so use them to bank shots"] },
+  { title: "Ricochet chains", demo: "chain", lines: [
+    "Break cells one after another <b>without the ball touching the shuttle</b>",
+    "Each break in a chain is worth more: <b class='y'>×2</b>, <b class='y'>×3</b>, up to <b class='y'>×4</b> points"] },
+  { title: "Rescue shield", demo: "shield", lines: [
+    "Every <b>5 rescues</b> charges a shield along the bottom of the board",
+    "It catches <b>one</b> missed ball and bounces it back up, then needs charging again"] },
+  { title: "Closing walls and stars", demo: "stars", lines: [
+    "On later stages the <b class='r'>walls close in</b> after a few seconds, so the board gets narrower",
+    "You have <b>3 balls</b>. <b class='y'>★★★</b> no balls lost · <b class='y'>★★</b><span class='dim'>★</span> one lost · <b class='y'>★</b><span class='dim'>★★</span> two lost",
+    "Clear a stage to unlock the next one"] },
+];
+let howPage = 0, howRaf = 0;
+function helpMenu(page = 0) {
+  howPage = page;
+  const p = HOWTO[page], last = page === HOWTO.length - 1;
+  openMenu("help", `<p class="kicker">How to play · ${page + 1} of ${HOWTO.length}</p><h2>${p.title}</h2>
+    <canvas class="how-cv" id="howCv" aria-hidden="true"></canvas>
+    <ul class="how">${p.lines.map(l => `<li>${l}</li>`).join("")}</ul>
+    <div class="dots" aria-hidden="true">${HOWTO.map((_, k) => `<i class="${k === page ? "on" : ""}"></i>`).join("")}</div>
+    <div class="menu-actions">${page ? `<button data-action="helpPage" data-page="${page - 1}">◀ Back</button>` : `<button data-action="helpBack">Close</button>`}
+      ${last ? `<button class="primary" data-action="helpBack">Done</button>` : `<button class="primary" data-action="helpPage" data-page="${page + 1}">Next ▶</button>`}</div>`);
+  cancelAnimationFrame(howRaf);
+  const t0 = performance.now();
+  const loop = now => {
+    const cv = $("howCv");
+    if (!cv || menuName !== "help") return;
+    const d = Math.min(2, devicePixelRatio || 1), w = cv.clientWidth, h = cv.clientHeight;
+    if (cv.width !== Math.round(w * d) || cv.height !== Math.round(h * d)) { cv.width = Math.round(w * d); cv.height = Math.round(h * d); }
+    const g = cv.getContext("2d"); g.setTransform(d, 0, 0, d, 0, 0); g.clearRect(0, 0, w, h);
+    howDemo(g, p.demo, (now - t0) / 1000, w, h);
+    howRaf = requestAnimationFrame(loop);
+  };
+  howRaf = requestAnimationFrame(loop);
+}
+function howDemo(g, kind, t, w, h) {
+  const world = WORLDS[Math.floor(t / 6) % WORLDS.length], level = { world, wi: WORLDS.indexOf(world) };
+  const crewAt = (x, y, k = 1) => { g.save(); g.translate(x, y); g.scale(k, k); g.translate(-x, -y); drawCrew(x, y, level, g); g.restore(); };
+  const cw = Math.min(54, w / 7), ch = cw * .6;
+  const cell = (x, y, type, hits = 1, alpha = 1) => { // x, y = centre
+    g.globalAlpha = alpha;
+    const crew = type === "R", armored = type === "A" && hits === 2, steel = type === "B";
+    g.fillStyle = crew ? world.cell : steel ? "#37465a" : armored ? "#504126" : "#33284e";
+    g.strokeStyle = crew ? world.color : steel ? "#b9cbe1" : armored ? "#ffd25d" : "#a887e1";
+    g.lineWidth = 1.5; g.beginPath(); g.roundRect(x - cw / 2, y - ch / 2, cw, ch, 6); g.fill(); g.stroke();
+    if (crew) crewAt(x, y, cw / 48);
+    else { g.fillStyle = steel ? "#e0e9f4" : armored ? "#ffd25d" : "#c8a4ff"; g.fillRect(x - cw * .3, y - 1.5, cw * .6, 3); }
+    if (type === "A" && hits === 1) { g.strokeStyle = "#ffd25d"; g.lineWidth = 1.2; g.beginPath(); g.moveTo(x - 6, y - ch / 2 + 2); g.lineTo(x - 1, y - 2); g.lineTo(x - 5, y + 3); g.lineTo(x + 2, y + ch / 2 - 2); g.stroke(); }
+    g.globalAlpha = 1;
+  };
+  const pw = Math.min(90, w * .22), py = h - 22;
+  const shuttle = x => { const gr = g.createLinearGradient(0, py, 0, py + 11); gr.addColorStop(0, "#d6f7ff"); gr.addColorStop(1, "#477ba3");
+    g.save(); g.shadowColor = "#4fd1ff"; g.shadowBlur = 10; g.fillStyle = gr; g.beginPath(); g.roundRect(x - pw / 2, py, pw, 11, 5); g.fill(); g.restore();
+    g.fillStyle = "#65f6cd"; g.fillRect(x - pw * .18, py + 4, pw * .36, 2.5); };
+  const ball = (x, y) => { g.save(); g.shadowColor = "#ffd25d"; g.shadowBlur = 12; g.fillStyle = "#fff1ad"; g.beginPath(); g.arc(x, y, 6, 0, Math.PI * 2); g.fill(); g.restore(); };
+  const label = (txt, x, y, col = "#ffd25d", size = 15) => { g.font = `900 ${size}px system-ui`; g.textAlign = "center"; g.textBaseline = "middle";
+    g.lineWidth = 4; g.strokeStyle = "#0b1231"; g.strokeText(txt, x, y); g.fillStyle = col; g.fillText(txt, x, y); };
+  const lerp = (a, b, k) => a + (b - a) * k, cl = k => Math.max(0, Math.min(1, k)), cx = w / 2;
+  for (let i = 0; i < 26; i++) { g.fillStyle = "#fff6d8"; g.globalAlpha = .25 + .4 * Math.abs(Math.sin(t * 1.5 + i)); g.fillRect((i * 97) % w, (i * 53) % (h - 30), 1.5, 1.5); }
+  g.globalAlpha = 1;
+  if (kind === "steer") {
+    const x = cx + Math.sin(t * 1.4) * w * .3;
+    shuttle(x); ball(x, py - 7);
+    g.fillStyle = "#1b2347"; g.beginPath(); g.roundRect(w * .08, h - 8, w * .84, 6, 3); g.fill();
+    g.fillStyle = "#87efd9"; g.beginPath(); g.arc(x, h - 5, 6, 0, Math.PI * 2); g.fill();
+    g.fillStyle = "#ffffffcc"; g.beginPath(); g.ellipse(x + 4, h - 2, 6, 9, -.3, 0, Math.PI * 2); g.fill(); // fingertip
+    label("slide here ↔", cx, h * .35, "#87efd9", 14);
+  } else if (kind === "aim") {
+    const T = t % 4, side = Math.floor(t / 4) % 2 ? -1 : 1, hit = .35 * side; // edge hit on alternate loops
+    const contact = cx + hit * pw * 1.2, k = cl(T / 1.1), k2 = cl((T - 1.1) / 1.4);
+    shuttle(cx);
+    const ang = hit / .5 * .9, ex = contact + Math.sin(ang) * h * .9, ey = py - 7 - Math.cos(ang) * h * .9;
+    if (T < 1.1) ball(lerp(contact - side * 20, contact, k), lerp(h * .1, py - 7, k));
+    else { ball(lerp(contact, ex, k2), lerp(py - 7, ey, k2));
+      g.setLineDash([4, 5]); g.strokeStyle = "#ffd25d88"; g.beginPath(); g.moveTo(contact, py - 7); g.lineTo(ex, ey); g.stroke(); g.setLineDash([]); }
+    g.setLineDash([3, 4]); g.strokeStyle = "#87efd966"; g.beginPath(); g.moveTo(cx, py - 4); g.lineTo(cx, h * .15); g.stroke(); g.setLineDash([]);
+    label(T > 1.1 ? "edge = wide shot" : "", cx, h * .2, "#ffd25d", 14);
+  } else if (kind === "crew") {
+    const T = t % 3.2, y = h * .3, hitT = 1;
+    shuttle(cx);
+    cell(cx - cw * 1.2, y, "C"); cell(cx + cw * 1.2, y, "C");
+    if (T < hitT) { ball(cx, lerp(py - 7, y + ch / 2 + 6, T / hitT)); cell(cx, y, "R"); }
+    else {
+      const k = cl((T - hitT) / .3); if (k < 1) cell(cx, y, "R", 1, 1 - k);
+      ball(cx, lerp(y + ch / 2 + 6, py - 7, cl((T - hitT) / 1.2)));
+      const fy = lerp(y, py - 20, cl((T - hitT) / 1.6)); // freed alien floats down on a parachute
+      g.fillStyle = "#ffffffd0"; g.beginPath(); g.arc(cx + 22, fy - 13, 9, Math.PI, 0); g.fill();
+      g.strokeStyle = "#ffffffaa"; g.lineWidth = 1; g.beginPath(); g.moveTo(cx + 13, fy - 12); g.lineTo(cx + 22, fy); g.lineTo(cx + 31, fy - 12); g.stroke();
+      crewAt(cx + 22, fy);
+      label("FREED! +100", cx, y - ch, world.color, 15);
+    }
+  } else if (kind === "tough") {
+    const T = t % 4.4, y = h * .32, ax = cx - cw * 1.1, bx = cx + cw * 1.1;
+    shuttle(cx);
+    // ball bounces off armor twice (cracks, then breaks), then off steel (no damage)
+    const hits = T < 1.1 ? 2 : T < 2.2 ? 1 : 0;
+    if (hits) cell(ax, y, "A", hits); else if (T < 2.5) cell(ax, y, "A", 1, 1 - (T - 2.2) / .3);
+    cell(bx, y, "B");
+    const seg = T % 1.1, up = seg < .55, kk = up ? seg / .55 : 1 - (seg - .55) / .55, tx = T < 2.2 ? ax : bx;
+    ball(tx, lerp(py - 7, y + ch / 2 + 6, kk));
+    label(T < 1.1 ? "crack" : T < 2.2 ? "break" : "steel: bounce", T < 2.2 ? ax : bx, y - ch * .95, T < 2.2 ? "#ffd25d" : "#b9cbe1", 13);
+  } else if (kind === "chain") {
+    const T = t % 4.2, xs = [cx - cw * 1.6, cx, cx + cw * 1.6], y = h * .26, times = [.6, 1.3, 2.0];
+    shuttle(cx);
+    xs.forEach((x, i) => { const gone = T > times[i]; if (!gone) cell(x, y + (i % 2) * ch * 1.3, "R"); });
+    const pts = [[cx - pw * .3, py - 7], ...xs.map((x, i) => [x, y + (i % 2) * ch * 1.3 + ch / 2 + 6]), [cx + pw * .2, py - 7]];
+    const tt = [0, ...times, 3.1], seg = tt.findIndex((v, i) => T >= v && T < (tt[i + 1] ?? 99));
+    if (seg >= 0 && seg < pts.length - 1) { const k = cl((T - tt[seg]) / (tt[seg + 1] - tt[seg])); ball(lerp(pts[seg][0], pts[seg + 1][0], k), lerp(pts[seg][1], pts[seg + 1][1], k)); }
+    times.forEach((v, i) => { if (T > v && T < v + .9) label(i ? `×${i + 1}` : "+100", xs[i], y - ch * .8 + (i % 2) * ch * 1.3 - (T - v) * 14, "#ffd25d", 16); });
+    if (T > 3.1) label("touching the shuttle resets the chain", cx, h * .55, "#dcdff7", 12);
+  } else if (kind === "shield") {
+    const T = t % 4.5, charged = T > 1.2, y = h * .25;
+    shuttle(w * .2);
+    for (let i = 0; i < 5; i++) { const on = T > i * .22; g.fillStyle = on ? world.color : "#2a3156"; g.beginPath(); g.arc(cx - 40 + i * 20, y, 6, 0, Math.PI * 2); g.fill(); }
+    label(charged ? "SHIELD CHARGED" : "5 rescues…", cx, y - 20, charged ? "#80f9d7" : "#dcdff7", 13);
+    const sy = h - 6;
+    if (charged && T < 3.0) { g.save(); g.shadowColor = "#80f9d7"; g.shadowBlur = 12; g.strokeStyle = "#80f9d7"; g.lineWidth = 3; g.beginPath(); g.moveTo(8, sy); g.lineTo(w - 8, sy); g.stroke(); g.restore(); }
+    if (T > 1.6) { const k = T < 2.6 ? (T - 1.6) : 1 - (T - 2.6); ball(w * .7, lerp(h * .45, sy - 7, cl(k))); if (T > 2.5 && T < 3.1) label("saved!", w * .7, h * .6, "#80f9d7", 14); }
+  } else if (kind === "stars") {
+    const T = t % 5, sq = Math.min(1, Math.max(0, (T - 1) / 2)) * w * .16, y = h * .3;
+    g.fillStyle = "#131a33"; g.fillRect(0, 0, sq, h); g.fillRect(w - sq, 0, sq, h);
+    g.strokeStyle = sq > 0 ? "#ffb66a" : "#74618b"; g.lineWidth = 2; g.beginPath(); g.moveTo(sq, 0); g.lineTo(sq, h); g.moveTo(w - sq, 0); g.lineTo(w - sq, h); g.stroke();
+    if (T > .7 && T < 3) label("WALLS CLOSING", cx, h * .55, "#ffb66a", 14);
+    cell(cx - cw * .7, y, "R"); cell(cx + cw * .7, y, "C");
+    label(T > 3 ? "★★★" : "", cx, h * .55, "#ffd25d", 22);
+    shuttle(cx);
+  }
 }
 function pauseMenu() {
   if (paused || (phase !== "ready" && phase !== "play")) return;
@@ -498,6 +641,7 @@ $("panel").addEventListener("click", e => {
     case "next": start(stageIndex + 1); break;
     case "resume": closeMenu(); break;
     case "help": helpBack = menuName; helpMenu(); break;
+    case "helpPage": helpMenu(Number(button.dataset.page)); break;
     case "helpBack":
       if (helpBack === "pause") { paused = false; pauseMenu(); }
       else titleMenu();
@@ -584,24 +728,24 @@ function step(dt) {
   }
 }
 function circle(x,y,r) { c.beginPath(); c.arc(x,y,r,0,Math.PI * 2); }
-function drawCrew(x, y, level) {
-  c.fillStyle = level.world.color;
-  if (level.wi === 0) { circle(x, y, 8); c.fill(); }
+function drawCrew(x, y, level, g = c) { // g: the canvas context to draw on (the board by default)
+  g.fillStyle = level.world.color;
+  if (level.wi === 0) { g.beginPath(); g.arc(x, y, 8, 0, Math.PI * 2); g.fill(); }
   else if (level.wi === 1) {
-    c.beginPath(); c.arc(x, y + 1, 8, Math.PI, 0);
-    c.lineTo(x + 6, y + 8); c.lineTo(x + 2, y + 5);
-    c.lineTo(x - 2, y + 8); c.lineTo(x - 6, y + 5); c.closePath(); c.fill();
+    g.beginPath(); g.arc(x, y + 1, 8, Math.PI, 0);
+    g.lineTo(x + 6, y + 8); g.lineTo(x + 2, y + 5);
+    g.lineTo(x - 2, y + 8); g.lineTo(x - 6, y + 5); g.closePath(); g.fill();
   } else if (level.wi === 2) {
-    c.beginPath(); c.ellipse(x, y, 9, 6, 0, 0, Math.PI * 2); c.fill();
-    c.lineWidth = 1.5; c.strokeStyle = level.world.color;
-    c.beginPath(); c.moveTo(x - 8, y + 5); c.lineTo(x - 11, y + 8);
-    c.moveTo(x + 8, y + 5); c.lineTo(x + 11, y + 8); c.stroke();
+    g.beginPath(); g.ellipse(x, y, 9, 6, 0, 0, Math.PI * 2); g.fill();
+    g.lineWidth = 1.5; g.strokeStyle = level.world.color;
+    g.beginPath(); g.moveTo(x - 8, y + 5); g.lineTo(x - 11, y + 8);
+    g.moveTo(x + 8, y + 5); g.lineTo(x + 11, y + 8); g.stroke();
   } else {
-    c.beginPath(); c.roundRect(x - 9, y - 6, 18, 13, 3); c.fill();
-    c.fillRect(x - 1, y - 10, 2, 4);
+    g.beginPath(); g.roundRect(x - 9, y - 6, 18, 13, 3); g.fill();
+    g.fillRect(x - 1, y - 10, 2, 4);
   }
-  c.fillStyle = "#f7fbff"; circle(x, y - 1, 4); c.fill();
-  c.fillStyle = "#162b3c"; circle(x + 1, y - 1, 2); c.fill();
+  g.fillStyle = "#f7fbff"; g.beginPath(); g.arc(x, y - 1, 4, 0, Math.PI * 2); g.fill();
+  g.fillStyle = "#162b3c"; g.beginPath(); g.arc(x + 1, y - 1, 2, 0, Math.PI * 2); g.fill();
 }
 function draw() {
   const level = stageInfo(), world = level.world, scale = fieldScale(), cellWidth = 45 * scale;
@@ -949,7 +1093,7 @@ function arcadeIntro(cfg) {
   return { start, draw, kit };
 }
 // "Jailbreak": the energy ball breaks open a prison cell in each world and the crew inside floats down to the
-// paddle; in the last world one shot chains through three cells. Uses the game's own WORLDS layouts and drawCrew.
+// paddle; in the last world one shot chains through three cells. Crew cells are "R" in the layouts. Uses the game's own WORLDS layouts and drawCrew.
 (() => {
   const TAU = Math.PI * 2;
   const tick = (f, d, type, v, delay = 0, slide = 0) => {
@@ -982,8 +1126,8 @@ function arcadeIntro(cfg) {
       c.fillStyle = wd.planet; c.globalAlpha = 0.5; c.beginPath(); c.arc(W * 0.86, R.y0 + R.h * 0.1, R.h * 0.25, 0, TAU); c.fill(); c.globalAlpha = 1;
       const rows = wd.levels[0].rows, cols = 10, bw = Math.min(R.w, R.h * 1.25), cw = bw / cols, ch = cw * 0.62, bx0 = W / 2 - bw / 2, by0 = R.y0 + R.h * 0.05;
       const cellAt = (col, r) => [bx0 + (col + 0.5) * cw, by0 + (r + 0.5) * ch];
-      // targets: crew cells ("C") nearest the bottom; the last world chains through three
-      const crew = []; rows.forEach((row, r) => [...row].forEach((ch2, col) => { if (ch2 === "C") crew.push([col, r]); }));
+      // targets: crew cells ("R" = an alien inside) nearest the bottom; the last world chains through three
+      const crew = []; rows.forEach((row, r) => [...row].forEach((ch2, col) => { if (ch2 === "R") crew.push([col, r]); }));
       crew.sort((a, b2) => b2[1] - a[1] || Math.abs(a[0] - 4.5) - Math.abs(b2[0] - 4.5));
       const cells = []; rows.forEach((row, r) => [...row].forEach((ch2, col) => { if (ch2 !== ".") cells.push([col, r]); }));
       const first = crew[0] || cells[cells.length - 1];
@@ -1001,7 +1145,7 @@ function arcadeIntro(cfg) {
         c.fillStyle = ch2 === "A" ? K.shade(wd.cell, 0.25) : wd.cell; c.beginPath(); c.roundRect(x - cw * 0.45, y - ch * 0.4, cw * 0.9, ch * 0.8, 4); c.fill();
         c.strokeStyle = K.shade(wd.color, -0.2); c.lineWidth = 1.5; c.stroke();
         c.strokeStyle = "rgba(255,255,255,0.25)"; for (let k = -1; k <= 1; k++) { c.beginPath(); c.moveTo(x + k * cw * 0.18, y - ch * 0.38); c.lineTo(x + k * cw * 0.18, y + ch * 0.38); c.stroke(); }
-        if (ch2 === "C") { c.save(); c.translate(x, y); c.scale(cw / 40, cw / 40); c.translate(-x, -y); drawCrew(x, y, level); c.restore(); }
+        if (ch2 === "R") { c.save(); c.translate(x, y); c.scale(cw / 40, cw / 40); c.translate(-x, -y); drawCrew(x, y, level, c); c.restore(); }
       }));
       // paddle and ball
       const py = R.y1 - R.h * 0.04, pw = bw * 0.18, [tx, ty] = cellAt(...targets[0]);
@@ -1019,7 +1163,7 @@ function arcadeIntro(cfg) {
         const [x, y] = cellAt(col, r), fk = K.clamp(age / 1.1), fy = K.lerp(y, py - 14, fk);
         c.strokeStyle = "rgba(255,255,255,0.7)"; c.lineWidth = 1; c.beginPath(); c.moveTo(x - 8, fy - 12); c.lineTo(x, fy); c.lineTo(x + 8, fy - 12); c.stroke();
         c.fillStyle = "rgba(255,255,255,0.85)"; c.beginPath(); c.arc(x, fy - 13, 9, Math.PI, 0); c.fill();
-        drawCrew(x, fy, level);
+        drawCrew(x, fy, level, c);
       });
       if (b >= HIT) {
         A.play("h" + lv, "hit");
@@ -1031,5 +1175,6 @@ function arcadeIntro(cfg) {
   intro.start();
 })();
 </script>
+<script src="../lib/panther-feedback.js" defer></script>
 </body>
 </html>

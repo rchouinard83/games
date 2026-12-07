@@ -41,8 +41,11 @@
       c.globalAlpha = 1;
       // layout: pin near the top of the action band, alien at the bottom
       const pinX = R.cx - S * 0.02, pinY = R.y0 + R.h * 0.08;
-      const ex = R.cx + S * 0.12, ey = R.y1 - S * 0.16;
-      ALIENS[st.alien](c, t, S * 0.3, b >= HIT ? 1 : 0.25 + 0.2 * Math.sin(t * 3), { x: (R.cx - ex) / 120, y: -0.6 });
+      const ex = R.cx + S * 0.12, ey = R.y1 - S * 0.2;
+      // the ALIENS art draws around (0,0): move it to the alien's spot first (as the game does)
+      c.save(); c.translate(ex, ey);
+      ALIENS[st.alien](c, t, S * 0.22, b >= HIT ? 1 : 0.25 + 0.2 * Math.sin(t * 3), { x: (R.cx - ex) / 120, y: -0.6 });
+      c.restore();
       // rope + swing: the snack hangs, swings wider as the cut nears, then falls to the alien
       const ropeLen = R.h * 0.4;
       let sx, sy, cut = false;

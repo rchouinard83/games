@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<meta name="game-version" content="v1.0.0">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#101229">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -28,9 +29,6 @@ body.orbit #lane{position:relative;background:transparent;border-color:#80928f70
 body.orbit{background:radial-gradient(ellipse at top,#213b40,#101722 74%);--accent:#a7efd9}
 body.orbit .frame.now{background:#254044;border-color:#a7efd9}
 body.orbit #panel.arcade-panel{background:#16252cf5;border-color:#68978b}
-#panel.arcade-panel .editions{display:grid;gap:9px;margin:14px 0}
-#panel.arcade-panel .editions button{display:block;text-align:left;padding:12px 14px}
-#panel.arcade-panel .editions button small{margin-top:4px}
 /* fixed two-line height: hint text wrapping no longer resizes the lane canvas mid-aim */
 .status{flex:none;height:2.6em;margin:0 1px;font-size:.81rem;line-height:1.3;color:#ebe2ff;font-weight:750;overflow:hidden}.stage{font-weight:850;color:var(--accent);font-size:.75rem;text-align:right}
 .controls{display:grid;grid-template-columns:48px 1fr 48px;gap:6px}.controls button{touch-action:manipulation}.controls .primary{font-size:1.04rem}
@@ -453,7 +451,7 @@ const SPARE_PATTERNS=[
 ];
 const SPARE_STARS=[3,6,8];
 const LANES=[
-  {name:"Original"},
+  {name:"Normal Lane"},
   {name:"Bumper Rails",kind:"rails",hint:`No gutters. A strike after a rail bounce earns +${BANK_BONUS} bonus points, so 300 isn’t the limit.`},
   {name:"Gravity Well",kind:"gravity",hint:"The glowing well pulls the ball sideways. Aim against the pull."},
   {name:"Staggered Rack",kind:"stagger",hint:"The pin rows are offset and mirror each frame. Find the new pocket."},
@@ -463,11 +461,11 @@ const LANES=[
 const NORMAL_LANE={name:"Normal Lane",hint:"Standard ten-pin bowling with a clear lane."};
 const CROSSCURRENT=LANES.push({name:"Crosscurrent",kind:"crosscurrent",
   hint:"On marked frames, moving arrows show which way the current pushes the ball."})-1;
-const editionAllowsLane=index=>edition==="orbit"
-  ? index===0||index===CROSSCURRENT
-  : index>=0&&index<CROSSCURRENT;
+// Orbit Lanes (3D) is the only edition since 2026-12-06: the Normal Lane and Crosscurrent are played.
+const PLAYABLE_LANES=[0,CROSSCURRENT];
+const editionAllowsLane=index=>PLAYABLE_LANES.includes(index);
 function laneDetails(w,index){
-  if(index===0)return edition==="orbit"?NORMAL_LANE:WORLDS[w];
+  if(index===0)return NORMAL_LANE;
   return LANES[index];
 }
 const LANE_STORAGE="alienArcade.bowling.lanes.v2";
@@ -737,7 +735,7 @@ function reactions(dt){
 }
 function obstacleOn(){return frame>=2&&(frame%2===0||frame>=6);}
 function slidingRack(){return lane().kind==="moving"&&frame%3===1&&!rolls()?.length&&!pins.some(p=>p.walk);}
-function sidesteppingPins(){return edition==="original"&&lane().kind!=="moving"&&frame>=6&&!rolls()?.length&&pins.length===10;}
+function sidesteppingPins(){return false;} // the Original edition's side-stepping pins (removed with that edition)
 function moveHecklers(){
   if(lane().kind==="moving"){
     if(slidingRack()){
@@ -769,8 +767,8 @@ function hint(){
   if(laneIndex===CROSSCURRENT)return obstacleOn()
     ?"Crosscurrent is active. Watch the lane arrows."
     :"Crosscurrent is calm this frame.";
-  if(laneIndex!==0||edition==="orbit")return lane().hint;
-  return obstacleOn()?`${lane().event} · ${lane().hint}`:`${lines[frame%lines.length]} · Aim just off the front alien.`;
+  if(laneIndex!==0)return lane().hint;
+  return `${lines[frame%lines.length]} · Aim just off the front alien.`;
 }
 function setStatus(message){$("status").textContent=message;}
 function showControls(active){
@@ -791,49 +789,33 @@ function showMenu(html){
 }
 const ARCADE_LINK = '<a class="button" href="../AlienGameLauncher/AlienGameLauncher.html">← Back to Alien Arcade</a>';
 let pendingWorld = null, pendingLane = 0;
-let edition="original", orbit=null;
-function editionMenu(message=""){
-  edition="original";
-  document.body.classList.remove("orbit");
-  $("orbitLane").hidden=true;
-  state="menu";pendingWorld=null;frames=[];bankBonuses=[];frame=0;ball=null;
-  rack();paintScore();setStatus("");
-  showMenu(`<h1>Alien Bowling</h1>
-    <p>Choose how you want to bowl.</p>
-    <div class="editions">
-      <button class="primary" data-act="orbit">Orbit Lanes <small>Play in a 3D bowling alley with rolling balls and animated alien pins.</small></button>
-      <button data-act="original">Original <small>Play the classic Alien Bowling game.</small></button>
-    </div>
-    ${message ? '<p role="status">'+message+'</p>' : ''}${ARCADE_LINK}`);
-}
-function chooseEdition(next){
-  if(next==="orbit"){
-    try{
-      orbit ??= createOrbitBowling($("orbitLane"));
-    }catch{
-      editionMenu("Orbit Lanes needs WebGL. You can still play Original.");
-      return;
-    }
+let orbit=null;
+function startOrbit(){
+  try{
+    orbit=createOrbitBowling($("orbitLane"));
+  }catch{
+    state="menu";
+    showMenu(`<h1>Alien Bowling</h1><p>Alien Bowling needs WebGL (3D graphics), which is turned off or not supported in this browser.</p>${ARCADE_LINK}`);
+    return;
   }
-  edition=next;
-  document.body.classList.toggle("orbit",edition==="orbit");
-  $("orbitLane").hidden=edition!=="orbit";
+  document.body.classList.add("orbit");
+  $("orbitLane").hidden=false;
   resize();
   title();
 }
 function title(){
   state="menu";pendingWorld=null;frames=[];bankBonuses=[];frame=0;ball=null;hitMessage="";rack();paintScore();setStatus("");
-  showMenu(`${edition==="original"?`<svg class="arcade-hero" viewBox="0 0 360 112" aria-hidden="true"><g fill="#9fb4ef"><circle cx="55" cy="20" r="1.7"/><circle cx="286" cy="17" r="1.5"/><circle cx="309" cy="74" r="1.3"/><circle cx="87" cy="86" r="1.5"/></g><path d="M100 107l47-72h66l47 72z" fill="#503f62" stroke="#9899c2" stroke-width="2"/><path d="M139 105l29-68m53 68l-28-68" fill="none" stroke="#e8ff83" opacity=".56"/><g fill="#86efb1" stroke="#163448" stroke-width="2"><ellipse cx="166" cy="30" rx="8" ry="13"/><ellipse cx="194" cy="30" rx="8" ry="13"/><ellipse cx="180" cy="42" rx="9" ry="15"/></g><g fill="#142c45"><circle cx="166" cy="27" r="2.5"/><circle cx="194" cy="27" r="2.5"/><circle cx="180" cy="38" r="3"/></g><circle cx="181" cy="83" r="16" fill="#aa8dfb" stroke="#e5d7ff" stroke-width="2"/><path d="M173 77q5-7 11-6" fill="none" stroke="#f2eaff" stroke-width="2" stroke-linecap="round"/></svg>`:""}<p class="kicker">Alien Arcade</p><h1>${edition==="orbit"?"Orbit Lanes":"Alien Bowling"}</h1>
+  showMenu(`<p class="kicker">Alien Arcade · Orbit Lanes</p><h1>Alien Bowling</h1>
     <p>Ten aliens. One ball. They’re already heckling you.</p>
     <button class="primary" data-act="worlds">Play</button>
-    <div class="actions"><button data-act="help">How to play</button>${soundButton()}</div><button data-act="editions">Choose edition</button>${ARCADE_LINK}`);
+    <div class="actions"><button data-act="help">How to play</button>${soundButton()}</div>${ARCADE_LINK}`);
 }
 function worldsMenu(){
   state="menu";pendingWorld=null;
   showMenu(`<p class="kicker">Alien Bowling</p><h2>Choose a world</h2><p>Ten frames per match</p>
     <div class="worlds arcade-stages">${WORLDS.map((w,i)=>`<button class="arcade-stage" data-act="world" data-index="${i}" ${isOpen(i)?"":"disabled"}>
       <i class="arcade-planet" data-world="${i}" aria-hidden="true"></i>
-      <span>${w.name}<small>${isOpen(i)?`${LANES.reduce((sum,_,l)=>sum+stars(i,laneBest(i,l),l),0)}/${LANES.length*3} lane stars`:`Score ${WORLDS[i-1].unlock} on ${WORLDS[i-1].name} ${edition==="orbit"?"Normal Lane":"Original lane"}`}</small></span></button>`).join("")}</div>
+      <span>${w.name}<small>${isOpen(i)?`${PLAYABLE_LANES.reduce((sum,l)=>sum+stars(i,laneBest(i,l),l),0)}/${PLAYABLE_LANES.length*3} lane stars`:`Score ${WORLDS[i-1].unlock} on ${WORLDS[i-1].name} Normal Lane`}</small></span></button>`).join("")}</div>
     <div class="arcade-footer"><button data-act="menu">Back</button>${ARCADE_LINK}</div>`);
 }
 function ballDetails(){
@@ -848,8 +830,8 @@ function matchMenu(i, l=0){
   showMenu(`<p class="kicker">Alien Bowling · Match setup</p><h2>${w.name}</h2>
     <div class="match-options">
       <section aria-label="Lane selection"><p class="kicker">Lane</p>
-        <div class="lane-options">${options.map(j=>{const best=laneBest(i,j),label=j===0&&edition==="original"?LANES[0]:laneDetails(i,j);return `<button data-act="lane" data-index="${j}" aria-pressed="${j===pendingLane}">
-          <span>${label.name}<small>${j===0&&edition==="original"?`${w.caption} · `:""}<span class="stars" aria-label="${stars(i,best,j)} stars">${starText(stars(i,best,j))}</span>${best?` · ${best}${label.kind==="spare"?"/10":""}`:""}</small></span></button>`;}).join("")}</div>
+        <div class="lane-options">${options.map(j=>{const best=laneBest(i,j),label=laneDetails(i,j);return `<button data-act="lane" data-index="${j}" aria-pressed="${j===pendingLane}">
+          <span>${label.name}<small><span class="stars" aria-label="${stars(i,best,j)} stars">${starText(stars(i,best,j))}</span>${best?` · ${best}${label.kind==="spare"?"/10":""}`:""}</small></span></button>`;}).join("")}</div>
         <p id="laneDetails">${laneDetails(i,pendingLane).hint}</p>
       </section>
       <section aria-label="Ball selection"><label class="kicker" for="ballSelect">Ball</label>
@@ -874,9 +856,8 @@ const HOWTO=[
   {title:"Time it",lines:["The <b>aim ring</b> by the pins swings side to side","Roll when it lines up just off the <b>front alien</b>"],demo:demoTiming},
   {title:"Hook it",lines:["<b>Swipe up at an angle</b> for a late bend","Or pick <b>↶ Hook left</b> / <b>↷ Hook right</b> first (Q / E)","The <b class='y'>orange dots</b> show the bend"],demo:demoHook},
   {title:"Pick a ball",lines:["Choose a <b>lane and ball</b> on the match setup screen","Each ball has its own <b>speed, hook, power and aim</b>","<b>Black Hole</b> smashes · <b>Ice Moon</b> is easiest to aim"],demo:demoBalls},
-  {title:"Lane trouble",lines:["<b>Original</b> adds the world’s twist starting in frame 3","<b>Bumper Rails</b> bounce the ball back. A bank strike is worth <b>+5</b> extra points","<b>Gravity Well</b> bends the ball toward the glow","<b>Staggered Rack</b> mirrors the offset pin rows each frame"],demo:demoTrouble},
-  {title:"Bonus lanes",lines:["<b>Spare Rescue</b>: one shot to clear each of ten setups","<b>Moving Pins</b>: watch the rack slide, then time your roll"],demo:demoStrike},
-  {title:"Score big",lines:["<b>X Strike</b>: all ten in one roll · <b>/ Spare</b>: in two","Frame 10 gives <b>bonus rolls</b> after a strike or spare",`Stars by score (Oort: <b class='y'>★ ${WORLDS[0].stars.join(" / ")}</b>)`,`Each lane earns its own stars. Clear the <b>Original</b> lane’s score goal to unlock the next world`],demo:demoStrike},
+  {title:"Two lanes",lines:["<b>Normal Lane</b>: standard ten-pin bowling on a clear lane","<b>Crosscurrent</b>: on marked frames, moving arrows show which way the current pushes the ball","Each world has both lanes, and each lane earns its own stars"],demo:demoStrike},
+  {title:"Score big",lines:["<b>X Strike</b>: all ten in one roll · <b>/ Spare</b>: in two","Frame 10 gives <b>bonus rolls</b> after a strike or spare",`Stars by score (Oort: <b class='y'>★ ${WORLDS[0].stars.join(" / ")}</b>)`,`Reach the <b>Normal Lane</b> score goal to unlock the next world`],demo:demoStrike},
   {title:"The aliens",lines:["They <b>taunt</b> you and <b>panic</b> when the ball comes","They <b class='r'>laugh</b> at gutter balls and misses","Wait too long and they get <b>impatient</b>!"],demo:demoAliens},
 ];
 let helpAnim=null, helpBack="menu"; // where Close/Done returns to: the title menu, or the pause menu
@@ -1014,7 +995,7 @@ function update(dt){
   reactions(dt);
   if(state==="aim")moveHecklers();
   if(state==="settle"){
-    if((rollTime+=dt)>(edition==="orbit"&&pins.some(p=>!p.down)?2.8:1.6))advance(); // long enough to hear them gloat (or groan)
+    if((rollTime+=dt)>(pins.some(p=>!p.down)?2.8:1.6))advance(); // long enough to hear them gloat (or groan)
     return;
   }
   if(state!=="roll")return;
@@ -1130,7 +1111,7 @@ function finishRoll(){
   hitMessage=bankStrike?`${streak===1?"BANK STRIKE!":callout} +${BANK_BONUS}`:strike?callout:spare?"SPARE!":downCount?`${downCount} DOWN`:ball.earlyGutter?"GUTTER BALL":"MISS!";
   setStatus(hitMessage);if(strike||spare)playSound(strike?630:500,.27,"sine",820);
   const up=pins.filter(p=>!p.down),downs=pins.filter(p=>p.down);
-  if(edition==="orbit"&&ball.earlyGutter&&!downCount){
+  if(ball.earlyGutter&&!downCount){
     if(up.length)speak(pick(up),nextLine(GUTTER_LINES),2.8,"laugh");
   }else if(!ball.earlyGutter||downCount>0){
     bubbles=[];
@@ -1170,10 +1151,10 @@ function result(){
     }
   }
   const next=worldIndex+1, canAdvance=next<WORLDS.length&&isOpen(next);
-  showMenu(`<div class="kicker">${world().name} · ${laneIndex===0&&edition==="original"?LANES[0].name:lane().name}</div><h2>${spareLane()?`${score}/10 spares rescued`:`${score} points`}</h2>
+  showMenu(`<div class="kicker">${world().name} · ${lane().name}</div><h2>${spareLane()?`${score}/10 spares rescued`:`${score} points`}</h2>
     ${bankBonus?`<p>Includes +${bankBonus} from bank strikes.</p>`:""}
     <p><span class="stars">${starText(medal)}</span> · ${score>old?"New lane best!":`Lane best ${old}${spareLane()?"/10":""}`}</p>
-    <p>${canAdvance?`${WORLDS[next].name} is open.`:next<WORLDS.length?`Score ${world().unlock} on the ${edition==="orbit"?"Normal Lane":"Original lane"} to unlock ${WORLDS[next].name}.`:"You reached the Earth finals."}</p>
+    <p>${canAdvance?`${WORLDS[next].name} is open.`:next<WORLDS.length?`Score ${world().unlock} on the Normal Lane to unlock ${WORLDS[next].name}.`:"You reached the Earth finals."}</p>
     <div class="actions">${canAdvance?`<button class="primary" data-act="world" data-index="${next}">Next world</button>`:""}<button ${canAdvance ? "" : 'class="primary"'} data-act="retry">Bowl again</button>
     <button data-act="setup">Change lane or ball</button><button data-act="worlds">All worlds</button></div>
     <div class="arcade-footer">${ARCADE_LINK}</div>`);
@@ -1190,8 +1171,8 @@ function pause(){
 // A real lane is long and skinny (about 17 times longer than wide), so it's drawn narrow and tapering hard into the distance.
 const DECK=13.5, DECK_STRETCH=1.7, LANE_END=DECK+(17.8-DECK)*DECK_STRETCH;
 function project(x,y){
-  if(edition==="orbit")return orbit.project(x,y,width,height);
-  const d=y<DECK?y:DECK+(y-DECK)*DECK_STRETCH, u=clamp(d/LANE_END,-.05,1.2);
+  if(orbit)return orbit.project(x,y,width,height);
+  const d=y<DECK?y:DECK+(y-DECK)*DECK_STRETCH, u=clamp(d/LANE_END,-.05,1.2); // flat fallback (help demos, before 3D starts)
   return {x:width/2+x*width*(.27-.13*u),y:height*(.95-.62*u),scale:1-.13/.27*u}; // things shrink exactly as fast as the lane narrows
 }
 function polygon(points,color){
@@ -1206,103 +1187,7 @@ function strip(left,right,near,far,color){polygon([[left,near],[right,near],[rig
 function circle(x,y,r,color){
   ctx.fillStyle=color;ctx.beginPath();ctx.arc(x,y,r,0,TAU);ctx.fill();
 }
-function paintLane(){
-  const w=world(), kind=lane().kind, sky=ctx.createLinearGradient(0,0,0,height*.62);
-  sky.addColorStop(0,w.sky);sky.addColorStop(1,w.ground);ctx.fillStyle=sky;ctx.fillRect(0,0,width,height);
-  for(let i=0;i<42;i++){
-    ctx.fillStyle=i%5?"#f6eeff7a":"#fff5dc";ctx.fillRect((i*107+29)%width,(i*39+11)%(height*.34),i%5?1:2,1);
-  }
-  const moon=ctx.createRadialGradient(width*.77,height*.10,1,width*.81,height*.14,height*.084);
-  moon.addColorStop(0,"#fff9c4");moon.addColorStop(1,w.ground);
-  circle(width*.81,height*.14,height*.084,moon);
-  for(let i=0;i<9;i++){
-    const x=i*width/8, y=height*(.31+.036*Math.sin(i*4));
-    ctx.fillStyle=w.sky;ctx.beginPath();ctx.moveTo(x-width*.12,height*.46);ctx.lineTo(x,y);
-    ctx.lineTo(x+width*.13,height*.46);ctx.fill();
-  }
-  strip(-1.51,1.51,0,17.45,"#10182b");
-  for(const side of [-1,1]){
-    const a=side*HALF_LANE,b=side*1.34;
-    strip(Math.min(a,b),Math.max(a,b),0,17.45,"#30354a");
-    strip(side*1.36-.021,side*1.36+.021,0,17.45,w.trim);
-  }
-  const plank=2*HALF_LANE/14;
-  for(let i=0;i<14;i++){
-    const x=-HALF_LANE+i*plank;
-    strip(x,x+plank,0,17.4,["#bd8452","#d4a371","#c69561","#dda974"][i%4]);
-    strip(x,x+.008,0,17.4,"#70432e70");
-    for(let j=0;j<5;j++){
-      const y=1.3+j*3.1+(i%3)*.63;
-      strip(x,x+plank,y,y+.031,"#70432e65");
-    }
-  }
-  strip(-HALF_LANE,HALF_LANE,13.6,17.4,"#6c423c26");
-  strip(-1.35,1.35,16.75,17.48,"#121729");
-  strip(-HALF_LANE,HALF_LANE,.18,.28,"#f9e8d2");
-  for(let i=-3;i<=3;i++){
-    const p=project(i*.22,1.2);
-    circle(p.x,p.y,2.3*p.scale,"#573634");
-  }
-  for(let i=-3;i<=3;i++){
-    const y=3.4-Math.abs(i)*.19, x=i*.232;
-    polygon([[x-.024,y],[x+.024,y],[x,y+.20]],"#fff5d0bb");
-  }
-  paintLaneEffects(kind);
-}
-function paintLaneEffects(kind){
-  if(kind==="rails"){
-    for(const side of [-1,1]){
-      const edge=side*HALF_LANE;
-      strip(edge-.06,edge+.06,.35,FINISH_Y,"#185568");
-      strip(edge-.022,edge+.022,.35,FINISH_Y,"#7cf1ff");
-    }
-  }else if(kind==="gravity"){
-    const x=gravityWellX();
-    strip(-HALF_LANE,HALF_LANE,5,11,"#69238f48");
-    for(let i=0;i<3;i++){
-      const y=7.5+i*.42, size=.27-i*.06;
-      polygon([[x-size,y],[x,y-.37],[x+size,y],[x,y+.37]],i===0?"#a54bde":"#e6acff");
-    }
-  }else if(obstacleOn()&&(kind==="ice"||kind==="wind")){
-    strip(-HALF_LANE,HALF_LANE,5,11,kind==="ice"?"#8bedff75":"#ffe39f4b");
-    const direction=kind==="ice"?(frame%2?-1:1):Math.sign(Math.sin(time*2.1));
-    for(let i=0;i<8;i++){
-      const x=((time*.65+i*.32)%1.85-.925)*direction,y=5.5+i*.66;
-      polygon([[x-.1*direction,y-.10],[x+.13*direction,y],[x-.1*direction,y+.10]],"#f8ffdbbd");
-    }
-  }
-}
 const pinSize=p=>clamp(width*.058,15,30)*project(p.homeX,p.homeY).scale; // body radius of an alien pin on screen
-function paintStar(x,y,r){
-  ctx.fillStyle="#ffd25d";ctx.beginPath();
-  for(let i=0;i<10;i++){const a=i/10*TAU-PI/2,rr=i%2?r*.45:r;ctx.lineTo(x+Math.cos(a)*rr,y+Math.sin(a)*rr);}
-  ctx.closePath();ctx.fill();
-}
-// each pin is a whole alien standing on the deck: it bobs, taunts, panics, laughs, and falls over when hit
-function paintAlien(p){
-  const pt=project(p.x,p.y), s=pinSize(p), t=time+p.seed;
-  ctx.save();
-  ctx.fillStyle="#1a12286b";ctx.beginPath();ctx.ellipse(pt.x,pt.y,s*.85,s*.26,0,0,TAU);ctx.fill();
-  if(p.down){ // knocked over on its side, seeing stars
-    const side=Math.sign(p.spin||p.homeX||1);
-    ctx.translate(pt.x,pt.y-s*.4);ctx.rotate(side*PI/2*p.fall+p.angle*.15);
-    CHARS.draw(ctx,p.id,0,0,s,t,0,0,1);
-    ctx.restore();
-    if(p.fall>=1)for(let i=0;i<3;i++){const a=time*5+i*TAU/3;paintStar(pt.x+Math.cos(a)*s*.75,pt.y-s*1.25+Math.sin(a)*s*.22,s*.2);}
-    return;
-  }
-  let dx=0,dy=0,tilt=0,sx=1,hit=0;const k=p.actT;
-  if(p.walk){dy=-Math.abs(Math.sin(t*12))*s*.25;tilt=Math.sin(t*12)*.12;}
-  else if(p.act==="hop"){dy=-Math.abs(Math.sin(k*9))*s*.7;}
-  else if(p.act==="wiggle"){tilt=Math.sin(k*22)*.3;sx=1+Math.sin(k*22)*.12;}
-  else if(p.act==="wave"){tilt=Math.sin(k*8)*.25;dx=Math.sin(k*8)*s*.15;}
-  else if(p.act==="laugh"){dy=-Math.abs(Math.sin(k*14))*s*.35;tilt=Math.sin(k*7)*.18;}
-  else if(p.act==="scared"){dx=(Math.random()-.5)*s*.2;hit=1;}
-  else dy=-Math.abs(Math.sin(t*2.2))*s*.06; // idle bob
-  ctx.translate(pt.x+dx,pt.y+dy);ctx.rotate(tilt);ctx.scale(sx,1);
-  CHARS.draw(ctx,p.id,0,-s*.85,s,t,0,0,hit);
-  ctx.restore();
-}
 function paintBubbles(){
   ctx.font="800 12px system-ui";ctx.textAlign="center";ctx.textBaseline="middle";
   const placed=[];
@@ -1321,49 +1206,11 @@ function paintBubbles(){
     ctx.globalAlpha=1;
   }
 }
-function paintObstacle(o){
-  const p=project(o.x,o.y),r=width*.058*p.scale;
-  if(lane().kind==="crystal"){
-    polygon([[o.x-.20,o.y],[o.x,o.y+.58],[o.x+.20,o.y],[o.x,o.y-.25]],"#ffe0a1");
-    polygon([[o.x,o.y+.58],[o.x+.20,o.y],[o.x,o.y-.25]],"#ea6175");
-  }else{
-    ctx.fillStyle="#82eeec";ctx.beginPath();ctx.ellipse(p.x,p.y,r,r*.43,0,0,TAU);ctx.fill();
-    circle(p.x,p.y-r*.23,r*.43,"#cceafa");circle(p.x+r*.44,p.y,r*.10,"#ffda71");
-  }
-}
-function paintBall(x,y,spin=0){
-  const p=project(x,y),r=clamp(width*.053,14,28)*p.scale,centerY=p.y-r*.66;
-  ctx.save();
-  ctx.fillStyle="#251d354d";ctx.beginPath();ctx.ellipse(p.x,p.y,r*.93,r*.30,0,0,TAU);ctx.fill();
-  const shade=ctx.createRadialGradient(p.x-r*.26,centerY-r*.34,r*.05,p.x,centerY,r);
-  const [c0,c1,c2]=myBall().colors;shade.addColorStop(0,c0);shade.addColorStop(.32,c1);shade.addColorStop(1,c2);
-  circle(p.x,centerY,r,shade);
-  ctx.clip();
-  for(let i=0;i<3;i++){
-    const a=spin+i*TAU/3;
-    const facing=Math.cos(a);
-    if(facing<=0)continue;
-    ctx.globalAlpha=.35+facing*.65;
-    ctx.strokeStyle=i===0?"#f4eeab":"#cbe78d";
-    ctx.lineWidth=r*.16;
-    ctx.beginPath();
-    ctx.ellipse(p.x,centerY+Math.sin(a)*r*.9,r*.96,Math.max(.5,r*.13*facing),0,0,TAU);
-    ctx.stroke();
-  }
-  ctx.globalAlpha=1;
-  for(let i=0;i<3;i++){
-    const a=spin+(i===1?-.22:.13),facing=Math.cos(a);
-    if(facing<=0)continue;
-    circle(p.x+(i-1)*r*.29,centerY+Math.sin(a)*r*.87,r*.13*(.5+facing*.5),"#25304b");
-  }
-  ctx.restore();
-}
 function draw(){
-  if(!width||!height)return;
+  if(!width||!height||!orbit)return;
   ctx.setTransform(ratio,0,0,ratio,0,0);
   const guide=[];
-  if(edition==="orbit")ctx.clearRect(0,0,width,height);
-  else paintLane();
+  ctx.clearRect(0,0,width,height);
   if(state==="aim"){
     const target=aim(), curve=(gesture?.preview??hook)*myBall().hook;
     const line=y=>position+(target-position)*(y-.52)/13.6+curve*hookProgress(y)**2;
@@ -1384,20 +1231,12 @@ function draw(){
     }
     for(let i=1;i<=13;i++){
       const y=.52+i*.94,x=guideAt(y);
-      if(edition==="orbit")guide.push({x,y,hook:Boolean(y>HOOK_START&&curve)});
-      else{
-        const p=project(x,y);
-        circle(p.x,p.y,3.5*p.scale,y>HOOK_START&&curve?"#ffd196":"#efff9ee5");
-      }
+      guide.push({x,y,hook:Boolean(y>HOOK_START&&curve)});
     }
     const x=guideAt(13.67);
-    if(edition==="orbit")guide.push({x,y:13.67,target:true});
-    else{
-      const p=project(x,13.67);
-      ctx.strokeStyle="#f0ff98";ctx.lineWidth=2;ctx.beginPath();ctx.arc(p.x,p.y,5,0,TAU);ctx.stroke();
-    }
+    guide.push({x,y:13.67,target:true});
   }
-  if(edition==="orbit"){
+  {
     const phase=state==="pause"?resumeState:state;
     const kind=lane().kind;
     const drift=kind==="crosscurrent"&&obstacleOn()?Math.sign(crosscurrentPush()):0;
@@ -1410,14 +1249,7 @@ function draw(){
       })):[],
       drift,gravityX:gravityWellX()});
   }
-  if(edition==="original"){
-    const objects=pins.map(p=>({y:p.y,draw:()=>paintAlien(p)}));
-    for(const o of laneEvents())objects.push({y:o.y,draw:()=>paintObstacle(o)});
-    if(ball&&ball.y<FINISH_Y)objects.push({y:ball.y,draw:()=>paintBall(ball.x,ball.y,ball.spin)});
-    objects.sort((a,b)=>b.y-a.y).forEach(o=>o.draw());
-    if(state==="aim")paintBall(position,.52);
-  }
-  if(edition==="original"||state!=="settle"||rollTime<.28)paintBubbles();
+  if(state!=="settle"||rollTime<.28)paintBubbles();
   if(state==="settle"){
     const text=hitMessage, y=height*.49;
     ctx.font=`950 ${clamp(width*.076,23,43)}px system-ui`;ctx.textAlign="center";ctx.textBaseline="middle";
@@ -1436,14 +1268,12 @@ function resize(){
   width=Math.floor(w);height=Math.floor(h);ratio=Math.min(2,window.devicePixelRatio||1);
   cv.style.width=width+"px";cv.style.height=height+"px";
   cv.width=Math.round(width*ratio);cv.height=Math.round(height*ratio);
-  if(edition==="orbit")orbit.resize(width,height,ratio);
+  if(orbit)orbit.resize(width,height,ratio);
 }
 if(window.ResizeObserver)new ResizeObserver(resize).observe(cv.parentElement); // also refits when the buttons show or hide
 function act(name,i){
   enableSound();poked();
   switch(name){
-    case "editions":editionMenu();break;
-    case "orbit":case "original":chooseEdition(name);break;
     case "worlds":worldsMenu();break;
     case "world":matchMenu(i);break;
     case "lane":
@@ -1768,7 +1598,7 @@ $("splashSkip").onclick=()=>{if(SPLASH.mode==="boot")splashToMenu();};
 $("splashSound").onclick=()=>{enableSound();toggleSound();$("splashSound").textContent=soundLabel();showSound();};
 function deliveryRate(){
   // on compact screens the orbit ball rolls at 80% speed so the shot is easier to read
-  return edition==="orbit"&&state==="roll" ? (compactBowling.matches ? 0.8 : 1) : 1;
+  return state==="roll" ? (compactBowling.matches ? 0.8 : 1) : 1;
 }
 function animate(now){
   const dt=last?clamp((now-last)/1000,0,.06):0;last=now;
@@ -1825,8 +1655,9 @@ resize();showSound();
 // The game loop and menu start right away; the animated splash plays every time
 // the file loads, kicked off by the page's load event once everything is ready.
 requestAnimationFrame(animate);
-editionMenu();
+startOrbit();
 const startIntro=()=>{splashStart();$("splashSound").textContent=soundLabel();};
 if(document.readyState==="complete")startIntro();
 else addEventListener("load",startIntro,{once:true});
-</script></body></html>
+</script><script src="../lib/panther-feedback.js" defer></script>
+</body></html>

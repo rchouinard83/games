@@ -35,23 +35,6 @@
   .info h2 .tag { font-size: 10px; letter-spacing: 0.1em; text-transform: uppercase; font-weight: 800; color: var(--c); border: 1px solid var(--c); border-radius: 999px; padding: 2px 7px; }
   .info p { color: #c9d3f0; font-size: 14px; line-height: 1.4; flex: 1; }
   .play { align-self: flex-start; margin-top: 4px; padding: 9px 18px; border-radius: 12px; font-weight: 800; font-size: 15px; color: #06120c; background: var(--c); }
-  /* Add to Home Screen button and the how-to sheet */
-  header { position: relative; }
-  #install { margin-left: auto; align-self: flex-start; display: none; align-items: center; gap: 7px; padding: 9px 13px; border-radius: 12px;
-    border: 1px solid #2f7a5c; background: #1d4a3a; color: var(--good); font: inherit; font-weight: 800; font-size: 14px; cursor: pointer; white-space: nowrap; }
-  #install.show { display: inline-flex; }
-  #install svg { width: 18px; height: 18px; }
-  @media (max-width: 520px) { #install .long { display: none; } }
-  #sheet { position: fixed; inset: 0; z-index: 10; display: none; align-items: flex-end; justify-content: center; background: rgba(4,7,16,0.7); padding: 12px; }
-  #sheet.open { display: flex; }
-  #sheet .box { width: 100%; max-width: 420px; background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 18px 16px calc(16px + env(safe-area-inset-bottom)); }
-  #sheet h3 { font-size: 20px; margin-bottom: 4px; }
-  #sheet p { color: #c9d3f0; font-size: 14px; line-height: 1.45; }
-  #sheet ol { margin: 12px 0 14px 0; padding: 0; list-style: none; display: grid; gap: 10px; }
-  #sheet li { display: flex; align-items: center; gap: 12px; font-size: 15px; color: var(--ink); }
-  #sheet li .n { flex: none; width: 34px; height: 34px; border-radius: 10px; background: #17224a; border: 1px solid var(--line); display: grid; place-items: center; }
-  #sheet li .n svg { width: 20px; height: 20px; }
-  #sheet button { width: 100%; padding: 12px; border-radius: 12px; border: 1px solid var(--line); background: #17224a; color: var(--ink); font: inherit; font-weight: 800; font-size: 16px; }
   footer { color: var(--dim); font-size: 13px; text-align: center; margin-top: 22px; line-height: 1.5; }
   .tag.new-game { color: #8ff7c5; border-color: #448c70; }
 </style>
@@ -62,13 +45,9 @@
   <header>
     <canvas id="zib" width="144" height="144" aria-hidden="true"></canvas>
     <div><h1>Alien Arcade</h1><p id="gameCount">Pick a game and play.</p></div>
-    <button id="install" type="button" aria-label="Add Alien Arcade to your home screen">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2" width="12" height="20" rx="3"/><path d="M12 7v7m-3-3 3 3 3-3"/></svg>
-      <span>Add<span class="long"> to Home Screen</span></span></button>
   </header>
   <div class="grid" id="grid"></div>
-  <footer id="installTip">Choose a game to play in your browser.</footer>
-  <div id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle"><div class="box" id="sheetBox"></div></div>
+  <footer>Choose a game to play.</footer>
 </main>
 <script>
 "use strict";
@@ -84,7 +63,7 @@ const GAMES = [
   { name: "Alien Defense", tag: "Tower defense", color: "#5dff9b", href: "AlienDefense/Alien-Defense.html", art: artDefense,
     desc: "Build a maze of towers across four worlds and stop the invading aliens before they reach your base." },
   { name: "Alien Bowling", tag: "Bowling", color: "#e8ff83", href: "AlienBowling/Alien-Bowling.html", art: artBowling,
-    desc: "Bowl with the original illustrated game or take on the animated alien pins in the Orbit Lanes 3D alley." },
+    desc: "Bowl against heckling alien pins in the Orbit Lanes 3D alley: a Normal Lane and a Crosscurrent lane on every world." },
   { name: "Alien Pool", tag: "3D billiards", color: "#4fd1ff", href: "AlienPool/Alien-Pool.html", art: artPool,
     desc: "3D 8-ball, 9-ball, or three-way cut-throat against Blip, Jelly, and Runner on a 7 ft, 8 ft, or Olympic 9 ft table. Pick your cue and use spin." },
   { name: "Alien Slopes", tag: "Downhill snowboard", color: "#7fe8ff", href: "AlienSlopes/Alien-Slopes.html?menu=phone3", art: artSlopes,
@@ -1027,68 +1006,6 @@ function frame(now) {
 }
 if (reduce) window.addEventListener("resize", () => requestAnimationFrame(frame));
 requestAnimationFrame(frame);
-
-// ---------- Add to Home Screen ----------
-(() => {
-  const btn = document.getElementById("install"), sheet = document.getElementById("sheet"), box = document.getElementById("sheetBox");
-  const standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
-  if (standalone) return; // already running from the home screen
-  const ua = navigator.userAgent, ios = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
-  const android = /Android/i.test(ua), chromeIOS = /CriOS/.test(ua);
-  const otherIOSBrowser = ios && /FxiOS|EdgiOS|OPiOS/.test(ua);
-  const hosted = location.protocol === "https:" ||
-    (location.protocol === "http:" && ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname));
-  if (!hosted) {
-    document.getElementById("installTip").textContent = "To install Alien Arcade, open its HTTPS web address in your browser.";
-  }
-  let prompt = null;
-  addEventListener("beforeinstallprompt", e => {
-    if (!hosted || android) return;
-    e.preventDefault();
-    prompt = e;
-    btn.classList.add("show");
-  });
-  addEventListener("appinstalled", () => { btn.classList.remove("show"); sheet.classList.remove("open"); });
-  if (ios || android) btn.classList.add("show"); // phones always get the button; desktop only when the browser can install
-  const share = '<svg viewBox="0 0 24 24" fill="none" stroke="#4fd1ff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-4-8 4-4 4 4"/><path d="M6 11H5a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-6a2 2 0 0 0-2-2h-1"/></svg>';
-  const plus = '<svg viewBox="0 0 24 24" fill="none" stroke="#5dff9b" stroke-width="2" stroke-linecap="round"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M12 8v8m-4-4h8"/></svg>';
-  const dots = '<svg viewBox="0 0 24 24" fill="#c9d3f0"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg>';
-  const tap = '<svg viewBox="0 0 24 24" fill="none" stroke="#ffd25d" stroke-width="2" stroke-linecap="round"><path d="M5 12l5 5L20 7"/></svg>';
-  function show(html) { box.innerHTML = html + '<button type="button" id="sheetClose">Got it</button>'; sheet.classList.add("open"); document.getElementById("sheetClose").onclick = () => sheet.classList.remove("open"); }
-  sheet.addEventListener("click", e => { if (e.target === sheet) sheet.classList.remove("open"); });
-  btn.addEventListener("click", async () => {
-    if (!hosted) {
-      show(`<h3 id="sheetTitle">Open the web version</h3>
-        <p>${location.protocol === "file:" ? "You're viewing a local HTML file." : "This address does not use HTTPS."}
-        Open Alien Arcade's <b>HTTPS web address</b> in Chrome or Safari, then use your browser's install menu.</p>`);
-      return;
-    }
-    if (prompt) {
-      const installPrompt = prompt;
-      prompt = null;
-      try {
-        await installPrompt.prompt();
-        const { outcome } = await installPrompt.userChoice;
-        if (outcome === "accepted") btn.classList.remove("show");
-        return;
-      } catch {
-        // The browser may revoke the prompt. Show its menu steps instead.
-      }
-    }
-    if (ios) show(`<h3 id="sheetTitle">Add to your Home Screen</h3>
-      <p>${otherIOSBrowser ? "Open Alien Arcade in <b>Safari</b> first. " : ""}Use the <b>Share</b> menu in ${chromeIOS ? "Chrome" : "Safari"}.</p>
-      <ol><li><span class="n">${share}</span><span>Tap <b>Share</b>${chromeIOS ? " next to the address bar" : ""}.</span></li>
-        <li><span class="n">${plus}</span><span>Tap <b>View More</b>${chromeIOS ? "" : " if shown"}, then choose <b>Add to Home Screen</b>.</span></li>
-        <li><span class="n">${tap}</span><span>${chromeIOS ? "" : "Turn on <b>Open as Web App</b> if offered. "}Tap <b>Add</b>.</span></li></ol>
-      <p>If the action is missing, open the arcade's HTTPS address in a regular browser tab.</p>`);
-    else if (android) show(`<h3 id="sheetTitle">Add to your Home Screen</h3>
-      <ol><li><span class="n">${dots}</span><span>In Chrome, open <b>More</b> (⋮).</span></li>
-        <li><span class="n">${plus}</span><span>Tap <b>Install and create shortcut</b>. On older versions, look for <b>Add to Home screen</b>.</span></li>
-        <li><span class="n">${tap}</span><span>Tap <b>Create shortcut</b> and confirm.</span></li></ol>`);
-    else show(`<h3 id="sheetTitle">Install Alien Arcade</h3>
-      <p>In Chrome, open <b>More</b> (⋮), then <b>Save and share</b>. Look for the install option.</p>`);
-  });
-})();
 </script>
 </body>
 </html>

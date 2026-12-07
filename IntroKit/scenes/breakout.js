@@ -1,5 +1,5 @@
 // "Jailbreak": the energy ball breaks open a prison cell in each world and the crew inside floats down to the
-// paddle; in the last world one shot chains through three cells. Uses the game's own WORLDS layouts and drawCrew.
+// paddle; in the last world one shot chains through three cells. Crew cells are "R" in the layouts. Uses the game's own WORLDS layouts and drawCrew.
 (() => {
   const TAU = Math.PI * 2;
   const tick = (f, d, type, v, delay = 0, slide = 0) => {
@@ -32,8 +32,8 @@
       c.fillStyle = wd.planet; c.globalAlpha = 0.5; c.beginPath(); c.arc(W * 0.86, R.y0 + R.h * 0.1, R.h * 0.25, 0, TAU); c.fill(); c.globalAlpha = 1;
       const rows = wd.levels[0].rows, cols = 10, bw = Math.min(R.w, R.h * 1.25), cw = bw / cols, ch = cw * 0.62, bx0 = W / 2 - bw / 2, by0 = R.y0 + R.h * 0.05;
       const cellAt = (col, r) => [bx0 + (col + 0.5) * cw, by0 + (r + 0.5) * ch];
-      // targets: crew cells ("C") nearest the bottom; the last world chains through three
-      const crew = []; rows.forEach((row, r) => [...row].forEach((ch2, col) => { if (ch2 === "C") crew.push([col, r]); }));
+      // targets: crew cells ("R" = an alien inside) nearest the bottom; the last world chains through three
+      const crew = []; rows.forEach((row, r) => [...row].forEach((ch2, col) => { if (ch2 === "R") crew.push([col, r]); }));
       crew.sort((a, b2) => b2[1] - a[1] || Math.abs(a[0] - 4.5) - Math.abs(b2[0] - 4.5));
       const cells = []; rows.forEach((row, r) => [...row].forEach((ch2, col) => { if (ch2 !== ".") cells.push([col, r]); }));
       const first = crew[0] || cells[cells.length - 1];
@@ -51,7 +51,7 @@
         c.fillStyle = ch2 === "A" ? K.shade(wd.cell, 0.25) : wd.cell; c.beginPath(); c.roundRect(x - cw * 0.45, y - ch * 0.4, cw * 0.9, ch * 0.8, 4); c.fill();
         c.strokeStyle = K.shade(wd.color, -0.2); c.lineWidth = 1.5; c.stroke();
         c.strokeStyle = "rgba(255,255,255,0.25)"; for (let k = -1; k <= 1; k++) { c.beginPath(); c.moveTo(x + k * cw * 0.18, y - ch * 0.38); c.lineTo(x + k * cw * 0.18, y + ch * 0.38); c.stroke(); }
-        if (ch2 === "C") { c.save(); c.translate(x, y); c.scale(cw / 40, cw / 40); c.translate(-x, -y); drawCrew(x, y, level); c.restore(); }
+        if (ch2 === "R") { c.save(); c.translate(x, y); c.scale(cw / 40, cw / 40); c.translate(-x, -y); drawCrew(x, y, level, c); c.restore(); }
       }));
       // paddle and ball
       const py = R.y1 - R.h * 0.04, pw = bw * 0.18, [tx, ty] = cellAt(...targets[0]);
@@ -69,7 +69,7 @@
         const [x, y] = cellAt(col, r), fk = K.clamp(age / 1.1), fy = K.lerp(y, py - 14, fk);
         c.strokeStyle = "rgba(255,255,255,0.7)"; c.lineWidth = 1; c.beginPath(); c.moveTo(x - 8, fy - 12); c.lineTo(x, fy); c.lineTo(x + 8, fy - 12); c.stroke();
         c.fillStyle = "rgba(255,255,255,0.85)"; c.beginPath(); c.arc(x, fy - 13, 9, Math.PI, 0); c.fill();
-        drawCrew(x, fy, level);
+        drawCrew(x, fy, level, c);
       });
       if (b >= HIT) {
         A.play("h" + lv, "hit");

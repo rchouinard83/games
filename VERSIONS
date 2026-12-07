@@ -1,0 +1,31 @@
+# Game versions — folder = version. Source of truth for set_versions.py
+# and the Panther feedback widget. Bump when shipping changes.
+
+AlienBall=v1.0.0
+AlienBowling=v1.0.0
+AlienBreakout=v1.0.0
+AlienCityRun=v1.0.0
+AlienCrossing=v1.0.0
+AlienDefense=v1.0.45
+AlienHerd=v1.0.0
+AlienLanding=v1.0.0
+AlienLaunch=v1.0.0
+AlienLob=v1.0.0
+AlienLockdown=v1.0.0
+AlienMuncher=v1.0.0
+AlienPachinko=v1.0.0
+AlienPipeworks=v1.0.0
+AlienPool=v1.0.0
+AlienPop=v1.0.0
+AlienPutt=v1.0.0
+AlienRally=v1.0.0
+AlienRocks=v1.0.0
+AlienSlopes=v1.0.0
+AlienSnacks=v1.0.0
+AlienSnake=v1.0.0
+AlienStarhop=v1.0.0
+AlienSweeper=v1.0.0
+AlienTunnelRun=v1.0.0
+AlienWordSearch=v1.0.0
+DrAlien=v1.0.0
+OrbitGuard=v1.0.0
