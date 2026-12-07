@@ -121,7 +121,7 @@
       <li><b>Allow this source.</b> When you open the APK, Android blocks it the first time. Tap <b>&ldquo;Details&rdquo; &rarr; &ldquo;Allow from this source&rdquo;</b> (Chrome calls it that; Samsung phones use <b>&ldquo;Install unknown apps&rdquo;</b>). This is normal for apps outside the Play Store &mdash; turn the setting back off after installing if you like.</li>
       <li><b>Tap &ldquo;Install anyway&rdquo;.</b> A minute later Alien Arcade is on your home screen.</li>
     </ol>
-    <a class="apk-link" id="apkLink" href="https://github.com/rchouinard83/games/releases/latest" rel="noopener">&#11015; Download the latest Alien Arcade</a>
+    <a class="apk-link" id="apkLink" href="https://github.com/rchouinard83/games/releases/download/latest/AlienArcade.apk" rel="noopener">&#11015; Download the latest Alien Arcade</a>
     <p class="fine">Android 8.0 or newer &middot; about 15 MB &middot; free of ads and in-app purchases.<br>
     iPhone? For now play in your browser &mdash; use &ldquo;Add to Home Screen&rdquo; in the Share menu.</p>
   </div>
@@ -1229,24 +1229,8 @@ function drawPanther(c, cx, cy, s, t) {
   document.addEventListener("keydown", (e) => { if (e.key === "Escape") sheet.classList.remove("open"); });
 })();
 
-// ---------- always point the download at the newest GitHub release ----------
-// The link starts at /releases/latest (which GitHub redirects to the newest
-// release even offline of JS). When online, ask the API for the exact APK
-// asset so the label shows the real version; any failure keeps the fallback.
-(() => {
-  const link = document.getElementById("apkLink");
-  if (!link || !window.fetch) return;
-  const fallback = link.href;
-  fetch("https://api.github.com/repos/rchouinard83/games/releases/latest", { headers: { Accept: "application/vnd.github+json" } })
-    .then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
-    .then((rel) => {
-      const apk = (rel.assets || []).find((a) => /\.apk$/i.test(a.name || ""));
-      if (!apk) return; // no APK on the release yet: keep /releases/latest
-      link.href = apk.browser_download_url;
-      link.textContent = "\u2B07 Download the latest Alien Arcade (APK)";
-    })
-    .catch(() => { link.href = fallback; }); // offline or rate-limited: browser fallback still works
-})();
+// The download link is a fixed GitHub URL — the "latest" release is
+// overwritten with each new build, so this link never needs to change.
 </script>
 </body>
 </html>
