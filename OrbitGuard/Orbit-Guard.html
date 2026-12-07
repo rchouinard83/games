@@ -438,7 +438,7 @@ function help(page = 0) {
     <h2>${lesson.title}</h2>
     <svg viewBox="0 0 320 130" aria-hidden="true" fill="#d9eef7" font-family="system-ui" font-size="14" font-weight="800">${lesson.diagram}</svg>
     <p class="instruction">${lesson.copy}</p>
-    <div class="choices"><button data-act="${page ? "helpPrev" : "helpBack"}">Back</button>
+    <div class="choices"><button data-act="${page ? "helpPrev" : "helpBack"}">${page ? "◀ Back" : "Close"}</button>
     <button class="primary" data-act="${lastPage ? "helpBack" : "helpNext"}">${lastPage ? "Done" : "Next →"}</button></div>`);
 }
 function difficulty() {

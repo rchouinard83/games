@@ -262,6 +262,7 @@ body { margin:0; min-height:100vh; background:radial-gradient(ellipse at 50% 0%,
 .pipe-preview { display:inline-block; position:relative; width:28px; height:28px; vertical-align:middle; }
 #panel #menu-main > a.arcade { margin-top:8px; }
 #panel #menu-main > button + button { margin-top:8px; }
+.sr-only { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
 #guide svg { display:block; width:100%; height:100px; border-radius:12px; background:#101a34; }
 .pipe-tray { display:grid; background:#161c35; border:1px solid #2c3758; border-radius:10px; }
 .pipe-slot + .pipe-slot { border-top:1px solid #2c3758; }
@@ -366,30 +367,42 @@ body { margin:0; min-height:100vh; background:radial-gradient(ellipse at 50% 0%,
       <button id="campaign-back" type="button">Back</button>
     </div>
     <div id="guide" class="guide" hidden>
-      <h2 id="guide-title" tabindex="-1">How to Play</h2>
+      <h2 id="guide-title" class="sr-only" tabindex="-1">How to Play</h2>
       <div class="guide-step">
-        <p class="step">Step 1 of 4</p>
+        <p class="step">How to play · 1 of 6</p>
         <h2>Place pipes</h2>
         <svg viewBox="0 0 240 100" aria-hidden="true"><rect x="86" y="17" width="68" height="64" rx="8" fill="#222e53"/><path d="M86 49h34v32" fill="none" stroke="#b9c9d7" stroke-width="14"/></svg>
-        <p>Tap an empty tile to place the next pipe.</p>
+        <p>The <strong>next pipe</strong> is shown in the preview. Tap an empty tile to place it there, then the next one comes up.</p>
       </div>
       <div class="guide-step" hidden>
-        <p class="step">Step 2 of 4</p>
+        <p class="step">How to play · 2 of 6</p>
         <h2>Connect</h2>
         <svg viewBox="0 0 240 100" aria-hidden="true"><path d="M41 58h57V33h50v25h51" fill="none" stroke="#b9c9d7" stroke-width="10" stroke-linejoin="round"/><circle cx="41" cy="58" r="15" fill="#5795bf"/><rect x="187" y="36" width="25" height="43" rx="8" fill="#7894ae"/></svg>
-        <p>Join the pump to the tank around blocked tiles.</p>
+        <p>Build an unbroken route from the pump to the <strong>tank</strong>. Striped tiles are <strong>blocked</strong>: go around them.</p>
       </div>
       <div class="guide-step" hidden>
-        <p class="step">Step 3 of 4</p>
+        <p class="step">How to play · 3 of 6</p>
         <h2>Undo</h2>
         <svg viewBox="0 0 240 100" aria-hidden="true"><path d="M60 50a30 30 0 0 1 52-18" fill="none" stroke="#b9c9d7" stroke-width="10" stroke-linecap="round"/><polygon points="72,30 72,54 94,42" fill="#67efbe"/></svg>
         <p>Each level gives you <strong>3 undos</strong>. Tap Undo to remove your last placed pipe and try again. The counter in the HUD shows how many are left.</p>
       </div>
       <div class="guide-step" hidden>
-        <p class="step">Step 4 of 4</p>
+        <p class="step">How to play · 4 of 6</p>
         <h2>Run coolant</h2>
         <svg viewBox="0 0 240 100" aria-hidden="true"><path d="M35 49h170" stroke="#67efbe" stroke-width="12"/><circle cx="120" cy="49" r="14" fill="#ba94f0"/><circle cx="120" cy="47" r="5" fill="#211639"/></svg>
-        <p>Reach the tank before the star timer expires. Tap Retry for a fresh timer.</p>
+        <p>When the route is complete, tap <strong>Run coolant</strong>. The alien rides the pipes to the tank. A gap means "Route incomplete": fill it or tap Retry.</p>
+      </div>
+      <div class="guide-step" hidden>
+        <p class="step">How to play · 5 of 6</p>
+        <h2>Beat the star timer</h2>
+        <svg viewBox="0 0 240 100" aria-hidden="true"><rect x="30" y="66" width="180" height="10" rx="5" fill="#25304a"/><rect x="30" y="66" width="81" height="10" rx="5" fill="#67efbe"/><rect x="111" y="66" width="49" height="10" fill="#ffd25d"/><rect x="160" y="66" width="50" height="10" rx="5" fill="#ff8b9a"/><text x="70" y="50" fill="#ffd25d" font-size="18" text-anchor="middle" font-weight="800">★★★</text><text x="135" y="50" fill="#ffd25d" font-size="18" text-anchor="middle" font-weight="800">★★</text><text x="185" y="50" fill="#ffd25d" font-size="18" text-anchor="middle" font-weight="800">★</text><text x="120" y="94" fill="#9aa7d6" font-size="11" text-anchor="middle">faster route = more stars</text></svg>
+        <p>The timer starts with your first pipe. Finish in under <strong>45%</strong> of the star time for ★★★, under <strong>72%</strong> for ★★, before it runs out for ★. Too slow = no star: tap <strong>Retry</strong> for a fresh timer. Any star unlocks the next level.</p>
+      </div>
+      <div class="guide-step" hidden>
+        <p class="step">How to play · 6 of 6</p>
+        <h2>Pick your alien</h2>
+        <svg viewBox="0 0 240 100" aria-hidden="true"><g fill="#222e53"><rect x="28" y="52" width="48" height="24" rx="4"/><rect x="96" y="40" width="48" height="36" rx="4"/><rect x="164" y="28" width="48" height="48" rx="4"/></g><g stroke="#3a4a7a" stroke-width="1"><path d="M28 64h48M96 52h48M96 64h48M164 40h48M164 52h48M164 64h48"/></g><g font-size="11" font-weight="800" text-anchor="middle"><text x="52" y="92" fill="#67efbe">Blip 4 rows</text><text x="120" y="92" fill="#7fc8ff">Jelly 6</text><text x="188" y="92" fill="#ffd25d">Runner 8</text></g></svg>
+        <p><strong>Blip</strong> (Easy) plays 4-row boards, <strong>Jelly</strong> (Medium) 6 rows, <strong>Runner</strong> (Hard) 8 rows with longer routes. Each alien keeps its own stars across 4 stages of 10 levels.</p>
       </div>
       <div class="actions">
         <button type="button" id="guide-back">Back</button>
@@ -789,7 +802,8 @@ let guideStep = 0;
 
 function renderGuide() {
   guideSteps.forEach((step, index) => { step.hidden = index !== guideStep; });
-  byId("guide-next").textContent = guideStep === guideSteps.length - 1 ? "Done" : "Next";
+  byId("guide-next").textContent = guideStep === guideSteps.length - 1 ? "Done" : "Next ▶";
+  byId("guide-back").textContent = guideStep === 0 ? "Close" : "◀ Back";
 }
 
 function showGuide(open) {

@@ -48,6 +48,10 @@ a.big{text-decoration:none}
 .stats div{font-size:24px;font-weight:900}
 .stats small{display:block;font-size:11px;color:var(--dim);font-weight:700;letter-spacing:.06em;text-transform:uppercase}
 .dots{display:flex;justify-content:center;gap:6px;margin:4px 0 2px}
+#box .how-cv{display:block;width:100%;height:clamp(72px,24dvh,170px);border-radius:12px;margin:6px 0}
+#box ul.how{list-style:none;padding:0;margin:6px 0;display:grid;gap:5px;text-align:left}
+#box ul.how li{font-size:14px;line-height:1.35;padding:6px 9px;background:#141d3a;border-radius:8px;color:#c9d3f0}
+#box ul.how b{color:var(--accent)}#box ul.how b.y{color:#ffd25d}#box ul.how b.r{color:#ff8f9f}
 .dots i{width:7px;height:7px;border-radius:50%;background:#2a3a66}
 .dots i.on{background:var(--accent)}
 @media(max-width:420px){#box{max-width:100%}#box h1{font-size:32px}}
@@ -269,23 +273,84 @@ function titleAnim(t){
 }
 
 const HOWTO=[
-  {title:"Switch lanes",text:"Use <b>← / →</b> or swipe left and right."},
-  {title:"Jump or roll",text:"Press <b>↑</b> or swipe up to jump over low hazards. Press <b>↓</b> or swipe down to roll under low overhangs. Press <b>↓</b> in midair to drop quickly and roll when you land."},
-  {title:"Ride the upper route",text:"Follow an entry ramp onto connected roofs. Use ramps to get onto cars from the ground. Once you’re up, follow the diagonal coin trail to jump across to another roof."},
-  {title:"Watch for blockers",text:"Switch lanes around tall obstacles. Gold coin trails show alternative routes."},
+  {title:"Switch lanes",demo:"lanes",lines:["Swipe <b>left or right</b> (or <b>← / →</b>) to jump to the next lane","There are three lanes. Switch early: tall blockers fill a whole lane"]},
+  {title:"Jump",demo:"jump",lines:["Swipe <b>up</b> (or <b>↑</b>) to jump over low hazards","Jumps also carry you up <b>ramps</b> and onto cars"]},
+  {title:"Roll",demo:"roll",lines:["Swipe <b>down</b> (or <b>↓</b>) to roll under low overhangs","In the air, <b>↓</b> drops you fast and rolls as you land"]},
+  {title:"Ride the upper route",demo:"roof",lines:["Follow an <b>entry ramp</b> up onto connected roofs","Up top, follow the <b>diagonal coin trail</b> to leap across to the next roof"]},
+  {title:"Coins and score",demo:"coins",lines:["Each <b class='y'>coin</b> is <b class='y'>+50</b>, and every hazard you pass is <b class='y'>+10</b>","You speed up the longer you run. <b class='r'>One crash ends the run</b>","Your best score is saved"]},
+  {title:"Worlds and difficulty",demo:"worlds",lines:["Three worlds to pick from: <b>Living Canopy</b>, <b>Crystal Badlands</b> and <b>Tidal Reef</b>","<b>Easy</b> is slower with more room between hazards. <b>Hard</b> is fast and packed","Blip, Jelly and Runner just change who runs: pick your favourite"]},
 ];
-
+let howRaf=0;
 function helpMenu(back,page=0){
   const p=HOWTO[page],lastPage=page===HOWTO.length-1;
   openMenu(`<p class="kicker">How to play · ${page+1} of ${HOWTO.length}</p><h2>${p.title}</h2>
-    <p>${p.text}</p>
+    <canvas id="howCv" class="how-cv" aria-hidden="true"></canvas>
+    <ul class="how">${p.lines.map(l=>`<li>${l}</li>`).join('')}</ul>
     <div class="dots">${HOWTO.map((_,k)=>`<i class="${k===page?'on':''}"></i>`).join('')}</div>
     <div class="row">${page?`<button class="big" data-act="help" data-arg="${back}|${page-1}">◀ Back</button>`
       :`<button class="big" data-act="${back}">${back==='go'?'Skip':'Close'}</button>`}
       ${lastPage?`<button class="big main" data-act="${back}">${back==='go'?"Let's go ▶":"Done"}</button>`
       :`<button class="big main" data-act="help" data-arg="${back}|${page+1}">Next ▶</button>`}</div>`);
+  cancelAnimationFrame(howRaf);
+  const t0=performance.now();
+  const loop=now=>{
+    const cv=$("howCv"); if(!cv)return;
+    const d=Math.min(2,devicePixelRatio||1),w=cv.clientWidth,h=cv.clientHeight;
+    if(cv.width!==Math.round(w*d)||cv.height!==Math.round(h*d)){cv.width=Math.round(w*d);cv.height=Math.round(h*d);}
+    const g=cv.getContext('2d');g.setTransform(d,0,0,d,0,0);g.clearRect(0,0,w,h);
+    howDemo(g,p.demo,Math.max(0,now-t0)/1000,w,h);
+    howRaf=requestAnimationFrame(loop);
+  };
+  howRaf=requestAnimationFrame(loop);
 }
-
+// Demo: three lanes seen from behind, the runner, hazards rolling toward the viewer.
+function howDemo(g,kind,t,w,h){
+  const hex=n=>'#'+n.toString(16).padStart(6,'0');
+  const W=WORLDS[kind==='worlds'?Math.floor(t/2.2)%WORLDS.length:world]||WORLDS[0];
+  const sky=g.createLinearGradient(0,0,0,h);sky.addColorStop(0,hex(W.sky));sky.addColorStop(1,'#0b1020');g.fillStyle=sky;g.fillRect(0,0,w,h);
+  const hy=h*.18,by=h-6,cx=w/2,topW=w*.12,botW=w*.86;
+  const X=(lane,z)=>{const k=z;return cx+lane*((topW+(botW-topW)*k)/3);}, Y=z=>hy+(by-hy)*z, S=z=>.35+.65*z;
+  g.fillStyle=hex(W.ground);g.beginPath();g.moveTo(cx-topW/2,hy);g.lineTo(cx+topW/2,hy);g.lineTo(cx+botW/2,by);g.lineTo(cx-botW/2,by);g.closePath();g.fill();
+  g.strokeStyle=hex(W.trim);g.globalAlpha=.55;g.lineWidth=1.5;
+  for(const k of [-.5,.5]){g.beginPath();g.moveTo(cx+k*topW/3,hy);g.lineTo(cx+k*botW/3,by);g.stroke();}
+  g.globalAlpha=1;
+  const runnerZ=.86;
+  const runner=(lane,lift=0,rolled=false)=>{const x=X(lane,runnerZ),y=Y(runnerZ)-lift,s=h*.13;
+    g.fillStyle='#00000055';g.beginPath();g.ellipse(X(lane,runnerZ),Y(runnerZ),s*.7,s*.18,0,0,Math.PI*2);g.fill();
+    g.save();g.translate(x,y-s*(rolled?.45:.9));if(rolled)g.scale(1.15,.6);CHARS.draw(g,currentChar,0,0,s,t*3);g.restore();};
+  const box=(lane,z,hh,col,over=false)=>{const x=X(lane,z),y=Y(z),s=S(z),bw=w*.16*s,bh=h*hh*s;
+    g.fillStyle=col;g.fillRect(x-bw/2,over?y-bh*2.2:y-bh,bw,over?bh*.5:bh);
+    if(over){g.fillRect(x-bw/2,y-bh*2.2,3,bh*2.2);g.fillRect(x+bw/2-3,y-bh*2.2,3,bh*2.2);}};
+  const coin=(lane,z,lift=0)=>{const x=X(lane,z),y=Y(z)-lift*S(z),r=Math.max(2.5,6*S(z));g.fillStyle='#ffd25d';g.beginPath();g.ellipse(x,y-h*.08*S(z),r*Math.abs(Math.cos(t*4+z*9))+1,r,0,0,Math.PI*2);g.fill();};
+  const label=(txt,x,y,col='#ffd25d')=>{g.font='900 14px system-ui';g.textAlign='center';g.lineWidth=4;g.strokeStyle='#0b1020';g.strokeText(txt,x,y);g.fillStyle=col;g.fillText(txt,x,y);};
+  const ease=k=>k<0?0:k>1?1:k*k*(3-2*k), T=t%3, z=T/3*runnerZ; // a hazard travels from the horizon to the runner in 3 s
+  if(kind==='lanes'){
+    box(0,z,.22,'#c05a6a'); // a tall blocker in the middle lane
+    const lane=ease((T-1.6)/.35)*(Math.floor(t/3)%2?-1:1);
+    runner(lane); if(T>1.5&&T<2.6)label('swipe ↔',cx,h*.2);
+  }else if(kind==='jump'){
+    box(0,z,.09,'#e0a24a');
+    const k=(T-2.05)/.75, lift=k>0&&k<1?Math.sin(k*Math.PI)*h*.22:0;
+    runner(0,lift); if(k>0&&k<1)label('swipe ↑',cx,h*.2);
+  }else if(kind==='roll'){
+    box(0,z,.13,'#7f6ad8',true);
+    const rolled=T>1.9&&T<2.9; runner(0,0,rolled); if(rolled)label('swipe ↓',cx,h*.2);
+  }else if(kind==='roof'){
+    const k=ease((T-.6)/1.6); // climb the ramp onto the roof
+    g.fillStyle=hex(W.deck);g.globalAlpha=.85;
+    g.beginPath();g.moveTo(X(-.5,.25),Y(.25)-h*.2*S(.25));g.lineTo(X(.5,.25),Y(.25)-h*.2*S(.25));g.lineTo(X(.5,runnerZ),Y(runnerZ)-h*.2*k);g.lineTo(X(-.5,runnerZ),Y(runnerZ)-h*.2*k);g.closePath();g.fill();g.globalAlpha=1;
+    for(let i=0;i<5;i++){const cz=((t*.5+i*.2)%1)*.8;coin(-1+cz*1.6,cz,h*.25);}
+    runner(0,h*.2*k); label(k<1?'ramp up':'coin trail →',cx,h*.2);
+  }else if(kind==='coins'){
+    for(let i=0;i<4;i++){const cz=((t*.45+i*.25)%1)*runnerZ;coin(0,cz);}
+    box(1,z,.09,'#e0a24a');
+    runner(0); const pop=(t*.45*4)%1; if(pop<.3)label('+50',X(0,runnerZ),Y(runnerZ)-h*.42);
+    label(`speed ↑`,w*.84,h*.2,'#8cf7da');
+  }else if(kind==='worlds'){
+    box(-1,z,.09,'#e0a24a');box(1,(z+.4)%runnerZ,.13,'#7f6ad8',true);
+    runner(0); label(W.name,cx,h*.16,hex(W.trim));
+  }
+}
 function pauseMenu(){
   openMenu(`<h2>Paused</h2><div class="stats"><div>${score}<small>Score</small></div><div>${coins}<small>Coins</small></div></div>
     <button class="big main" data-act="resume">▶ Resume</button>

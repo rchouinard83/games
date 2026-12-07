@@ -264,6 +264,7 @@
   .demo-chain { animation: demo-chain 3.8s linear infinite; }
   .demo-second { animation: demo-second 3.8s linear infinite; }
   .demo-first { animation-name: demo-first; }
+  .demo-score { animation: none; }
   @keyframes demo-steer {
     25% { transform: rotate(90deg); }
     50% { transform: translateX(var(--tile)) rotate(90deg); }
@@ -946,6 +947,18 @@ const guidePages = [
     demo: () => [2, 3, 4, 5].map(col => demoPiece(3, col, { color: 0, spore: col === 2 }, "demo-match demo-first")).join("")
       + [2, 3, 4].map(col => demoPiece(4, col, { color: 2, spore: col === 3 }, "demo-second")).join("")
       + demoPiece(2, 5, { color: 2 }, "demo-chain")
+  },
+  {
+    title: "Score big",
+    copy: "Each clear that takes out spores scores <b>100</b>, and it <b>doubles for every extra spore</b> in the same clear: 2 spores = 200, 3 = 400. Higher <b>Speed</b> in Settings multiplies it (Medium ×2, High ×3). Your best score is saved.",
+    demo: () => [1, 2, 3, 4].map(col => demoPiece(4, col, { color: 1, spore: col !== 3 }, "demo-match")).join("")
+      + `<span class="demo-gesture demo-score">3 spores = ×4</span>`
+  },
+  {
+    title: "Levels & bonus labs",
+    copy: "Every level adds <b>4 more spores</b>. Pick any unlocked level from <b>Start level</b> on the menu. Beat <b>level 20</b> for a surprise and unlock <b>bonus levels 21–25</b>, which drop capsules faster.",
+    demo: () => [[2, 1, 0], [2, 4, 2], [3, 2, 1], [3, 5, 0], [4, 1, 2], [4, 3, 1], [4, 5, 2]].map(([r, c, k]) => demoPiece(r, c, { color: k, spore: true })).join("")
+      + `<span class="demo-gesture demo-score">Level 20 → bonus 21–25</span>`
   }
 ];
 let guidePage = 0;

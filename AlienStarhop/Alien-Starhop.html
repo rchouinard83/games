@@ -2673,8 +2673,8 @@ const HELP = [
 let helpPage = 0, helpFrom = "main";
 function helpMenu() {
   const p = HELP[helpPage], lastP = helpPage === HELP.length - 1;
-  showMenu(`<p class="step">Step ${helpPage + 1} of ${HELP.length}</p><h2>${p.title}</h2>${helpArt(p.art)}<p>${p.text}</p>
-    <div class="actions"><button data-act="helpback">Back</button><button class="primary" data-act="${lastP ? "helpdone" : "helpnext"}">${lastP ? "Done" : "Next"}</button></div>`);
+  showMenu(`<p class="step">How to play · ${helpPage + 1} of ${HELP.length}</p><h2>${p.title}</h2>${helpArt(p.art)}<p>${p.text}</p>
+    <div class="actions"><button data-act="helpback">${helpPage ? "◀ Back" : "Close"}</button><button class="primary" data-act="${lastP ? "helpdone" : "helpnext"}">${lastP ? "Done" : "Next ▶"}</button></div>`);
 }
 function helpArt(kind) {
   const ground = `<rect x="0" y="96" width="360" height="24" fill="#4d5f93"/><rect x="0" y="96" width="360" height="5" fill="#d8f0ff"/>`, hero = (x, y) => `<circle cx="${x}" cy="${y}" r="11" fill="#5dff9b"/><circle cx="${x + 2}" cy="${y - 2}" r="4" fill="#fff"/><circle cx="${x + 3}" cy="${y - 2}" r="2" fill="#10261a"/>`;

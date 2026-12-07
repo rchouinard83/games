@@ -246,6 +246,7 @@ footer { display:grid; grid-template-columns:1fr auto 1fr; padding-bottom:clamp(
 #panel .menu-select select:focus-visible { outline:2px solid #a7f5e5; outline-offset:-2px; }
 #panel #menu-main > a.arcade { margin-top:8px; }
 #panel #menu-main > button + button { margin-top:8px; }
+.sr-only { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
 #guide svg { display:block; width:100%; height:100px; border-radius:12px; background:#101a34; }
 </style>
 <main>
@@ -281,24 +282,36 @@ footer { display:grid; grid-template-columns:1fr auto 1fr; padding-bottom:clamp(
     <a class="arcade" href="../AlienGameLauncher/AlienGameLauncher.html">← Back to Alien Arcade</a>
     </div>
     <div id="guide" class="guide" hidden>
-      <h2 id="guide-title" tabindex="-1">How to Play</h2>
+      <h2 id="guide-title" class="sr-only" tabindex="-1">How to Play</h2>
       <div class="guide-step">
-        <p class="step">Step 1 of 3</p>
+        <p class="step">How to play · 1 of 5</p>
         <h2>Steer</h2>
-        <svg viewBox="0 0 240 100" aria-hidden="true"><circle cx="120" cy="50" r="36" fill="#172645" stroke="#526b96" stroke-width="4"/><circle cx="120" cy="50" r="24" fill="none" stroke="#526b96" stroke-width="2"/><circle cx="137" cy="67" r="11" fill="#88f7dc"/></svg>
-        <p>Circle the joystick or hold ← / →.</p>
+        <svg viewBox="0 0 240 100" aria-hidden="true"><circle cx="120" cy="50" r="36" fill="#172645" stroke="#526b96" stroke-width="4"/><circle cx="120" cy="50" r="24" fill="none" stroke="#526b96" stroke-width="2"/><circle cx="137" cy="67" r="11" fill="#88f7dc"><animateTransform attributeName="transform" type="rotate" from="0 120 50" to="360 120 50" dur="3s" repeatCount="indefinite"/></circle></svg>
+        <p>Drag your thumb <strong>around the joystick ring</strong>: your pod slides to that side of the tunnel. On a keyboard, hold <strong>← / →</strong>.</p>
       </div>
       <div class="guide-step" hidden>
-        <p class="step">Step 2 of 3</p>
-        <h2>Dodge</h2>
-        <svg viewBox="0 0 240 100" aria-hidden="true"><path d="M94 70a35 35 0 1 1 52 0" fill="none" stroke="#ed6899" stroke-width="9"/><path d="m168 52 12-15 17 6 5 17-15 11-17-5z" fill="#8393b2"/><circle cx="120" cy="76" r="6" fill="#88f7dc"/></svg>
-        <p>Fly through gaps and around boulders.</p>
+        <p class="step">How to play · 2 of 5</p>
+        <h2>Fly through the gaps</h2>
+        <svg viewBox="0 0 240 100" aria-hidden="true"><path d="M94 70a35 35 0 1 1 52 0" fill="none" stroke="#ed6899" stroke-width="9"/><path d="m168 52 12-15 17 6 5 17-15 11-17-5z" fill="#8393b2"/><circle cx="120" cy="76" r="6" fill="#88f7dc"/><text x="120" y="96" fill="#9aa7d6" font-size="10" text-anchor="middle">line up with the opening</text></svg>
+        <p>Every ring has an <strong>opening</strong>: line your pod up with it. Some rings are <strong>boulders</strong> instead, so steer between them. <strong>One hit ends the run.</strong></p>
       </div>
       <div class="guide-step" hidden>
-        <p class="step">Step 3 of 3</p>
-        <h2>Collect</h2>
-        <svg viewBox="0 0 240 100" aria-hidden="true"><circle cx="120" cy="49" r="20" fill="#ffda69"/><path d="M120 37v24" stroke="#966525" stroke-width="4"/></svg>
-        <p>Grab gold coins. Each clear speeds you up.</p>
+        <p class="step">How to play · 3 of 5</p>
+        <h2>Grab coins</h2>
+        <svg viewBox="0 0 240 100" aria-hidden="true"><circle cx="120" cy="49" r="20" fill="#ffda69"><animate attributeName="r" values="20;23;20" dur="1.2s" repeatCount="indefinite"/></circle><path d="M120 37v24" stroke="#966525" stroke-width="4"/></svg>
+        <p>A <strong>gold coin</strong> floats near most openings. Fly through it to grab it. Coins are your score.</p>
+      </div>
+      <div class="guide-step" hidden>
+        <p class="step">How to play · 4 of 5</p>
+        <h2>Faster and tighter</h2>
+        <svg viewBox="0 0 240 100" aria-hidden="true"><g fill="none" stroke="#526b96" stroke-width="3"><circle cx="120" cy="50" r="40"/><circle cx="120" cy="50" r="28" stroke="#6f86b8"/><circle cx="120" cy="50" r="17" stroke="#93a8d8"/><circle cx="120" cy="50" r="8" stroke="#c3d2f5"/></g><text x="205" y="40" fill="#ffd25d" font-size="13" font-weight="800" text-anchor="middle">+speed</text><text x="205" y="62" fill="#ed6899" font-size="13" font-weight="800" text-anchor="middle">−gap</text></svg>
+        <p>Each ring you pass <strong>speeds you up</strong> and the openings get <strong>narrower</strong>. Every <strong>6 rings</strong> opens a new section. The first section is slower so you can warm up.</p>
+      </div>
+      <div class="guide-step" hidden>
+        <p class="step">How to play · 5 of 5</p>
+        <h2>Pick your alien</h2>
+        <svg viewBox="0 0 240 100" aria-hidden="true"><g font-size="12" font-weight="800" text-anchor="middle"><text x="50" y="44" fill="#67efbe">Blip</text><text x="120" y="44" fill="#7fc8ff">Jelly</text><text x="190" y="44" fill="#ffd25d">Runner</text></g><g font-size="10" text-anchor="middle" fill="#9aa7d6"><text x="50" y="62">slow · wide</text><text x="120" y="62">medium</text><text x="190" y="62">fast · tight</text></g><text x="120" y="88" fill="#ffd25d" font-size="11" text-anchor="middle">best coins + best rings are saved</text></svg>
+        <p><strong>Blip</strong> (Easy) flies slower with wide openings, <strong>Jelly</strong> (Medium) is in between, and <strong>Runner</strong> (Fast) is quickest with the tightest openings. Your <strong>best coins</strong> and <strong>best rings</strong> are saved.</p>
       </div>
       <div class="actions">
         <button type="button" id="guide-back">Back</button>
@@ -780,7 +793,8 @@ let guideStep = 0;
 
 function renderGuide() {
   guideSteps.forEach((step, index) => { step.hidden = index !== guideStep; });
-  byId("guide-next").textContent = guideStep === guideSteps.length - 1 ? "Done" : "Next";
+  byId("guide-next").textContent = guideStep === guideSteps.length - 1 ? "Done" : "Next ▶";
+  byId("guide-back").textContent = guideStep === 0 ? "Close" : "◀ Back";
 }
 
 function showGuide(open) {

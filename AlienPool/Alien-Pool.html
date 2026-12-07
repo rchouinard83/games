@@ -2162,7 +2162,7 @@ let helpReturn = null;
 function helpMenu(page) {
   const p = HOWTO[page], last = page === HOWTO.length - 1;
   showMenu(`<p class="kicker">How to play · ${page + 1} of ${HOWTO.length}</p><h2>${p.title}</h2>${guideArt(p.art)}<p>${p.text}</p>
-    <div class="actions">${page ? `<button data-act="help" data-page="${page - 1}">◀ Back</button>` : `<button data-act="helpdone">Back</button>`}
+    <div class="actions">${page ? `<button data-act="help" data-page="${page - 1}">◀ Back</button>` : `<button data-act="helpdone">Close</button>`}
     ${last ? `<button class="primary" data-act="helpdone">Done</button>` : `<button class="primary" data-act="help" data-page="${page + 1}">Next ▶</button>`}</div>`);
 }
 function guideArt(kind) {

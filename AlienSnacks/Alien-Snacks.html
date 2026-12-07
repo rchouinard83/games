@@ -276,8 +276,9 @@ const STAGES = [
 ];
 
 // ---------- save ----------
-let SAVE = { stars: STAGES.map(st => st.levels.map(() => 0)), seenHelp: false };
+let SAVE = { stars: STAGES.map(st => st.levels.map(() => 0)), seenHelp: false, sound: true };
 try { const s = JSON.parse(localStorage.getItem("alienSnacks.v1")); // keep old stars even when levels are added later
+  if (s && typeof s.sound === "boolean") SAVE.sound = s.sound;
   if (s && Array.isArray(s.stars)) { SAVE.seenHelp = !!s.seenHelp; SAVE.stars = STAGES.map((st, i) => st.levels.map((_, l) => +((s.stars[i] || [])[l]) || 0)); } } catch (e) {}
 const save = () => { try { localStorage.setItem("alienSnacks.v1", JSON.stringify(SAVE)); } catch (e) {} };
 const levelOpen = (s, l) => (s === 0 && l === 0) || (l > 0 ? SAVE.stars[s][l - 1] > 0 : SAVE.stars[s - 1].every(x => x > 0));
@@ -449,7 +450,7 @@ let bubbleT = 0;
 function say(html, secs = 3) { $("bubble").innerHTML = html; $("bubble").classList.add("on"); bubbleT = secs; }
 let AC = null;
 function audio() { if (!AC) try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} if (AC && AC.state === "suspended") AC.resume(); }
-function tone(f, dur, type = "sine", vol = 0.08, slideTo = 0, delay = 0) { if (!AC) return; const s = AC.currentTime + delay, o = AC.createOscillator(), g = AC.createGain();
+function tone(f, dur, type = "sine", vol = 0.08, slideTo = 0, delay = 0) { if (!AC || !SAVE.sound) return; const s = AC.currentTime + delay, o = AC.createOscillator(), g = AC.createGain();
   o.type = type; o.frequency.setValueAtTime(f, s); if (slideTo) o.frequency.exponentialRampToValueAtTime(f * slideTo, s + dur);
   g.gain.setValueAtTime(0.0001, s); g.gain.exponentialRampToValueAtTime(vol, s + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, s + dur); o.connect(g).connect(AC.destination); o.start(s); o.stop(s + dur + 0.05); }
 
@@ -473,7 +474,8 @@ function titleMenu() {
     <p>Hungry aliens on every world. <b>Cut the ropes</b> and drop each snack into their mouths.</p>
     ${STAGES.map((st, s) => `<button class="big stageCard" data-act="stage" data-arg="${s}" ${stageOpen(s) ? "" : "disabled"}><canvas data-stage="${s}"></canvas>
       <span>${s + 1} · ${st.name}<small>${stageOpen(s) ? `Feed <b>${st.alienName}</b> · ${st.snackName} · <span class="stars">${stageStars(s)}/${st.levels.length * 3} ★</span>` : `Finish ${STAGES[s - 1].short} to unlock`}</small></span></button>`).join("")}
-    <button class="big" data-act="help" data-arg="title|0">How to play</button>
+    <div class="row"><button class="big" data-act="help" data-arg="title|0">How to play</button>
+      <button class="big" data-act="sound">${SAVE.sound ? "🔊 Sound: On" : "🔇 Sound: Off"}</button></div>
     <a class="big" href="../AlienGameLauncher/AlienGameLauncher.html">← Back to Alien Arcade</a>`, titleAnim);
 }
 function titleAnim(tt) { // all four hungry aliens, bobbing
@@ -518,7 +520,18 @@ const HOWTO = [
   { title: "Bubbles", lines: ["A <b class='c'>bubble</b> floats the snack <b>up</b>", "<b>Tap</b> it to <b>pop</b> it"], demo: demoBubble },
   { title: "Puffers", lines: ["<b>Tap</b> a <b class='g'>green puffer</b>", "It <b>blows</b> the snack away from it"], demo: demoPuffer },
   { title: "Crystals", lines: ["<b class='r'>Sharp crystals</b> shatter snacks", "<b>Swing around</b> them"], demo: demoCrystal },
+  { title: "Stars and worlds", lines: ["Each <b class='y'>star</b> you catch on the way is one ★ for the level, up to <b class='y'>3</b>", "Feed the alien with <b>at least one star</b> to unlock the next level", "Finish every level of a world to open the next world, with a new alien and snack"], demo: demoStars },
 ];
+function demoStars(c, tt, w, h) { // three stars light up one by one, then the next level's lock opens
+  const T = tt % 4, cy = h * 0.42;
+  for (let i = 0; i < 3; i++) {
+    const x = w * (0.32 + i * 0.18), on = T > 0.5 + i * 0.6;
+    c.globalAlpha = on ? 1 : 0.25; drawStar(c, x, cy, Math.min(22, h * 0.14), tt + i); c.globalAlpha = 1;
+  }
+  const open = T > 2.5, lx = w * 0.5, ly = h * 0.8;
+  c.font = "800 13px system-ui"; c.textAlign = "center"; c.textBaseline = "middle";
+  c.fillStyle = open ? "#5dff9b" : "#9a8fb8"; c.fillText(open ? "Next level open ▶" : "🔒 next level", lx, ly);
+}
 function demoRing(c, tt, w, h) { // the snack falls past a ring, gets tied on, and swings
   const T = tt % 4, hx = w * 0.6, hy = 50, r = 70, x0 = w * 0.28;
   let sx, sy, tied = false;
@@ -589,6 +602,7 @@ function demoCrystal(c, tt, w, h) {
 }
 
 const ACT = {
+  sound: () => { SAVE.sound = !SAVE.sound; save(); audio(); titleMenu(); },
   stage: s => stageMenu(+s),
   play: arg => { const [s, l] = String(arg).split("|").map(Number); pending = [s, l]; if (!SAVE.seenHelp) { SAVE.seenHelp = true; save(); helpMenu("first", 0); } else ACT.start(); },
   start: () => { newLevel(pending[0], pending[1]); closeMenu(); },
@@ -874,10 +888,10 @@ function arcadeIntro(cfg) {
       star: () => { tone(1046, 0.07, "triangle", 0.05); tone(1318, 0.09, "triangle", 0.045, 0, 0.05); },
     },
     beep: (f, d, type, v, delay = 0, slide = 1) => tone(f, d, type, v, slide, delay),
-    soundOn: () => !!AC && AC.state === "running",
-    toggleSound: on => { try { const s = JSON.parse(localStorage.getItem("alienSnacks.v1") || "{}"); s.sound = on; localStorage.setItem("alienSnacks.v1", JSON.stringify(s)); } catch { /* session only */ } },
+    soundOn: () => SAVE.sound && !!AC && AC.state === "running",
+    toggleSound: on => { SAVE.sound = on; save(); },
     unlock: () => audio(),
-    refreshMenu: () => { /* menu shows no sound button; choice persists via localStorage */ },
+    refreshMenu: () => document.querySelectorAll('#box [data-act="sound"]').forEach(b => { b.textContent = SAVE.sound ? "🔊 Sound: On" : "🔇 Sound: Off"; }),
     scene(c, W, H, t, A) {
       const { lv, b, R, kit: K } = A, HIT = K.HIT, BEAT = K.BEAT;
       const S = Math.min(R.w, R.h);
