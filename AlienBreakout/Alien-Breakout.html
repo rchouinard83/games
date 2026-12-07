@@ -499,7 +499,7 @@ function helpMenu(page = 0) {
     const d = Math.min(2, devicePixelRatio || 1), w = cv.clientWidth, h = cv.clientHeight;
     if (cv.width !== Math.round(w * d) || cv.height !== Math.round(h * d)) { cv.width = Math.round(w * d); cv.height = Math.round(h * d); }
     const g = cv.getContext("2d"); g.setTransform(d, 0, 0, d, 0, 0); g.clearRect(0, 0, w, h);
-    howDemo(g, p.demo, (now - t0) / 1000, w, h);
+    howDemo(g, p.demo, Math.max(0, now - t0) / 1000, w, h); // rAF time can be a hair before t0
     howRaf = requestAnimationFrame(loop);
   };
   howRaf = requestAnimationFrame(loop);

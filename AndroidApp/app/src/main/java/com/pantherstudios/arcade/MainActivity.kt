@@ -2,6 +2,9 @@ package com.pantherstudios.arcade
 
 import android.annotation.SuppressLint
 import android.app.Activity
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.view.View
@@ -40,12 +43,25 @@ class MainActivity : Activity() {
                 cacheMode = android.webkit.WebSettings.LOAD_DEFAULT
             }
             webViewClient = object : WebViewClient() {
-                // Keep every navigation inside the WebView, including the
-                // "Back to Alien Arcade" links between game pages.
+                // Keep game navigation inside the WebView, but hand mailto:
+                // links to the system email app — the WebView cannot show the
+                // Android app chooser on its own, so taps would do nothing.
                 override fun shouldOverrideUrlLoading(
                     view: WebView,
                     url: String
-                ): Boolean = false
+                ): Boolean {
+                    if (url.startsWith("mailto:")) {
+                        try {
+                            startActivity(
+                                Intent(Intent.ACTION_VIEW, Uri.parse(url))
+                            )
+                        } catch (_: ActivityNotFoundException) {
+                            // No email app installed; stay in the game.
+                        }
+                        return true
+                    }
+                    return false
+                }
             }
             webChromeClient = WebChromeClient()
             isSoundEffectsEnabled = false
