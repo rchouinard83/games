@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="game-version" content="v1.0.0">
+<meta name="game-version" content="v1.0.1">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#101229">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -60,15 +60,6 @@ h2{margin:3px 0;font-size:1.55rem;letter-spacing:-.04em}.panel p{font-size:.88re
 /* while the splash is behind the menu, the menu sits above it and its own dim backdrop turns gentle
    (the splash canvas is opaque, so without this the menu would be hidden underneath) */
 body.splashBehind .overlay,body.splashBehind .arcade-menu{z-index:70;background:rgba(5,5,16,.32)}
-.topRight{display:flex;align-items:center;gap:8px}#fsBtn{min-width:44px;padding:4px 8px}
-#fsSheet{position:fixed;inset:0;z-index:20;display:flex;align-items:flex-end;justify-content:center;background:#04071099;padding:12px}
-#fsSheet .box{width:100%;max-width:420px;background:#25233e;border:1px solid #6d658a;border-radius:16px;padding:16px 14px calc(14px + env(safe-area-inset-bottom))}
-#fsSheet h3{font-size:1.2rem;margin:0 0 4px}#fsSheet p{font-size:.86rem;line-height:1.4;color:#dfd9f1;margin:4px 0 8px}
-#fsSheet ol{margin:0 0 10px;padding:0;list-style:none;display:grid;gap:8px}
-#fsSheet li{background:#171832;border-radius:10px;padding:8px 10px;font-size:.88rem;line-height:1.35}#fsSheet li b{color:var(--accent)}
-#fsSheet button{width:100%}
-/* big view (phones that can't go full screen): drop the title so the lane gets the room */
-body.bigView .top>div:first-child{display:none}body.bigView .top{justify-content:flex-end}body.bigView main{gap:4px}
 [hidden]{display:none!important}
 @media(max-width:360px){body{padding:7px}.panel{padding:9px}.frame strong{font-size:.62rem}}
 </style>
@@ -159,6 +150,7 @@ body.bigView .top>div:first-child{display:none}body.bigView .top{justify-content
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
+#panel.arcade-panel .home-actions [data-act="help"] { grid-column: 1 / -1; }
 #panel.arcade-panel :is(.choices, .stage-list) button:not(.arcade-stage) { display: block; }
 #panel.arcade-panel :is(.choices, .stage-list, .worlds).arcade-stages { grid-template-columns: 1fr; }
 #panel.arcade-panel button.arcade-stage {
@@ -225,6 +217,35 @@ body.bigView .top>div:first-child{display:none}body.bigView .top{justify-content
   flex: 1 1 135px;
   margin: 0;
 }
+
+/* Alien face roster */
+#panel .face-list { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:9px; margin:12px 0; }
+#panel .face-card { min-width:0; display:flex; flex-direction:column; align-items:center; justify-content:flex-start; gap:2px; padding:7px 5px 9px; border:1px solid #ffffff1b; border-radius:14px; background:linear-gradient(155deg,#20294a,#141a35); }
+#panel .face-card canvas { display:block; width:100%; height:82px; border-radius:10px; background:radial-gradient(ellipse at 50% 80%,#344673,#10172e 76%); }
+#panel .face-card strong { color:#f8f7ff; font-size:13px; }
+#panel .face-card small { color:#b7c2e3; font-size:10px; line-height:1.25; }
+#panel.arcade-panel .face-list + .arcade-footer { margin-top:12px; }
+@media(max-width:360px) { #panel .face-list { gap:6px; } #panel .face-card { padding:5px 3px 7px; } #panel .face-card canvas { height:70px; } #panel .face-card small { font-size:9px; } }
+/* Cohesive, higher-contrast play HUD */
+body { background:radial-gradient(ellipse at 50% 2%,#382949 0%,#17182d 44%,#090d1b 100%); }
+main { max-width:620px; gap:7px; }
+.top { padding:9px 12px; border:1px solid #ffffff18; border-radius:15px; background:linear-gradient(120deg,#20213bcc,#17182dc9); box-shadow:0 8px 22px #0003,inset 0 1px #ffffff0c; }
+.kicker { color:#c6bedf; }
+button,a.button { border-color:#ffffff26; border-radius:12px; background:linear-gradient(145deg,#343650,#23253d); box-shadow:0 4px 12px #0003,inset 0 1px #ffffff12; transition:transform .14s ease,filter .14s ease,border-color .14s ease; }
+button:hover,a.button:hover { filter:brightness(1.13);border-color:#ffffff55; }
+button:active,a.button:active { transform:translateY(1px) scale(.985); }
+button.primary { background:linear-gradient(120deg,#efff9a,#c7f367);border-color:#f1ffaf;color:#18212b;box-shadow:0 5px 18px #d9ff7140,inset 0 1px #ffffff9c; }
+#lane { border-color:#9b9cc855;box-shadow:0 0 0 4px #ffffff08,0 0 32px #a7efd914; }
+.score { gap:4px; }
+.frame { padding:5px 2px;border:1px solid #ffffff17;border-radius:8px;background:linear-gradient(155deg,#292a43,#1c1e34);box-shadow:inset 0 1px #ffffff08; }
+.frame.now { border-color:var(--accent);background:linear-gradient(155deg,#3b4651,#292e42);box-shadow:0 0 14px color-mix(in srgb,var(--accent) 18%,transparent),inset 0 1px #ffffff1c; }
+.frame small { color:#d3cde2; }
+.frame strong { font-size:.72rem; }
+.status { display:flex;align-items:center;justify-content:center;text-align:center;padding:3px 10px;border:1px solid #ffffff12;border-radius:10px;background:#13172bbd;color:#f0ebfb; }
+.controls button,.actions button { min-height:44px; }
+#rollOptions button[aria-pressed="true"] { background:linear-gradient(145deg,#273a3d,#1b2c35);border-color:var(--accent);color:var(--accent);box-shadow:0 0 14px #a7efd91c; }
+#rollOptions button[data-act="pause"] { border-color:#ffffff21;background:#171a2d;color:#d4cce5; }
+@media(prefers-reduced-motion:reduce) { *,*::before,*::after { scroll-behavior:auto!important;transition-duration:.01ms!important;animation-duration:.01ms!important; } }
 
 /* The phone menu has its own backdrop and keeps its actions outside scrolling lists. */
 @media (max-width: 520px), (max-height: 500px) and (pointer: coarse) {
@@ -299,7 +320,7 @@ body.bigView .top>div:first-child{display:none}body.bigView .top{justify-content
 </style>
 </head>
 <body><main>
-<header class="top"><div><div class="kicker">Alien Arcade · Ten-pin</div><h1>Alien <span>Bowling</span></h1></div><div class="topRight"><span class="stage" id="stage"></span><button id="fsBtn" type="button" aria-label="Full screen" aria-pressed="false" hidden></button></div></header>
+<header class="top"><div><div class="kicker">Alien Arcade · Ten-pin</div><h1>Alien <span>Bowling</span></h1></div><span class="stage" id="stage"></span></header>
 <div class="arena"><canvas id="orbitLane" aria-hidden="true" hidden></canvas><canvas id="lane" aria-label="Bowling lane and alien pins"></canvas>
 <section class="overlay arcade-menu" id="overlay" aria-label="Game menu"><div class="panel arcade-panel" id="panel" style="--menu-accent:#e8ff83"></div></section></div>
 <div class="score" id="score" aria-label="Ten-frame scorecard"></div>
@@ -355,7 +376,7 @@ const CHARS = (() => {
         else eye(c, 0, -s * 0.15, s * 0.36, "#10261a", 0.25, 0.05);
         c.strokeStyle = "#10261a"; c.lineWidth = s * 0.06; c.beginPath(); c.arc(0, s * 0.3, s * 0.15, 0.2, Math.PI - 0.2); c.stroke();
       } },
-    { id: "runner", name: "Runner", color: Y, fit: 1, desc: "Skinny legs, wobbly eye stalks, always in a hurry.",
+    { id: "runner", name: "Zip", color: Y, fit: 1, desc: "Skinny legs, wobbly eye stalks, always in a hurry.",
       draw(c, t, s) {
         c.translate(0, -s * 0.1);
         c.strokeStyle = "rgba(255,227,93,0.35)"; c.lineWidth = s * 0.07; c.lineCap = "round";
@@ -431,9 +452,9 @@ const WORLDS=[
   {name:"Earth",caption:"Saucer traffic",sky:"#16244a",ground:"#24536b",trim:"#a8ff91",event:"Saucer traffic",hint:"Time your roll between the saucers.",kind:"saucer",beat:2.5,unlock:0,stars:[90,135,175]},
 ];
 const STORAGE="alienArcade.bowling.v1", FINISH_Y=17.5, HALF_LANE=1.13, PIN_R=.153, BALL_R=.185;
-const BALL_SPEED=7.5, BALL_MASS=1.6, PIN_TIP_SPEED=2.6, PIN_MASS=.5;
+const BALL_SPEED=7.5, BALL_MASS=1.6, PIN_TIP_SPEED=2.6, PIN_MASS=.5, COLLISION_RESTITUTION=.74;
 // ---------- the ball rack: each ball rolls differently ----------
-// speed = how fast it rolls, mass = how hard it hits pins, hook = how much a hook bends it, wobble = how quickly the aim marker moves away from the starting line
+  // speed = how fast it rolls, mass = how hard it hits pins, hook = how much a hook bends it, wobble = how quickly the aim marker swings
 const BALLS=[
   {name:"Comet",desc:"All-rounder. Good at everything.",colors:["#eaffc7","#7db84f","#233f49"],speed:1,mass:1,hook:1,wobble:1,stats:[3,3,3,3]},
   {name:"Ice Moon",desc:"Light and steady. Easiest to aim.",colors:["#ffffff","#9fe8ff","#1a5a90"],speed:.88,mass:.8,hook:.7,wobble:.7,stats:[2,2,2,5]},
@@ -785,7 +806,7 @@ function showHook(){
   }
 }
 function showMenu(html){
-  helpAnim=null;$("panel").innerHTML=html;$("panel").scrollTop=0;$("overlay").hidden=false;showControls(false);
+  helpAnim=null;faceAnim=null;$("panel").innerHTML=html;$("panel").scrollTop=0;$("overlay").hidden=false;showControls(false);
 }
 const ARCADE_LINK = '<a class="button" href="../AlienGameLauncher/AlienGameLauncher.html">← Back to Alien Arcade</a>';
 let pendingWorld = null, pendingLane = 0;
@@ -808,8 +829,20 @@ function title(){
   showMenu(`<p class="kicker">Alien Arcade · Orbit Lanes</p><h1>Alien Bowling</h1>
     <p>Ten aliens. One ball. They’re already heckling you.</p>
     <button class="primary" data-act="worlds">Play</button>
-    <div class="actions"><button data-act="help">How to play</button>${soundButton()}</div>${ARCADE_LINK}`);
+    <div class="actions home-actions"><button data-act="faces">Meet the aliens</button>${soundButton()}<button data-act="help">How to play</button></div>${ARCADE_LINK}`);
 }
+function facesMenu(){
+  state="faces";
+  showMenu(`<p class="kicker">Alien Bowling · Roster</p><h2>Meet the aliens</h2>
+    <p>Six faces on the lane. Every one has a different way of causing trouble.</p>
+    <div class="face-list" aria-label="Alien face list">${CHARS.list.map((ch,i)=>`<article class="face-card"><canvas data-face="${ch.id}" aria-label="${ch.name}" role="img"></canvas><strong>${ch.name}</strong><small>${ch.desc}</small></article>`).join("")}</div>
+    <div class="arcade-footer"><button class="primary" data-act="menu">Back to bowling</button>${ARCADE_LINK}</div>`);
+  faceAnim=tt=>{for(const cvs of $("panel").querySelectorAll("canvas[data-face]")){
+    const [c,w,h]=fitCanvas(cvs); c.clearRect(0,0,w,h);
+    CHARS.draw(c,cvs.dataset.face,w/2,h*.66,22,tt+iFace(cvs.dataset.face)*.7);
+  }};
+}
+function iFace(id){return CHARS.list.findIndex(ch=>ch.id===id)*.7;}
 function worldsMenu(){
   state="menu";pendingWorld=null;
   showMenu(`<p class="kicker">Alien Bowling</p><h2>Choose a world</h2><p>Ten frames per match</p>
@@ -860,7 +893,7 @@ const HOWTO=[
   {title:"Score big",lines:["<b>X Strike</b>: all ten in one roll · <b>/ Spare</b>: in two","Frame 10 gives <b>bonus rolls</b> after a strike or spare",`Stars by score (Oort: <b class='y'>★ ${WORLDS[0].stars.join(" / ")}</b>)`,`Reach the <b>Normal Lane</b> score goal to unlock the next world`],demo:demoStrike},
   {title:"The aliens",lines:["They <b>taunt</b> you and <b>panic</b> when the ball comes","They <b class='r'>laugh</b> at gutter balls and misses","Wait too long and they get <b>impatient</b>!"],demo:demoAliens},
 ];
-let helpAnim=null, helpBack="menu"; // where Close/Done returns to: the title menu, or the pause menu
+let helpAnim=null, faceAnim=null, helpBack="menu"; // lightweight menu canvas animations
 function help(page=0){
   state="help";const p=HOWTO[page],lastPage=page===HOWTO.length-1;
   showMenu(`<div class="kicker">How to play · ${page+1} of ${HOWTO.length}</div><h2>${p.title}</h2>
@@ -958,7 +991,7 @@ function launch(curve=hook){
   moveHecklers();
   if(lane().kind==="moving")for(const pin of pins)pin.homeX=pin.x;
   const target=aim(), B=myBall(), sp=BALL_SPEED*B.speed;
-  ball={x:position,y:.52,vx:(target-position)*sp/13.6,vy:sp,spin:0,hook:curve*B.hook,hookVelocity:0,gutter:false,earlyGutter:false,touchedPin:false,scared:false,banked:false,dodged:slidingRack()||sidesteppingPins(),bumped:new Set(),wobble:0};
+  ball={x:position,y:.52,vx:(target-position)*sp/13.6,vy:sp,spin:0,hook:curve*B.hook,hookVelocity:0,gutter:false,earlyGutter:false,touchedPin:false,scared:false,banked:false,dodged:slidingRack()||sidesteppingPins(),bumped:new Set()};
   state="roll";rollTime=0;hitMessage="";hitCount=0;downCount=0;bubbles=[];showControls(true);
   setStatus("Ball on the lane…");playSound(190,.26,"triangle");
 }
@@ -972,15 +1005,13 @@ function collide(a,b,ra,rb,ma,mb){
   const dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy), min=ra+rb;
   if(d>=min||d<1e-6)return;
   if(a===ball)ball.touchedPin=true;
-  const nx=dx/d,ny=dy/d, over=min-d, mass=ma+mb;
-  a.x-=nx*over*mb/mass;a.y-=ny*over*mb/mass;b.x+=nx*over*ma/mass;b.y+=ny*over*ma/mass;
+  const nx=dx/d,ny=dy/d, over=min-d;
+  const invA=1/ma,invB=1/mb,invMass=invA+invB;
+  a.x-=nx*over*invA/invMass;a.y-=ny*over*invA/invMass;b.x+=nx*over*invB/invMass;b.y+=ny*over*invB/invMass;
   const toward=(a.vx-b.vx)*nx+(a.vy-b.vy)*ny;
   if(toward<=0)return;
-  const impact=toward*1.74/mass;
-  a.vx-=impact*nx*mb;a.vy-=impact*ny*mb;b.vx+=impact*nx*ma;b.vy+=impact*ny*ma;
-  // the ball bleeds speed every time it plows through an alien — a rack sweep drains momentum fast,
-  // so a straight-on hit can't bulldoze all ten like a bowling pin through a rack of pins would
-  if(a===ball)a.vx*=.94,a.vy*=.94;
+  const impulse=(1+COLLISION_RESTITUTION)*toward/invMass;
+  a.vx-=impulse*nx*invA;a.vy-=impulse*ny*invA;b.vx+=impulse*nx*invB;b.vy+=impulse*ny*invB;
   // an alien only topples when it's shoved hard enough AND not lucky: a straight-on dead-center hit
   // leaves aliens wobbling upright (they recover over the next few frames), so throwing straight
   // down the middle is never a free strike — you need a pocket hit or a follow-up to sweep the rack
@@ -1041,13 +1072,8 @@ function update(dt){
     }
   }
   if(ball.gutter)ball.x=Math.sign(ball.x)*1.27; // a gutter ball stays in its gutter
-  // a dead-center roll meets the headpin square-on and wobbles off its line; a slight angle threads
-  // the pocket — so the path you choose matters, and straight down the middle is the worst line
-  if(ball.touchedPin&&!ball.gutter){
-    ball.wobble=(ball.wobble||0)-dt;
-    if(ball.wobble<=0){ball.wobble=.05+Math.random()*.08;ball.vx+=(Math.random()-.5)*3;}
-  }
-  for(const p of pins)if(!ball.gutter&&ball.y<FINISH_Y)collide(ball,p,BALL_R,PIN_R,BALL_MASS*myBall().mass,1);
+  // Pin collisions now provide the ball's deflection directly, without adding any random kicks.
+  for(const p of pins)if(!ball.gutter&&ball.y<FINISH_Y)collide(ball,p,BALL_R,PIN_R,BALL_MASS*myBall().mass,PIN_MASS);
   for(let i=0;i<pins.length;i++){
     const p=pins[i];
     p.x+=p.vx*dt;p.y+=p.vy*dt;
@@ -1240,10 +1266,13 @@ function draw(){
     const phase=state==="pause"?resumeState:state;
     const kind=lane().kind;
     const drift=kind==="crosscurrent"&&obstacleOn()?Math.sign(crosscurrentPush()):0;
+    const totals=matchTotals(),scoreNow=[...totals].reverse().find(value=>value!==null)??0;
+    const shot=phase==="roll"?"BALL IN PLAY":phase==="settle"?(hitMessage||"SHOT COMPLETE"):`${(rolls()?.length??0)?"SECOND":"FIRST"} SHOT · READY`;
     orbit.setBall(myBall().colors[1]);
     orbit.draw({pins,ball:ball&&ball.y<FINISH_Y?ball:null,position,aim:phase==="aim",
       live:phase==="roll"||phase==="settle",reaction:phase==="settle"&&rollTime>=.28,
       shotResult:phase==="settle"?hitMessage:"",time,kind,events:laneEvents(),world:WORLDS[pendingWorld]??world(),guide,
+      frameNumber:frame+1,scoreNow,shot,
       dialogue:phase==="settle"?bubbles.filter(b=>b.t<b.life).map(b=>({
         pin:b.pin,text:b.text,name:CHARS.byId(b.pin.id).name,
       })):[],
@@ -1274,6 +1303,7 @@ if(window.ResizeObserver)new ResizeObserver(resize).observe(cv.parentElement); /
 function act(name,i){
   enableSound();poked();
   switch(name){
+    case "faces":facesMenu();break;
     case "worlds":worldsMenu();break;
     case "world":matchMenu(i);break;
     case "lane":
@@ -1343,7 +1373,7 @@ document.addEventListener("keydown",e=>{
   if(SPLASH.mode==="boot"){if(e.code==="Escape"||e.code==="Enter"||e.code==="Space"){$("splashSkip").click();e.preventDefault();}return;} // the intro has its own keys
   poked();
   if(e.code==="Escape"){
-    if(state==="pause")act("resume");else if(state==="setup")worldsMenu();else if(state==="help")act("helpBack");else pause();
+    if(state==="pause")act("resume");else if(state==="setup")worldsMenu();else if(state==="help")act("helpBack");else if(state==="faces")title();else pause();
     return;
   }
   if(state!=="aim")return;
@@ -1604,53 +1634,8 @@ function animate(now){
   const dt=last?clamp((now-last)/1000,0,.06):0;last=now;
   carry+=dt*deliveryRate();
   while(carry>=1/120){update(1/120);carry-=1/120;}
-  draw();if(helpAnim)helpAnim(now/1000);requestAnimationFrame(animate);
+  draw();if(helpAnim)helpAnim(now/1000);if(faceAnim)faceAnim(now/1000);requestAnimationFrame(animate);
 }
-// ---------- full screen (like Dr Alien). Hidden where the browser can't do it, such as iPhone Safari. ----------
-(()=>{
-  const btn=$("fsBtn"),root=document.documentElement,req=root.requestFullscreen||root.webkitRequestFullscreen;
-  const can=!!(req&&(document.fullscreenEnabled||document.webkitFullscreenEnabled));
-  const ICON=on=>`<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="${on?"M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5":"M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"}"/></svg>`;
-  btn.hidden=false;
-  if(!can){ // iPhone Safari can't go full screen, so the button switches to a big view instead: the title hides and the lane grows
-    const standalone=matchMedia("(display-mode: standalone)").matches||navigator.standalone===true;
-    let tipShown=standalone;
-    const set=on=>{document.body.classList.toggle("bigView",on);btn.innerHTML=ICON(on);btn.setAttribute("aria-label",on?"Normal view":"Big view");btn.setAttribute("aria-pressed",String(on));
-      try{localStorage.setItem("alienArcade.bowling.bigView",on?"1":"0");}catch{}setTimeout(resize,60);};
-    // the sheet explaining the two real ways to lose Safari's bars on an iPhone
-    const sheet=()=>{
-      const el=document.createElement("div");el.id="fsSheet";el.setAttribute("role","dialog");el.setAttribute("aria-modal","true");
-      // every iPhone browser runs on Safari's engine, so none of them can fill the screen; the steps differ per browser
-      const ua=navigator.userAgent,chrome=/CriOS/.test(ua),otherApp=/FxiOS|EdgiOS|OPiOS/.test(ua);
-      const steps=chrome
-        ?`<li><b>Best:</b> tap <b>Share</b> (□↑) at the right of Chrome's address bar, then <b>Add to Home Screen</b> (scroll the list down if you don't see it). Open Alien Bowling from its new icon: no bars at all.</li>
-          <li>Chrome can't hide its own bars. If <b>Add to Home Screen</b> isn't in the list, update Chrome, or open this page in <b>Safari</b> and add it from there.</li>`
-        :otherApp
-        ?`<li><b>Best:</b> open this page in <b>Safari</b>, tap <b>Share</b> (□↑), then <b>Add to Home Screen</b>. Open Alien Bowling from its new icon: no bars at all.</li>`
-        :`<li><b>Quick:</b> tap the <b>aA</b> (or ☰ page menu) at the left of the address bar, then <b>Hide Toolbar</b>. Tap the top of the screen to bring it back.</li>
-          <li><b>Best:</b> tap <b>Share</b> (□↑), then <b>Add to Home Screen</b>, then open Alien Bowling from its new icon. It runs like an app with no bars at all.</li>`;
-      el.innerHTML=`<div class="box"><h3>Full screen on iPhone</h3>
-        <p>Apple doesn't let any iPhone browser (Safari, Chrome or others) fill the screen with a web page. Here's what works:</p>
-        <ol>${steps}</ol>
-        <p>I've also hidden the title so the lane gets more room. Tap the corners button again to bring it back.</p>
-        <button class="primary" type="button">Got it</button></div>`;
-      const close=()=>{document.removeEventListener("keydown",onKey);el.remove();};
-      const onKey=e=>{if(e.key==="Escape"){e.stopPropagation();close();}};
-      el.addEventListener("click",e=>{if(e.target===el||e.target.tagName==="BUTTON")close();});
-      document.addEventListener("keydown",onKey);
-      document.body.appendChild(el);
-      el.querySelector("button").focus();
-    };
-    btn.addEventListener("click",()=>{enableSound();const on=!document.body.classList.contains("bigView");set(on);
-      if(on&&!tipShown){tipShown=true;sheet();}});
-    let saved=false;try{saved=localStorage.getItem("alienArcade.bowling.bigView")==="1";}catch{}
-    set(saved||standalone);return;
-  }
-  const isFull=()=>!!(document.fullscreenElement||document.webkitFullscreenElement);
-  const sync=()=>{const on=isFull();btn.innerHTML=ICON(on);btn.setAttribute("aria-label",on?"Exit full screen":"Full screen");btn.setAttribute("aria-pressed",String(on));setTimeout(resize,120);};
-  btn.addEventListener("click",()=>{enableSound();const r=isFull()?(document.exitFullscreen||document.webkitExitFullscreen).call(document):req.call(root);if(r&&r.catch)r.catch(()=>{});});
-  document.addEventListener("fullscreenchange",sync);document.addEventListener("webkitfullscreenchange",sync);sync();
-})();
 resize();showSound();
 // The game loop and menu start right away; the animated splash plays every time
 // the file loads, kicked off by the page's load event once everything is ready.

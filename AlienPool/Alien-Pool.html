@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="game-version" content="v1.0.0">
+<meta name="game-version" content="v1.0.1">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#070915">
 <title>Alien Pool</title>
@@ -17,7 +17,7 @@
   justify-content: center;
   padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right))
     max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
-  background: rgba(5, 5, 16, .78);
+  background: radial-gradient(ellipse at 50% 24%, rgba(18, 38, 58, .62), rgba(4, 7, 19, .82) 76%);
 }
 #panel.arcade-panel {
   box-sizing: border-box;
@@ -27,14 +27,16 @@
   overscroll-behavior: contain;
   touch-action: pan-y;
   padding: 16px;
-  border: 1px solid #33336e;
-  border-radius: 18px;
-  background: #141436;
+  border: 1px solid #609f91;
+  border-radius: 20px;
+  background: linear-gradient(155deg, #182447f5 0%, #101832f5 58%, #17142ef5 100%);
   color: #eef0ff;
   text-align: center;
-  box-shadow: 0 0 40px #7070ca26;
+  box-shadow: 0 24px 80px #02040dc9, 0 0 42px #5dff9b20, inset 0 1px #ffffff18;
+  backdrop-filter: blur(16px);
 }
-/* Match setup uses the whole screen: wide panel, bigger text, no wasted margins. */
+#panel.arcade-panel:has(> .arcade-hero) { width: min(100%, 520px); }
+/* Match setup uses a wider, grouped layout with more room for its selections. */
 #panel.arcade-panel:has(> .setup) {
   width: min(100%, 760px);
   padding: clamp(14px, 2.5vw, 24px);
@@ -49,12 +51,13 @@
 #panel.arcade-panel:has(> .setup) .cues button { padding: 10px 12px; }
 #panel.arcade-panel:has(> .setup) .stat { font-size: 12px; }
 #panel.arcade-panel:has(> .setup) .chars button.charBtn { font-size: 15px; }
-/* On wide screens the setup options sit in two columns so the panel fills the space. */
+/* On wide screens the grouped setup options fill two balanced columns. */
 @media (min-width: 700px) {
-  #panel.arcade-panel:has(> .setup) .setup-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 18px; text-align: left; }
-  #panel.arcade-panel:has(> .setup) .setup-grid > :is(p.kicker, .modes, .tables, .chars, .cues, canvas.cuehero, .actions, .primary, .arcade-footer) { grid-column: 1 / -1; }
-  #panel.arcade-panel:has(> .setup) .setup-grid > .modes:not(.two) { grid-column: auto; }
-  #panel.arcade-panel:has(> .setup) .setup-grid > .modes.two { grid-column: 1 / -1; }
+  #panel.arcade-panel:has(> .setup) .setup-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 12px; text-align: left; }
+  #panel.arcade-panel:has(> .setup) .setup-block { min-width: 0; padding: 12px; border: 1px solid #ffffff18; border-radius: 15px; background: linear-gradient(145deg, #182342d9, #10172bd9); }
+  #panel.arcade-panel:has(> .setup) .setup-block > .kicker { margin-top: 0; }
+  #panel.arcade-panel:has(> .setup) .setup-block.full,
+  #panel.arcade-panel:has(> .setup) .setup-grid > :is(.actions, .primary, .arcade-footer) { grid-column: 1 / -1; }
 }
 #panel.arcade-panel h1 {
   margin: 8px 0 5px;
@@ -86,17 +89,21 @@
   justify-content: center;
   box-sizing: border-box;
   padding: 10px 11px;
-  border: 1px solid #33336e;
-  border-radius: 12px;
-  background: #22225a;
+  border: 1px solid #45587d;
+  border-radius: 13px;
+  background: linear-gradient(145deg, #26365e, #151f3d);
   color: #eef0ff;
   font: 800 16px/1.2 system-ui, sans-serif;
   text-align: center;
   text-decoration: none;
   white-space: normal;
+  box-shadow: inset 0 1px #ffffff16, 0 5px 14px #0005;
+  transition: transform .14s ease, border-color .14s ease, filter .14s ease, box-shadow .14s ease;
 }
+#panel.arcade-panel :is(button, a.arcade, a.button):hover { transform: translateY(-2px); border-color: #8be8ce; filter: brightness(1.1); box-shadow: 0 8px 20px #0007, 0 0 16px #5dff9b20, inset 0 1px #ffffff20; }
+#panel.arcade-panel :is(button, a.arcade, a.button):active { transform: translateY(0) scale(.985); }
 #panel.arcade-panel :is(button, a):focus-visible { outline: 2px solid #a7f5e5; outline-offset: 2px; }
-#panel.arcade-panel button.primary { background: #1d4a3a; border-color: #2f7a5c; color: #82f7b2; }
+#panel.arcade-panel button.primary { background: linear-gradient(115deg, #d5ff9f, #69e7a1); border-color: #b8ffd0; color: #10251d; box-shadow: 0 8px 24px #5dff9b38, inset 0 1px #ffffffa6; }
 #panel.arcade-panel button:disabled { opacity: .44; }
 #panel.arcade-panel button small {
   display: block;
@@ -150,7 +157,9 @@
   display: block;
   width: 100%;
   height: clamp(75px, 22dvh, 145px);
-  border-radius: 12px;
+  border: 1px solid #7fe9c758;
+  border-radius: 14px;
+  box-shadow: 0 12px 28px #0007, 0 0 22px #5dff9b20;
   background: radial-gradient(ellipse at 50% 80%, #272759, #0b1231 70%);
 }
 #panel.arcade-panel button.arcade-choice { justify-content: space-between; text-align: left; }
@@ -158,6 +167,9 @@
 #panel.arcade-panel .balls button { justify-content: flex-start; text-align: left; }
 #panel.arcade-panel .balls button.on { background: #193d37; border-color: #589d80; }
 #panel.arcade-panel .stars { color: #ffd25d; }
+#panel .setup-block { min-width: 0; padding: 9px; margin: 8px 0; border: 1px solid #ffffff12; border-radius: 14px; background: linear-gradient(145deg, #17213b99, #10172c99); }
+#panel .setup-block > .kicker { text-align: left; }
+#panel .setup-hint { margin: -2px 0 2px; color: #aeb4dd; font: 700 12px/1.35 system-ui, sans-serif; }
 
 #panel.arcade-panel .arcade-footer {
   display: flex;
@@ -179,7 +191,7 @@
     height: 100dvh;
     padding: max(10px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right))
       max(10px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
-    background: radial-gradient(ellipse at 50% 18%, #20214a, #090c24 74%);
+    background: radial-gradient(ellipse at 50% 18%, #182e4bd6, #080b20ed 76%);
     -webkit-text-size-adjust: 100%;
   }
   #panel.arcade-panel { padding: clamp(12px, 4vw, 16px); }
@@ -248,6 +260,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: non
   display: grid; grid-template-columns: repeat(var(--np, 2), minmax(0, 1fr)) auto auto; gap: 6px; pointer-events: none; }
 .hud > * { pointer-events: auto; }
 .hud .pl, .hud .rec { background: var(--box); border: 1px solid var(--line); border-radius: 10px; padding: 6px 9px; min-width: 0; display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 7px; align-items: center; transition: border-color .2s, box-shadow .2s; }
+.hud .pl, .hud .rec, .hud #pauseBtn { backdrop-filter: blur(14px); box-shadow: 0 8px 24px #0006, inset 0 1px #ffffff10; }
 .hud .rec { grid-template-columns: 1fr; text-align: center; color: var(--ink); font: inherit; cursor: pointer; }
 .hud .rec:hover { border-color: var(--good); }
 /* score history */
@@ -278,7 +291,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: non
 #panel .reccard b.w { color: #5dff9b; } #panel .reccard b.l { color: #ff8ba0; }
 #panel .reccard em { font-style: normal; color: #82f7b2; font-size: 14px; white-space: nowrap; }
 #panel.arcade-panel button.danger { background: #3a1422; border-color: #8a2f48; color: #ffb3c2; }
-.hud .pl.turn { border-color: var(--pc); box-shadow: 0 0 14px color-mix(in srgb, var(--pc) 40%, transparent); }
+.hud .pl.turn { border-color: var(--pc); background: linear-gradient(135deg, color-mix(in srgb, var(--pc) 22%, #11182d), #101629ef); box-shadow: 0 0 20px color-mix(in srgb, var(--pc) 42%, transparent), inset 0 0 0 1px color-mix(in srgb, var(--pc) 24%, transparent); }
 .hud .pl.out { opacity: .45; }
 .hud small { display: block; color: var(--dim); font-size: 11px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .hud strong { display: block; font-size: clamp(13px, 3.4vw, 16px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -351,8 +364,8 @@ body.playing.cpu .ctl.mine { opacity: .35; pointer-events: none; }
 }
 /* menu extras */
 #panel.arcade-panel .chars { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 8px 0; }
-#panel.arcade-panel button.charBtn { display: block; min-height: 0; padding: 6px 4px 8px; background: #0b1430; border: 2px solid #2f4274; border-radius: 14px; }
-#panel.arcade-panel button.charBtn.on { border-color: var(--good); background: #10301f; }
+#panel.arcade-panel button.charBtn { display: block; min-height: 0; padding: 6px 4px 8px; background: linear-gradient(155deg, #17264a, #0c142d); border: 2px solid #3b4d74; border-radius: 14px; }
+#panel.arcade-panel button.charBtn.on { border-color: var(--good); background: linear-gradient(155deg, #164734, #0d2b27); box-shadow: 0 0 20px #5dff9b28, inset 0 0 0 1px #ffffff20; }
 #panel.arcade-panel button.charBtn canvas { width: min(100%, 92px); aspect-ratio: 1; display: block; margin: 0 auto; }
 #panel.arcade-panel button.charBtn small { color: #7ff0b0; }
 #panel .tables { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 6px 0 10px; }
@@ -736,6 +749,11 @@ const AI_LEVELS = {
   medium: { aimSigma: 0.5, powerSigma: 0.07, topN: 9, speeds: [1, 1.45], spins: [0, 0.32], position: true, sloppy: 0, breakSpeed: 8.2 },
   hard:   { aimSigma: 0.16, powerSigma: 0.032, topN: 12, speeds: [0.85, 1.2, 1.7], spins: [0, 0.35, -0.38], position: true, sloppy: 0, breakSpeed: 8.8 },
 };
+const DIFFICULTIES = [
+  { id: "easy", name: "Easy", sub: "Relaxed shots" },
+  { id: "medium", name: "Medium", sub: "Balanced challenge" },
+  { id: "hard", name: "Hard", sub: "Sharper aim and strategy" },
+];
 function pathClear(balls, x1, z1, x2, z2, ignore, clearance) {
   const dx = x2 - x1, dz = z2 - z1, L2 = dx * dx + dz * dz;
   for (const b of balls) {
@@ -989,9 +1007,9 @@ const CHARS = (() => {
 const $ = id => document.getElementById(id);
 const ARCADE_LINK = '<a class="button arcade" href="../AlienGameLauncher/AlienGameLauncher.html">← Back to Alien Arcade</a>';
 const OPPONENTS = [
-  { id: "blip", name: "Blip", level: "easy", label: "Easy", color: "#5dff9b", cpuSpeed: 7.4, taunt: ["Ooh, shiny balls!", "Was that a good one?", "Bloop!"] },
-  { id: "jelly", name: "Jelly", level: "medium", label: "Medium", color: "#7ab8ff", cpuSpeed: 8.3, taunt: ["Drifting right in.", "Smooth.", "Your turn, earthling."] },
-  { id: "runner", name: "Runner", level: "hard", label: "Hard", color: "#ffe35d", cpuSpeed: 8.9, taunt: ["Too slow!", "Run the table!", "Zip zip zip!"] },
+  { id: "blip", name: "Blip", level: "easy", label: "Curious rookie", color: "#5dff9b", cpuSpeed: 7.4, taunt: ["Ooh, shiny balls!", "Was that a good one?", "Bloop!"] },
+  { id: "jelly", name: "Jelly", level: "medium", label: "Smooth shooter", color: "#7ab8ff", cpuSpeed: 8.3, taunt: ["Drifting right in.", "Smooth.", "Your turn, earthling."] },
+  { id: "runner", name: "Runner", level: "hard", label: "Fast hustler", color: "#ffe35d", cpuSpeed: 8.9, taunt: ["Too slow!", "Run the table!", "Zip zip zip!"] },
 ];
 // Cue stats are 1-5. Power sets top speed, Aim sets how much of the guide you see, Spin sets how far off-centre
 // you can hit, Control sets how steady hard strokes are.
@@ -1027,7 +1045,7 @@ const HOWTO = [
 
 // ===================== SAVE =====================
 const SAVE_KEY = "alienpool-save";
-let SAVE = { opp: "jelly", opp2: "blip", mode: "eight", call: "slop", table: "8", cue: "moon", sound: true, guide: true, record: {} };
+let SAVE = { opp: "jelly", opp2: "blip", difficulty: "medium", mode: "eight", call: "slop", table: "8", cue: "moon", sound: true, guide: true, record: {} };
 try {
   const loaded = JSON.parse(localStorage.getItem(SAVE_KEY) || "{}");
   if (loaded && typeof loaded === "object") {
@@ -1043,6 +1061,7 @@ try {
     SAVE.history = SAVE.history.filter(g => g && typeof g === "object" && Number.isFinite(g.t) && Array.isArray(g.opps));
     if (!OPPONENTS.some(o => o.id === SAVE.opp)) SAVE.opp = "jelly";
     if (!OPPONENTS.some(o => o.id === SAVE.opp2)) SAVE.opp2 = "blip";
+    if (!DIFFICULTIES.some(d => d.id === loaded.difficulty)) SAVE.difficulty = (OPPONENTS.find(o => o.id === SAVE.opp) || OPPONENTS[1]).level;
     if (!MODES.some(m => m.id === SAVE.mode)) SAVE.mode = "eight";
     if (!CALL_MODES.some(m => m.id === SAVE.call)) SAVE.call = "slop";
     if (!TABLES[SAVE.table]) SAVE.table = "8";
@@ -1052,6 +1071,7 @@ try {
 function persist() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(SAVE)); } catch { /* ignore */ } }
 const rec = id => (SAVE.record[id] = SAVE.record[id] || { w: 0, l: 0 });
 const opp = () => OPPONENTS.find(o => o.id === SAVE.opp) || OPPONENTS[1];
+const difficulty = () => DIFFICULTIES.find(d => d.id === SAVE.difficulty) || DIFFICULTIES[1];
 const cueDef = () => CUES.find(c => c.id === SAVE.cue) || CUES[0];
 const opp2 = () => OPPONENTS.find(o => o.id === SAVE.opp2 && o.id !== SAVE.opp) || OPPONENTS.find(o => o.id !== SAVE.opp);
 // Records are kept per game type and opponent(s).
@@ -1362,7 +1382,7 @@ function splashEnd() {
   cancelAnimationFrame(SPLASH.raf);
 }
 $("splashSkip").onclick = () => splashEnd();
-$("splashSound").onclick = () => { SAVE.sound = !SAVE.sound; persist(); $("splashSound").textContent = `🔊 Sound: ${SAVE.sound ? "On" : "Off"}`; audio(); };
+$("splashSound").onclick = () => { SAVE.sound = !SAVE.sound; persist(); $("splashSound").textContent = `${SAVE.sound ? "🔊" : "🔇"} Sound: ${SAVE.sound ? "On" : "Off"}`; audio(); };
 
 // ===================== RENDERER / SCENE =====================
 const canvas = $("view");
@@ -1402,6 +1422,8 @@ function canvasTex(w, h, draw, repeat) {
 })();
 
 const hemi = new THREE.HemisphereLight(0x8a96ff, 0x0b0b14, 0.22); scene.add(hemi);
+const cyanFill = new THREE.PointLight(0x50dfff, 0.28, 8, 2); cyanFill.position.set(-2.1, 1.25, -0.6); scene.add(cyanFill);
+const violetFill = new THREE.PointLight(0xc77dff, 0.2, 8, 2); violetFill.position.set(2.1, 1.1, 0.6); scene.add(violetFill);
 const spots = [];
 for (let i = 0; i < 2; i++) {
   const s = new THREE.SpotLight(0xfff0da, 1.15, 0, 0.78, 0.7, 1);
@@ -1415,9 +1437,9 @@ const room = new THREE.Group(); scene.add(room);
 {
   const floorTex = canvasTex(512, 512, (g, w, h) => {
     g.fillStyle = "#14122a"; g.fillRect(0, 0, w, h);
-    for (let i = 0; i < 1600; i++) { g.fillStyle = `rgba(${120 + Math.random() * 80},${90 + Math.random() * 60},255,${Math.random() * 0.06})`; g.fillRect(Math.random() * w, Math.random() * h, 2, 2); }
-    g.strokeStyle = "rgba(93,255,155,0.07)"; g.lineWidth = 3;
-    for (let k = 0; k < 6; k++) { g.beginPath(); g.arc(Math.random() * w, Math.random() * h, 18 + Math.random() * 30, 0, TAU); g.stroke(); }
+    for (let i = 0; i < 1100; i++) { g.fillStyle = `rgba(${120 + Math.random() * 80},${90 + Math.random() * 60},255,${Math.random() * 0.025})`; g.fillRect(Math.random() * w, Math.random() * h, 2, 2); }
+    g.strokeStyle = "rgba(145,155,220,0.035)"; g.lineWidth = 1;
+    for (let k = 1; k < 12; k++) { const y = k * h / 12; g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); }
   }, [10, 10]);
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(24, 24), new THREE.MeshStandardMaterial({ map: floorTex, roughness: 0.92 }));
   floor.rotation.x = -Math.PI / 2; floor.position.y = FLOOR_Y; floor.receiveShadow = true; room.add(floor);
@@ -1427,6 +1449,44 @@ const room = new THREE.Group(); scene.add(room);
   const neon = (w, h, d, color, x, y, z) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshBasicMaterial({ color })); m.position.set(x, y, z); room.add(m); };
   neon(10.8, 0.04, 0.04, 0x5dff9b, 0, FLOOR_Y + 1.25, -4.2); neon(10.8, 0.04, 0.04, 0xc77dff, 0, FLOOR_Y + 1.25, 4.2);
   neon(0.04, 0.04, 8.3, 0x4fd1ff, 5.45, FLOOR_Y + 1.25, 0); neon(0.04, 0.04, 8.3, 0x4fd1ff, -5.45, FLOOR_Y + 1.25, 0);
+  // Framed pool-hall art adds color and scale without crowding the table view.
+  const artFrameGeo = new THREE.BoxGeometry(1.62, 0.92, 0.06);
+  const artFrameMat = new THREE.MeshStandardMaterial({ color: 0x111725, metalness: 0.72, roughness: 0.38 });
+  const makeArt = (title, subtitle, details, accent) => canvasTex(512, 288, (g, w, h) => {
+    const color = `#${accent.toString(16).padStart(6, "0")}`;
+    const bg = g.createLinearGradient(0, 0, w, h); bg.addColorStop(0, "#11182a"); bg.addColorStop(1, "#24203a");
+    g.fillStyle = bg; g.fillRect(0, 0, w, h);
+    g.strokeStyle = color; g.lineWidth = 7; g.strokeRect(13, 13, w - 26, h - 26);
+    g.fillStyle = color; g.fillRect(38, 44, 7, h - 88);
+    g.textAlign = "left"; g.textBaseline = "middle"; g.fillStyle = "#f1f4ff";
+    g.font = "900 39px system-ui, sans-serif"; g.fillText(title, 66, 100, 310);
+    g.fillStyle = color; g.font = "700 18px system-ui, sans-serif"; g.fillText(subtitle, 68, 148, 310);
+    g.fillStyle = "#aebbd5"; g.font = "700 13px system-ui, sans-serif"; g.fillText(details, 68, 194, 310);
+    g.fillStyle = "#080b14"; g.beginPath(); g.arc(411, 142, 65, 0, TAU); g.fill();
+    g.strokeStyle = color; g.lineWidth = 4; g.stroke();
+    g.fillStyle = "#f7f4ec"; g.textAlign = "center"; g.font = "900 62px system-ui, sans-serif"; g.fillText("8", 411, 146);
+  });
+  const hangArt = (axis, side, along, y, w, h, title, subtitle, details, accent) => {
+    const ry = axis === "z" ? (side > 0 ? Math.PI : 0) : (side > 0 ? -Math.PI / 2 : Math.PI / 2);
+    const x = axis === "z" ? along : side * 5.468, z = axis === "z" ? side * 4.22 : along;
+    const frame = new THREE.Mesh(artFrameGeo, artFrameMat); frame.scale.set(w / 1.62, h / 0.92, 1); frame.position.set(x, y, z); frame.rotation.y = ry; room.add(frame);
+    const face = new THREE.Mesh(new THREE.PlaneGeometry(w - 0.12, h - 0.12), new THREE.MeshBasicMaterial({ map: makeArt(title, subtitle, details, accent), toneMapped: false }));
+    face.position.set(x - (axis === "x" ? side * 0.034 : 0), y, z - (axis === "z" ? side * 0.034 : 0)); face.rotation.y = ry; room.add(face);
+  };
+  const artY = FLOOR_Y + 1.87; // lower row sits just above the neon wall strip
+  for (const side of [-1, 1]) {
+    if (side < 0) {
+      hangArt("z", side, -3.05, artY, 1.62, 0.92, "POOL STATS", "16 BALLS · 6 POCKETS", "7 FT · 8 FT · 9 FT TABLES", 0x5dff9b);
+      hangArt("z", side, 3.05, artY, 1.62, 0.92, "3 GAME MODES", "8-BALL · 9-BALL", "CUT-THROAT FOR 3", 0x4fd1ff);
+      hangArt("x", side, -2.28, artY, 1.12, 0.64, "ALIEN DEFENSE", "BUILD TOWERS · SAVE WORLDS", "STRATEGY · WAVES · BOSSES", 0x5dff9b);
+      hangArt("x", side, 2.28, artY, 1.12, 0.64, "ALIEN BOWLING", "BOWL THE ALIENS DOWN", "ORBIT LANES · 3D", 0xe8ff83);
+    } else {
+      hangArt("z", side, -3.05, artY, 1.62, 0.92, "ALIEN ARCADE", "27 GAMES · ONE GALAXY", "DEFENSE · BOWLING · LOCKDOWN", 0xc77dff);
+      hangArt("z", side, 3.05, artY, 1.62, 0.92, "PICK YOUR NEXT GAME", "ALIEN ARCADE", "OFFLINE · NO ADS", 0xffd25d);
+      hangArt("x", side, -2.28, artY, 1.12, 0.64, "ALIEN LOCKDOWN", "TRAP ALIENS · CLAIM THE ARENA", "ARCADE PUZZLE", 0x4fd1ff);
+      hangArt("x", side, 2.28, artY, 1.12, 0.64, "ALIEN ARCADE", "27 GAMES · ONE GALAXY", "DISCOVER YOUR NEXT GAME", 0xc77dff);
+    }
+  }
   const sign = (text, sub, x, ry) => {
     const tex = canvasTex(1024, 320, (g, w, h) => {
       g.clearRect(0, 0, w, h); g.textAlign = "center"; g.textBaseline = "middle";
@@ -1491,7 +1551,7 @@ function buildTableMeshes() {
   felt.repeat.set(T.L * 4, T.W * 4);
   const clothMat = new THREE.MeshStandardMaterial({ map: felt, roughness: 0.95, metalness: 0 });
   const cushionMat = new THREE.MeshStandardMaterial({ map: felt, roughness: 0.9, color: 0xd8d8d8 });
-  const woodMat = new THREE.MeshPhysicalMaterial({ map: woodTex, roughness: 0.38, clearcoat: 0.8, clearcoatRoughness: 0.18 });
+  const woodMat = new THREE.MeshPhysicalMaterial({ map: woodTex, roughness: 0.48, clearcoat: 0.38, clearcoatRoughness: 0.32 });
   const darkWood = new THREE.MeshStandardMaterial({ map: woodTex, roughness: 0.6, color: 0x8a7a70 });
   const holes = T.pockets.map(p => ({ x: p.x, z: p.z, r: p.vis }));
   // Cloth bed with pocket holes.
@@ -1502,11 +1562,16 @@ function buildTableMeshes() {
   const outer = new THREE.Shape([[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([sx, sz]) => new THREE.Vector2(sx * (hx + B + RW), sz * (hz + B + RW))));
   outer.holes.push(new THREE.Path(starPolygon(hx + B, hz + B, holes, "union")));
   g.add(slab(outer, 0.11, 0.046, woodMat));
-  // Apron, glow strip and legs.
-  const apron = new THREE.Mesh(new THREE.BoxGeometry(T.L + 2 * (B + RW) - 0.04, 0.17, T.W + 2 * (B + RW) - 0.04), darkWood);
-  apron.position.y = -0.15; apron.castShadow = apron.receiveShadow = true; g.add(apron);
-  const strip = new THREE.Mesh(new THREE.BoxGeometry(T.L + 2 * (B + RW) - 0.02, 0.012, T.W + 2 * (B + RW) - 0.02), new THREE.MeshBasicMaterial({ color: new THREE.Color(T.spec.felt).lerp(new THREE.Color(0xffffff), 0.35) }));
-  strip.position.y = -0.235; g.add(strip);
+  // Apron, glow strip and legs. Keep the pocket throats open all the way through the frame.
+  const apronHX = hx + B + RW - 0.02, apronHZ = hz + B + RW - 0.02;
+  const apronShape = new THREE.Shape([[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([sx, sz]) => new THREE.Vector2(sx * apronHX, sz * apronHZ)));
+  for (const p of T.pockets) { const hole = new THREE.Path(); hole.absarc(p.x, p.z, p.vis, 0, TAU, true); apronShape.holes.push(hole); }
+  g.add(slab(apronShape, 0.17, -0.065, darkWood));
+  const stripHX = hx + B + RW - 0.01, stripHZ = hz + B + RW - 0.01;
+  const stripShape = new THREE.Shape([[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([sx, sz]) => new THREE.Vector2(sx * stripHX, sz * stripHZ)));
+  for (const p of T.pockets) { const hole = new THREE.Path(); hole.absarc(p.x, p.z, p.vis, 0, TAU, true); stripShape.holes.push(hole); }
+  const stripMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(T.spec.felt).lerp(new THREE.Color(0xffffff), 0.35) });
+  g.add(slab(stripShape, 0.012, -0.229, stripMat));
   const legMat = darkWood, legGeo = new THREE.CylinderGeometry(0.06, 0.045, -0.24 - FLOOR_Y, 16);
   const legXs = T.L > 2.4 ? [-1, 0, 1] : [-1, 1];
   for (const lx of legXs) for (const lz of [-1, 1]) {
@@ -1514,16 +1579,13 @@ function buildTableMeshes() {
     const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.08, 0.04, 16), new THREE.MeshStandardMaterial({ color: 0x222233, metalness: 0.7, roughness: 0.3 }));
     foot.position.set(lx * (hx - 0.05), FLOOR_Y + 0.02, lz * (hz - 0.03)); g.add(foot);
   }
-  // Pockets: dark tube, a floor to land on, and a leather/chrome rim over the rail.
-  const tubeMat = new THREE.MeshStandardMaterial({ color: 0x050507, roughness: 1, side: THREE.DoubleSide });
-  const rimMat = new THREE.MeshStandardMaterial({ color: 0x1a1a1f, metalness: 0.6, roughness: 0.35 });
+  // Recessed leather throats: the opening stays flush with the cloth and drops into shadow.
+  const tubeMat = new THREE.MeshStandardMaterial({ color: 0x08090b, roughness: 0.96, side: THREE.DoubleSide });
   for (const p of T.pockets) {
-    // Pocket floor sits above the apron so you never see wood through the hole.
-    const tube = new THREE.Mesh(new THREE.CylinderGeometry(p.vis, p.vis * 0.92, 0.1, 28, 1, true), tubeMat); tube.position.set(p.x, -0.003, p.z); g.add(tube);
-    const bottom = new THREE.Mesh(new THREE.CircleGeometry(p.vis * 0.92, 24), new THREE.MeshBasicMaterial({ color: 0x020203 })); bottom.rotation.x = -Math.PI / 2; bottom.position.set(p.x, -0.052, p.z); g.add(bottom);
-    const out = p.corner ? Math.atan2(p.sz, p.sx) : Math.atan2(p.sz, 0), span = p.corner ? Math.PI * 1.25 : Math.PI;
-    const rim = new THREE.Mesh(new THREE.RingGeometry(p.vis, p.vis + 0.018, 32, 1, -out - span / 2, span), rimMat);
-    rim.rotation.x = -Math.PI / 2; rim.position.set(p.x, 0.0475, p.z); g.add(rim);
+    const throat = new THREE.Mesh(new THREE.CylinderGeometry(p.vis - 0.004, p.vis * 0.72, 0.222, 40, 1, true), tubeMat);
+    throat.position.set(p.x, -0.106, p.z); g.add(throat);
+    const bottom = new THREE.Mesh(new THREE.CircleGeometry(p.vis * 0.7, 32), new THREE.MeshBasicMaterial({ color: 0x010203 }));
+    bottom.rotation.x = -Math.PI / 2; bottom.position.set(p.x, -0.234, p.z); g.add(bottom);
   }
   // Diamond sights.
   const pearl = new THREE.MeshStandardMaterial({ color: 0xf3efe6, roughness: 0.25, metalness: 0.2 });
@@ -1600,6 +1662,8 @@ function makeCue(def) {
   seg(0.13, 0.0135, 0.0145, std(def.body, { metalness: 0.2 }));
   seg(0.006, 0.0146, 0.0146, new THREE.MeshBasicMaterial({ color: def.glow, toneMapped: false }));
   seg(0.016, 0.0146, 0.0146, std(0x111111, { roughness: 0.8 }));
+  g.userData.cueLength = parts.reduce((sum, len) => sum + len, 0);
+  g.userData.cueRadius = 0.0146;
   return g;
 }
 let cueMesh = null, cueMeshId = "";
@@ -1707,8 +1771,8 @@ function startTurn() {
     phase = "aim"; setCueMesh(cueDef()); if (game.isBreak) pointAtBestTarget();
   } else {
     phase = "cpu"; setCueMesh(cpuCue(p.o));
-    if (game.ballInHand && !game.isBreak) placeCueBall(T, balls, game, game.turn, p.o.level, game.kitchen);
-    cpu = { gen: planShot(T, balls, game, game.turn, p.o.level, p.o.cpuSpeed), plan: null, t: 0, from: aim, who: p };
+    if (game.ballInHand && !game.isBreak) placeCueBall(T, balls, game, game.turn, SAVE.difficulty, game.kitchen);
+    cpu = { gen: planShot(T, balls, game, game.turn, SAVE.difficulty, p.o.cpuSpeed), plan: null, t: 0, from: aim, who: p };
     if (!game.isBreak) toast(`${p.name} is lining up…`, "");
   }
 }
@@ -1738,7 +1802,12 @@ function launch(shot) {
 }
 const hooks = {
   sound(type, v) { if (soundBudget-- > 0) SFX[type](v); },
-  pot(b, p) { potTray.add(b.id); const pk = T.pockets[p]; falling.push({ id: b.id, x: b.x, z: b.z, px: pk.x, pz: pk.z, t: 0 }); SFX.pocket(); },
+  pot(b, p) {
+    potTray.add(b.id);
+    const pk = T.pockets[p], m = ballMeshes[b.id];
+    m.material.transparent = true; m.material.depthWrite = false; m.material.opacity = 1; m.material.needsUpdate = true;
+    falling.push({ id: b.id, x: b.x, z: b.z, px: pk.x, pz: pk.z, t: 0 }); SFX.pocket();
+  },
 };
 function endShot() {
   const ev = shotEv, j = judgeShot(game, shotBefore, balls, ev, shooter);
@@ -2024,8 +2093,23 @@ $("viewBtn").addEventListener("click", () => { viewMode = viewMode === "top" ? "
 let spaceHeld = false;
 window.addEventListener("keydown", e => {
   if (SPLASH.on) { if (e.key === "Escape" || e.key === "Enter" || e.key === " ") { e.preventDefault(); splashEnd(); } return; } // the splash has its own keys
-  if (phase === "menu" || !game) return;
-  if (e.key === "Escape" || e.key === "p") { if (phase === "paused" && histReturn) leaveHistory(); else if (phase === "paused" && !helpReturn) resume(); else if (phase !== "paused") pauseMenu(); return; }
+  if (e.key === "Escape") {
+    e.preventDefault();
+    if (!overlay.hidden) {
+      if (histReturn) leaveHistory();
+      else if (helpReturn) leaveHelp();
+      else if (panel.querySelector('[data-act="setupback"]')) leaveSetup();
+      else if (phase === "paused") resume();
+      else if (phase === "over") mainMenu();
+    } else if (game && !game.over) pauseMenu();
+    return;
+  }
+  if (e.key.toLowerCase() === "p" && !e.repeat) {
+    if (!overlay.hidden) { if (panel.querySelector('[data-act="resume"]')) resume(); return; }
+    if (game && !game.over) pauseMenu();
+    return;
+  }
+  if (phase === "menu" || phase === "paused" || phase === "over" || !game) return;
   if (phase !== "aim") return;
   const k = e.key;
   if (k === "ArrowLeft") aim -= (e.shiftKey ? 0.0006 : 0.012);
@@ -2045,9 +2129,9 @@ function showMenu(html) {
   panel.innerHTML = html; overlay.hidden = false;
   if (game && !game.over && phase !== "menu") { if (phase !== "paused") pausedFrom = phase; phase = "paused"; }
   document.body.classList.remove("playing");
-  panel.querySelector("button.primary, button")?.focus({ preventScroll: true });
+  (panel.querySelector(".setup .modes button[aria-pressed='true']") || panel.querySelector("button.primary") || panel.querySelector("button"))?.focus({ preventScroll: true });
 }
-let pausedFrom = null;
+let pausedFrom = null, setupReturn = "main";
 function closeMenu() { overlay.hidden = true; }
 const soundBtn = () => `<button data-act="sound" aria-pressed="${SAVE.sound}">Sound: ${SAVE.sound ? "On" : "Off"}</button>`;
 const heroSvg = `<svg class="arcade-hero" viewBox="0 0 360 120" aria-hidden="true"><defs><radialGradient id="hf" cx=".5" cy=".45" r=".7"><stop offset="0" stop-color="#3a7fe0"/><stop offset="1" stop-color="#173c7a"/></radialGradient></defs>
@@ -2057,32 +2141,49 @@ const heroSvg = `<svg class="arcade-hero" viewBox="0 0 360 120" aria-hidden="tru
   <path d="M112 62 L18 82" stroke="#e9d3a6" stroke-width="3.5" stroke-linecap="round"/><path d="M56 74 L18 82" stroke="#3b6fd8" stroke-width="4.5" stroke-linecap="round"/>
   <path d="M124 62 H222" stroke="#fff" stroke-width="1" stroke-dasharray="4 4" opacity=".6"/></svg>`;
 function mainMenu() {
-  phase = "menu"; game = null; document.body.classList.remove("playing", "cpu"); $("hud").hidden = true; hideGuides(); handRing.visible = false;
+  phase = "menu"; game = null; setupReturn = "main"; helpReturn = histReturn = null; document.body.classList.remove("playing", "cpu"); $("hud").hidden = true; hideGuides(); handRing.visible = false;
   showMenu(`${heroSvg}<p class="kicker">Alien Arcade</p><h1>Alien Pool</h1>
     <p>8-ball, 9-ball, or three-way cut-throat against alien hustlers.</p>
     <p class="kicker">Choose your opponent</p>
     <div class="chars">${OPPONENTS.map(o => `<button class="charBtn ${o.id === SAVE.opp ? "on" : ""}" data-act="opp" data-id="${o.id}" aria-pressed="${o.id === SAVE.opp}"><canvas data-char="${o.id}" width="160" height="160"></canvas>${o.name}<small>${o.label}</small></button>`).join("")}</div>
-    <div class="actions"><button data-act="help">How to play</button><button data-act="history">Score history</button>${soundBtn()}</div>${ARCADE_LINK}`);
+    <button class="primary" data-act="setup">Set up match <span aria-hidden="true">→</span></button>
+    <div class="actions"><button data-act="help">How to play</button>${soundBtn()}<button data-act="history">Score history</button></div>${ARCADE_LINK}`);
 }
 const guideBtn = () => `<button data-act="guide" aria-pressed="${SAVE.guide}">Aim guide: ${SAVE.guide ? "On" : "Off"}</button>`;
-function setupMenu() {
-  const o = opp(), r = rec(recKey()), cut = SAVE.mode === "cut", o2 = opp2();
-  showMenu(`<div class="setup"><p class="kicker">Vs ${cut ? `${o.name} &amp; ${o2.name}` : `${o.name} · ${o.label}`} · Record ${r.w}–${r.l}</p><h2>Match setup</h2>
+function setupMenu(returnTo = null) {
+  if (returnTo) setupReturn = returnTo;
+  const o = opp(), r = rec(recKey()), cut = SAVE.mode === "cut", o2 = opp2(), diff = difficulty();
+  showMenu(`<div class="setup"><p class="kicker">Vs ${cut ? `${o.name} &amp; ${o2.name}` : o.name} · ${diff.name} · Record ${r.w}–${r.l}</p><h2>Match setup</h2>
     <div class="setup-grid">
-    <p class="kicker">Game</p>
-    <div class="modes">${MODES.map(m => `<button data-act="mode" data-id="${m.id}" aria-pressed="${m.id === SAVE.mode}">${m.name}<small>${m.sub}</small></button>`).join("")}</div>
-    <div class="modes two">${CALL_MODES.map(m => `<button data-act="call" data-id="${m.id}" aria-pressed="${m.id === SAVE.call}">${m.name}<small>${m.sub}</small></button>`).join("")}</div>
-    ${cut ? `<p class="kicker">Second opponent</p><div class="chars two">${OPPONENTS.filter(x => x.id !== o.id).map(x => `<button class="charBtn ${x.id === o2.id ? "on" : ""}" data-act="opp2" data-id="${x.id}" aria-pressed="${x.id === o2.id}"><canvas data-char="${x.id}" width="120" height="120"></canvas>${x.name}<small>${x.label}</small></button>`).join("")}</div>` : ""}
-    <p class="kicker">Table size</p>
-    <div class="tables">${Object.values(TABLES).map(t => `<button data-act="table" data-id="${t.id}" aria-pressed="${t.id === SAVE.table}"><i class="swatch" style="--felt:${t.felt}"></i>${t.name}<small>${t.sub}</small></button>`).join("")}</div>
-    <p class="kicker">Cue · ${cueDef().name}</p>
-    <canvas class="cuehero" data-cue="${cueDef().id}" width="800" height="84" aria-label="${cueDef().name}"></canvas>
-    <div class="cues">${CUES.map(c => `<button data-act="cue" data-id="${c.id}" aria-pressed="${c.id === SAVE.cue}"><canvas class="cuepic" data-cue="${c.id}" width="360" height="44"></canvas><b>${c.name}</b><small>${c.desc}</small>
+    <section class="setup-block"><p class="kicker">Game type</p>
+      <div class="modes">${MODES.map(m => `<button data-act="mode" data-id="${m.id}" aria-pressed="${m.id === SAVE.mode}">${m.name}<small>${m.sub}</small></button>`).join("")}</div>
+      <p class="kicker">Alien difficulty</p>
+      <div class="modes">${DIFFICULTIES.map(d => `<button data-act="difficulty" data-id="${d.id}" aria-pressed="${d.id === SAVE.difficulty}">${d.name}<small>${d.sub}</small></button>`).join("")}</div>
+      <p class="setup-hint">Applies to every alien in this match.</p>
+    </section>
+    <section class="setup-block"><p class="kicker">Shot rules</p>
+      <div class="modes two">${CALL_MODES.map(m => `<button data-act="call" data-id="${m.id}" aria-pressed="${m.id === SAVE.call}">${m.name}<small>${m.sub}</small></button>`).join("")}</div>
+    </section>
+    ${cut ? `<section class="setup-block full"><p class="kicker">Second opponent</p><div class="chars two">${OPPONENTS.filter(x => x.id !== o.id).map(x => `<button class="charBtn ${x.id === o2.id ? "on" : ""}" data-act="opp2" data-id="${x.id}" aria-pressed="${x.id === o2.id}"><canvas data-char="${x.id}" width="120" height="120"></canvas>${x.name}<small>${x.label}</small></button>`).join("")}</div></section>` : ""}
+    <section class="setup-block full"><p class="kicker">Table size</p>
+      <div class="tables">${Object.values(TABLES).map(t => `<button data-act="table" data-id="${t.id}" aria-pressed="${t.id === SAVE.table}"><i class="swatch" style="--felt:${t.felt}"></i>${t.name}<small>${t.sub}</small></button>`).join("")}</div>
+    </section>
+    <section class="setup-block full"><p class="kicker">Cue · ${cueDef().name}</p>
+      <canvas class="cuehero" data-cue="${cueDef().id}" width="800" height="84" aria-label="${cueDef().name}"></canvas>
+      <div class="cues">${CUES.map(c => `<button data-act="cue" data-id="${c.id}" aria-pressed="${c.id === SAVE.cue}"><canvas class="cuepic" data-cue="${c.id}" width="360" height="44"></canvas><b>${c.name}</b><small>${c.desc}</small>
       ${["power", "aim", "spin", "control"].map(k => `<span class="stat" style="--sc:${c.glow}">${k[0].toUpperCase() + k.slice(1)}<span>${[1, 2, 3, 4, 5].map(i => `<i class="${i <= c[k] ? "on" : ""}"></i>`).join("")}</span></span>`).join("")}</button>`).join("")}</div>
+    </section>
     <div class="actions">${guideBtn()}${soundBtn()}<button data-act="history">Score history</button></div>
     <button class="primary" data-act="start">Rack 'em ▶</button>
-    <div class="arcade-footer"><button data-act="menu">Back</button>${ARCADE_LINK}</div></div></div>`);
+    <div class="arcade-footer"><button data-act="setupback">Back</button>${ARCADE_LINK}</div></div></div>`);
   panel.querySelectorAll("canvas[data-cue]").forEach(cv => drawCuePic(cv, CUES.find(c => c.id === cv.dataset.cue)));
+}
+function leaveSetup() {
+  const destination = setupReturn;
+  setupReturn = "main";
+  if (destination === "pause") pauseMenu();
+  else if (destination === "result") resultMenu();
+  else mainMenu();
 }
 // The current matchup's record and streak, as a button into the score history (the HUD hides the record on phones).
 function recordCard() {
@@ -2165,6 +2266,13 @@ function helpMenu(page) {
     <div class="actions">${page ? `<button data-act="help" data-page="${page - 1}">◀ Back</button>` : `<button data-act="helpdone">Close</button>`}
     ${last ? `<button class="primary" data-act="helpdone">Done</button>` : `<button class="primary" data-act="help" data-page="${page + 1}">Next ▶</button>`}</div>`);
 }
+function leaveHelp() {
+  const destination = helpReturn; helpReturn = null;
+  if (destination === "setup") setupMenu();
+  else if (destination === "pause") pauseMenu();
+  else if (destination === "result") resultMenu();
+  else mainMenu();
+}
 function guideArt(kind) {
   const felt = `<rect x="20" y="12" width="320" height="106" rx="10" fill="#1f5fa8" stroke="#5a2e17" stroke-width="8"/>`;
   const ball = (x, y, c, s) => `<circle cx="${x}" cy="${y}" r="9" fill="${c}" stroke="#0006"/>${s ? `<rect x="${x - 9}" y="${y - 3.5}" width="18" height="7" fill="${s}"/>` : ""}`;
@@ -2181,10 +2289,11 @@ panel.addEventListener("click", e => {
   const b = e.target.closest("button[data-act]"); if (!b) return;
   audio();
   const act = b.dataset.act;
-  if (act === "opp") { SAVE.opp = b.dataset.id; persist(); setupMenu(); }
+  if (act === "opp") { SAVE.opp = b.dataset.id; persist(); mainMenu(); }
   else if (act === "table") { SAVE.table = b.dataset.id; persist(); setupMenu(); }
   else if (act === "cue") { SAVE.cue = b.dataset.id; persist(); setupMenu(); }
   else if (act === "mode") { SAVE.mode = b.dataset.id; persist(); setupMenu(); }
+  else if (act === "difficulty") { SAVE.difficulty = b.dataset.id; persist(); setupMenu(); }
   else if (act === "call") { SAVE.call = b.dataset.id; persist(); setupMenu(); }
   else if (act === "opp2") { SAVE.opp2 = b.dataset.id; persist(); setupMenu(); }
   else if (act === "guide") { SAVE.guide = !SAVE.guide; persist(); b.textContent = `Aim guide: ${SAVE.guide ? "On" : "Off"}`; b.setAttribute("aria-pressed", SAVE.guide); }
@@ -2192,17 +2301,18 @@ panel.addEventListener("click", e => {
   else if (act === "again") startMatch();
   else if (act === "restart") newRack(game.breaker);
   else if (act === "resume") resume();
-  else if (act === "setup") setupMenu();
+  else if (act === "setup") setupMenu(panel.querySelector('[data-act="resume"]') ? "pause" : panel.querySelector('[data-act="again"]') ? "result" : "main");
+  else if (act === "setupback") leaveSetup();
   else if (act === "menu") mainMenu();
   else if (act === "sound") { SAVE.sound = !SAVE.sound; persist(); b.textContent = `Sound: ${SAVE.sound ? "On" : "Off"}`; b.setAttribute("aria-pressed", SAVE.sound); }
-  else if (act === "help") { if (!helpReturn) helpReturn = game && !game.over ? "pause" : game && game.over ? "result" : "main"; helpMenu(+(b.dataset.page || 0)); }
+  else if (act === "help") { if (!helpReturn) helpReturn = panel.querySelector(".setup") ? "setup" : panel.querySelector('[data-act="resume"]') ? "pause" : panel.querySelector('[data-act="again"]') ? "result" : "main"; helpMenu(+(b.dataset.page || 0)); }
   else if (act === "history") { histReturn = panel.querySelector("[data-act=start]") ? "setup" : game && !game.over ? "pause" : game && game.over ? "result" : "main"; historyMenu(); }
   else if (act === "hfilter") { histFilter[b.dataset.kind] = b.dataset.id; historyMenu(); }
   else if (act === "hback") leaveHistory();
   else if (act === "hreset") confirmResetMenu();
   else if (act === "hnoreset") historyMenu();
   else if (act === "hyesreset") { SAVE.history = []; SAVE.record = {}; persist(); updateHud(); historyMenu(); toast("Score history reset.", ""); }
-  else if (act === "helpdone") { const r = helpReturn; helpReturn = null; r === "pause" ? pauseMenu() : r === "result" ? resultMenu() : mainMenu(); }
+  else if (act === "helpdone") leaveHelp();
 });
 let lastResult = [0, ""];
 function resume() {
@@ -2315,6 +2425,7 @@ function syncBalls(frameDt) {
   for (const b of balls) {
     const m = ballMeshes[b.id];
     if (b.on) {
+      if (m.material.transparent || m.scale.x !== 1) { m.material.transparent = false; m.material.depthWrite = true; m.material.opacity = 1; m.material.needsUpdate = true; m.scale.setScalar(1); }
       m.visible = true; m.position.set(b.x, BALL_R, b.z);
       const w = Math.hypot(b.wx, b.wy, b.wz);
       if (w > 1e-6) { _axis.set(b.wx / w, b.wy / w, b.wz / w); _q.setFromAxisAngle(_axis, w * frameDt); m.quaternion.premultiply(_q); }
@@ -2322,9 +2433,12 @@ function syncBalls(frameDt) {
   }
   for (let i = falling.length - 1; i >= 0; i--) {
     const f = falling[i], m = ballMeshes[f.id]; f.t += frameDt;
-    const k = Math.min(1, f.t / 0.32);
-    m.position.set(f.x + (f.px - f.x) * Math.min(1, k * 1.6), BALL_R - 0.075 * k * k, f.z + (f.pz - f.z) * Math.min(1, k * 1.6));
-    if (k >= 1) { m.visible = false; falling.splice(i, 1); }
+    const ease = v => { const k = Math.max(0, Math.min(1, v)); return k * k * (3 - 2 * k); };
+    const settle = ease(f.t / 0.2), drop = ease((f.t - 0.1) / 0.42);
+    m.position.set(f.x + (f.px - f.x) * settle, BALL_R - 0.19 * drop, f.z + (f.pz - f.z) * settle);
+    m.scale.setScalar(1 - 0.24 * drop);
+    m.material.opacity = Math.max(0, 1 - ease((f.t - 0.31) / 0.2));
+    if (f.t >= 0.51) { m.visible = false; m.material.transparent = false; m.material.depthWrite = true; m.material.opacity = 1; m.scale.setScalar(1); m.material.needsUpdate = true; falling.splice(i, 1); }
   }
 }
 const _axis = new THREE.Vector3(), _q = new THREE.Quaternion();
@@ -2334,14 +2448,33 @@ function placeCue(t) {
   const visible = c.on && (phase === "aim" || phase === "cpu" || phase === "strike");
   cueMesh.visible = visible; if (!visible) return;
   let pull = 0.012 + power * 0.26, ang = aim;
-  if (phase === "strike") { const s = strikeAnim, k = Math.min(1, s.t / 0.11); pull = (0.012 + s.pull * 0.26) * (1 - k * k) - 0.004; ang = s.shot.angle; }
+  if (phase === "strike") { const s = strikeAnim, k = Math.min(1, s.t / 0.11); pull = (0.012 + s.pull * 0.26) * (1 - k * k); ang = s.shot.angle; }
   if (phase === "cpu" && cpu && cpu.pull != null) pull = 0.012 + cpu.pull * 0.26;
-  const dx = Math.cos(ang), dz = Math.sin(ang), elev = 0.09 + (viewMode === "top" ? 0 : 0.02);
+  const dx = Math.cos(ang), dz = Math.sin(ang);
   const sa = phase === "aim" ? spinA * cueMaxTip(cueDef()) : phase === "strike" ? strikeAnim.shot.a : 0;
   const sb = phase === "aim" ? spinB * cueMaxTip(cueDef()) : phase === "strike" ? strikeAnim.shot.b : 0;
   const px = c.x - dx * (BALL_R + pull) + -dz * sa * BALL_R, pz = c.z - dz * (BALL_R + pull) + dx * sa * BALL_R;
-  cueMesh.position.set(px, BALL_R + sb * BALL_R + Math.sin(elev) * (BALL_R * 0.2), pz);
-  cueMesh.lookAt(px - dx * Math.cos(elev), cueMesh.position.y + Math.sin(elev), pz - dz * Math.cos(elev));
+  const pitchUp = viewMode === "top" ? 0.008 : 0.035;
+  cueMesh.position.set(px, BALL_R + sb * BALL_R + (viewMode === "top" ? 0.004 : 0.008), pz);
+  // Local +Z starts at the tip and runs toward the butt, away from the cue ball.
+  cueMesh.lookAt(px - dx * Math.cos(pitchUp), cueMesh.position.y + Math.sin(pitchUp), pz - dz * Math.cos(pitchUp));
+  // Stop the visible shaft before it would clip through another ball behind the cue ball.
+  const fullLength = cueMesh.userData.cueLength, cueRadius = BALL_R + cueMesh.userData.cueRadius;
+  const backX = -dx, backZ = -dz, cueY = cueMesh.position.y, slope = Math.tan(pitchUp);
+  let clearLength = fullLength;
+  for (const b of balls) {
+    if (!b.on || b.id === 0) continue;
+    const ox = b.x - px, oz = b.z - pz, along = ox * backX + oz * backZ;
+    if (along < 0 || along >= clearLength) continue;
+    const perp2 = Math.max(0, ox * ox + oz * oz - along * along);
+    const rise = cueY + along * slope - BALL_R;
+    const reach2 = cueRadius * cueRadius - rise * rise - perp2;
+    if (reach2 <= 0) continue;
+    const hit = along - Math.sqrt(reach2);
+    if (hit < clearLength) clearLength = Math.max(0, hit - 0.012);
+  }
+  cueMesh.scale.z = clearLength / fullLength;
+  if (clearLength < 0.08) cueMesh.visible = false;
 }
 function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now; tAll += dt;
@@ -2437,7 +2570,7 @@ mainMenu();
 requestAnimationFrame(frame);
 // The menu renders right away; the animated splash plays every time the file loads,
 // kicked off by the page's load event once everything is ready.
-$("splashSound").textContent = `🔊 Sound: ${SAVE.sound ? "On" : "Off"}`;
+$("splashSound").textContent = `${SAVE.sound ? "🔊" : "🔇"} Sound: ${SAVE.sound ? "On" : "Off"}`;
 const startIntro = () => splashStart();
 if (document.readyState === "complete") startIntro();
 else addEventListener("load", startIntro, { once: true });

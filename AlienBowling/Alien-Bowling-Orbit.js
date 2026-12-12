@@ -36,6 +36,7 @@ function createOrbitBowling(canvas){
   const box=(parent,color,x,y,z,w,h,d,lit)=>piece(parent,unit,color,x,y,z,w,h,d,lit);
   const oval=(parent,color,x,y,z,w,h,d,lit)=>piece(parent,round,color,x,y,z,w,h,d,lit);
   const rimLights=[];
+  const laneAccents=[];
   scene.add(new THREE.HemisphereLight(0xc5dbed,0x5a4a43,.83));
   const key=new THREE.DirectionalLight(0xffe2ba,.98);
   key.position.set(-3,7,4);
@@ -129,22 +130,17 @@ function createOrbitBowling(canvas){
   const aimArrow=new THREE.ConeGeometry(.054,.13,3);
   aimArrow.rotateX(-Math.PI/2);
   const signArt=makeTexture(640,192,c=>{
-    const glow=c.createLinearGradient(0,0,640,192);
-    glow.addColorStop(0,"#203442");glow.addColorStop(1,"#101824");
+    const glow=c.createLinearGradient(0,0,640,192);glow.addColorStop(0,"#203c4a");glow.addColorStop(.5,"#182538");glow.addColorStop(1,"#111827");
     c.fillStyle=glow;c.fillRect(0,0,640,192);
-    c.strokeStyle="#80b5af";c.lineWidth=3;c.strokeRect(8,8,624,176);
-    c.font="800 72px system-ui";
-    // letterSpacing is Chrome-only; draw the letters spaced by hand elsewhere so the sign looks the same
-    if("letterSpacing" in c){
-      c.letterSpacing="4px";c.textAlign="center";c.fillStyle="#e4f5ed";c.fillText("ORBIT LANES",320,116);
-    }else{
-      c.textAlign="left";c.fillStyle="#e4f5ed";
-      const text="ORBIT LANES",spacing=4;
-      const widths=[...text].map(ch=>c.measureText(ch).width);
-      const total=widths.reduce((a,b)=>a+b,0)+spacing*(text.length-1);
-      let x=320-total/2;
-      [...text].forEach((ch,i)=>{c.fillText(ch,x,116);x+=widths[i]+spacing;});
-    }
+    c.fillStyle="#8fe3d333";for(let y=20;y<192;y+=8)c.fillRect(0,y,640,1);
+    c.strokeStyle="#a7efd9";c.lineWidth=3;c.strokeRect(8,8,624,176);c.strokeStyle="#a7efd944";c.lineWidth=1;c.strokeRect(15,15,610,162);
+    c.save();c.translate(92,96);c.strokeStyle="#a7efd9";c.lineWidth=5;c.beginPath();c.arc(0,0,43,0,Math.PI*2);c.stroke();
+    c.save();c.rotate(-.38);c.strokeStyle="#ffd18c";c.lineWidth=4;c.beginPath();c.ellipse(0,0,58,20,0,0,Math.PI*2);c.stroke();c.restore();
+    c.fillStyle="#f2ffdc";c.shadowColor="#a7efd9";c.shadowBlur=16;c.beginPath();c.arc(0,0,13,0,Math.PI*2);c.fill();c.restore();
+    c.textAlign="left";c.textBaseline="middle";c.font="800 24px system-ui";c.fillStyle="#a7efd9";c.fillText("ALIEN ARCADE",166,65);
+    c.font="950 58px system-ui";c.fillStyle="#f2f3dd";c.shadowColor="#a7efd9";c.shadowBlur=10;c.fillText("ORBIT LANES",164,125);c.shadowBlur=0;
+    c.fillStyle="#ffd18c";c.fillRect(166,158,274,4);
+    c.fillStyle="#e8f8ef";c.font="700 16px system-ui";c.fillText("TEN ALIENS · ONE PERFECT SHOT",452,161,168);
   });
   box(scene,0x252831,0,-.34,-8,18,.4,24);
   for(let i=-2;i<=2;i++){
@@ -159,6 +155,8 @@ function createOrbitBowling(canvas){
         const rimMat=new THREE.MeshBasicMaterial({color:0x94e8d4});
         const rim=box(scene,0x94e8d4,x+side*1.45,.071,-8.4,.03,.016,17.9,true);
         rim.material=rimMat;rimLights.push(rim);
+        const trace=box(scene,0x94e8d4,x+side*.91,.013,-7.43,.012,.008,19.5,true);
+        trace.material=new THREE.MeshBasicMaterial({color:0x94e8d4,transparent:true,opacity:.22});laneAccents.push(trace);
       }
     }
     box(scene,0x181f28,x,.78,-18.15,2.83,1.67,.27);
@@ -267,6 +265,7 @@ function createOrbitBowling(canvas){
     inlay.color.setHex(onIce?0x17364d:0xd8bc91);
     for(const mark of alignmentMarks)mark.scale.setScalar(onIce?1.24:1);
     deckMaterial.needsUpdate=true;
+    for(const trace of laneAccents){trace.material.color.setHex(theme.trim);trace.material.opacity=theme.style==="ice"?.32:.2;}
     key.color.setHex(theme.key);
     fill.color.setHex(theme.trim);
     scene.background.setHex(theme.shell);
@@ -280,39 +279,49 @@ function createOrbitBowling(canvas){
   const screen=new THREE.Mesh(new THREE.PlaneGeometry(screenWidth,screenHeight),screenMaterial);
   screen.position.set(0,2.66,-18.59);
   screenGroup.add(screen);
-  const pinMapCanvas=document.createElement("canvas");
-  pinMapCanvas.width=336;pinMapCanvas.height=230;
-  const pinMapInk=pinMapCanvas.getContext("2d");
-  const pinMapTexture=new THREE.CanvasTexture(pinMapCanvas);
-  pinMapTexture.encoding=THREE.sRGBEncoding;
-  const pinMonitorMaterial=new THREE.MeshBasicMaterial({map:pinMapTexture,toneMapped:false});
+  const monitorCanvases=Array.from({length:2},()=>{const canvas=document.createElement("canvas");canvas.width=336;canvas.height=230;return canvas;});
+  const monitorInks=monitorCanvases.map(canvas=>canvas.getContext("2d"));
+  const monitorTextures=monitorCanvases.map(canvas=>{const texture=new THREE.CanvasTexture(canvas);texture.encoding=THREE.sRGBEncoding;return texture;});
+  const monitorMaterials=monitorTextures.map(map=>new THREE.MeshBasicMaterial({map,toneMapped:false}));
   const pinMonitorShape=new THREE.PlaneGeometry(2.18,1.49);
-  for(const side of [-1,1]){
+  for(const [index,side] of [-1,1].entries()){
     box(scene,0x101519,side*4.04,2.61,-18.59,2.30,1.60,.13);
-    const monitor=new THREE.Mesh(pinMonitorShape,pinMonitorMaterial);
+    const monitor=new THREE.Mesh(pinMonitorShape,monitorMaterials[index]);
     monitor.position.set(side*4.04,2.61,-18.51);
     scene.add(monitor);
   }
-  let currentRack=-1;
-  function updatePinMonitors(pins){
+  let currentRack="",currentMonitorInfo="";
+  function updatePinMonitors(pins,frameNumber,scoreNow,shot,world){
     let mask=0;
     for(const pin of pins)if(!pin.down)mask|=1<<pin.index;
-    if(mask===currentRack)return;
-    currentRack=mask;
-    const ink=pinMapInk;
-    ink.fillStyle="#111b27";ink.fillRect(0,0,336,230);
-    ink.fillStyle="#d2efe8";ink.font="800 24px system-ui";
-    ink.textAlign="center";ink.textBaseline="middle";ink.fillText("PINS LEFT",168,24);
-    for(let row=0;row<4;row++)for(let column=0;column<=row;column++){
-      const index=row*(row+1)/2+column;
-      const x=168+(column-row/2)*62,y=192-row*44;
-      const up=Boolean(mask&(1<<index));
-      ink.fillStyle=up?"#b2f0d7":"#273644";
-      ink.beginPath();ink.arc(x,y,18,0,Math.PI*2);ink.fill();
-      ink.fillStyle=up?"#162934":"#8192a1";ink.font="800 19px system-ui";
-      ink.fillText(String(index+1),x,y+.5);
+    const rackKey=`${mask}|${world.name}`;
+    if(rackKey!==currentRack){
+      currentRack=rackKey;const ink=monitorInks[0],accent=themes[world.name]?.trim||0xa7efd9;
+      ink.fillStyle="#101923";ink.fillRect(0,0,336,230);
+      ink.fillStyle="#1d2d38";ink.fillRect(0,0,336,45);ink.fillStyle="#"+accent.toString(16).padStart(6,"0");ink.fillRect(0,43,336,3);
+      ink.textAlign="left";ink.textBaseline="middle";ink.font="800 20px system-ui";ink.fillStyle="#ecf7f2";ink.fillText("PIN DECK",18,23);
+      const standing=pins.filter(pin=>!pin.down).length;ink.textAlign="right";ink.font="800 18px system-ui";ink.fillStyle="#"+accent.toString(16).padStart(6,"0");ink.fillText(`${standing} / 10 UP`,318,23);
+      for(let row=0;row<4;row++)for(let column=0;column<=row;column++){
+        const index=row*(row+1)/2+column,x=168+(column-row/2)*62,y=197-row*42,up=Boolean(mask&(1<<index));
+        ink.save();ink.shadowColor=up?"#"+accent.toString(16).padStart(6,"0"):"transparent";ink.shadowBlur=up?10:0;
+        ink.fillStyle=up?"#"+accent.toString(16).padStart(6,"0"):"#273744";ink.beginPath();ink.arc(x,y,17,0,Math.PI*2);ink.fill();ink.restore();
+        ink.fillStyle=up?"#11202a":"#8998a2";ink.font="800 16px system-ui";ink.textAlign="center";ink.fillText(String(index+1),x,y+.5);
+      }
+      monitorTextures[0].needsUpdate=true;
     }
-    pinMapTexture.needsUpdate=true;
+    const info=`${frameNumber}|${scoreNow}|${shot}|${world.name}`;
+    if(info===currentMonitorInfo)return;currentMonitorInfo=info;
+    const ink=monitorInks[1],accent=themes[world.name]?.trim||0xa7efd9;
+    ink.fillStyle="#101923";ink.fillRect(0,0,336,230);ink.fillStyle="#1d2d38";ink.fillRect(0,0,336,45);
+    ink.fillStyle="#"+accent.toString(16).padStart(6,"0");ink.fillRect(0,43,336,3);
+    ink.textAlign="left";ink.textBaseline="middle";ink.font="800 18px system-ui";ink.fillStyle="#aebfca";ink.fillText("LIVE FRAME",18,23);
+    ink.textAlign="right";ink.fillStyle="#"+accent.toString(16).padStart(6,"0");ink.font="900 20px system-ui";ink.fillText(`${String(frameNumber).padStart(2,"0")} / 10`,318,23);
+    ink.textAlign="center";ink.font="700 15px system-ui";ink.fillStyle="#9eafbd";ink.fillText("MATCH SCORE",168,83);
+    ink.font="950 66px system-ui";ink.fillStyle="#f1f6e7";ink.shadowColor="#"+accent.toString(16).padStart(6,"0");ink.shadowBlur=12;ink.fillText(String(scoreNow),168,147);ink.shadowBlur=0;
+    ink.fillStyle="#344751";ink.beginPath();ink.roundRect(18,190,300,20,10);ink.fill();
+    ink.fillStyle="#"+accent.toString(16).padStart(6,"0");ink.beginPath();ink.roundRect(18,190,300*Math.min(1,scoreNow/150),20,10);ink.fill();
+    ink.font="800 15px system-ui";ink.fillStyle="#edf5f2";ink.textAlign="center";ink.fillText(shot,168,220);
+    monitorTextures[1].needsUpdate=true;
   }
   const pinFeed=new THREE.WebGLRenderTarget(768,310);
   pinFeed.texture.encoding=renderer.outputEncoding;
@@ -432,9 +441,10 @@ function createOrbitBowling(canvas){
   }
 
   const pinModels=new Map();
+  const shellMaterials=new Map();
   const pinspec={
     blip:[0x68d792,1,.91,1],runner:[0xe6be50,2,.65,.91],goo:[0xba88df,2,.90,1.08],
-    jelly:[0x75bddf,2,.85,1.04],chonk:[0xef9156,3,1.16,1.07],mother:[0xe77a9b,5,1.13,1.23],
+    jelly:[0x75bddf,2,.85,1.04],chonk:[0xef9156,3,1.16,1.07],mother:[0xe77a9b,7,1.13,1.23],
   };
   function pinModel(id){
     const [color,eyes,width,high]=pinspec[id]||pinspec.blip;
@@ -442,7 +452,8 @@ function createOrbitBowling(canvas){
     const body=new THREE.Group();group.add(body);
     body.scale.y=1.13;
     const belly=oval(body,color,0,.235*high,0,.157*width,.227*high,.145*width);
-    belly.material=material(color);
+    if(!shellMaterials.has(id))shellMaterials.set(id,new THREE.MeshStandardMaterial({color,roughness:.34,metalness:.035,emissive:color,emissiveIntensity:.045}));
+    belly.material=shellMaterials.get(id);
     const eye=(x,y,z,size)=>{
       oval(body,0xfff5de,x,y,z,size,size,size*.64);
       oval(body,0x202339,x+.005,y,z+size*.49,size*.57,size*.58,size*.31);
@@ -455,13 +466,26 @@ function createOrbitBowling(canvas){
         else oval(body,0xf6dd87,side*.093,.523*high,0,.025,.025,.025,true);
       }
     }
+    if(id==="blip")for(const side of [-1,1]){
+      const stem=piece(body,capsule,color,side*.052,.485,0,.011,.115,.011);stem.rotation.z=side*-.18;
+      oval(body,0xfff0a4,side*.073,.548,0,.026,.029,.026,true);
+    }
     if(id!=="runner"){
-      for(let i=0;i<eyes;i++){
+      if(id==="mother"){
+        // Match Mother Blob's seven-eye layout from Alien Defense Stage 1.
+        const layout=[[0,.35,.24],[-.5,.2,.16],[.5,.2,.16],[-.3,.7,.12],[.3,.7,.12],[-.62,-.22,.1],[.62,-.22,.1]];
+        for(const [x,y,r] of layout)eye(x*.2,.265+y*.3,.143-Math.abs(x*.2)*.12,r*.22);
+      }else for(let i=0;i<eyes;i++){
         const x=(i-(eyes-1)/2)*(eyes>3?.053:.075);
         eye(x,.284*high+(eyes>3?Math.cos(i*2)*.041:0),.136*width-Math.abs(x)*.26,eyes===1?.071:.037);
       }
     }
     oval(body,0x402e40,0,.192*high,.139*width,.041,.019,.018);
+    // A tiny lower lip and cheek freckles give the cast readable expressions at rack distance.
+    oval(body,id==="mother"?0x982f53:0xf3a2ad,0,.174*high,.155*width,.016,.007,.006,true);
+    if(id==="goo"||id==="jelly"||id==="chonk")for(const side of [-1,1]){
+      oval(body,id==="goo"?0xffd0ee:id==="jelly"?0xc0f4ff:0xffc18e,side*.087*width,.205*high,.109*width,.014,.009,.006,true);
+    }
     if(id==="jelly"){
       for(let i=-2;i<=2;i++)oval(body,0x65aace,i*.048,.068,.022,.022,.102,.027).rotation.z=i*.15;
     }else{
@@ -474,6 +498,13 @@ function createOrbitBowling(canvas){
   const rollingBall=new THREE.Mesh(round,ballMat);
   rollingBall.scale.setScalar(.185);scene.add(rollingBall);
   const ballShade=makeShadow();
+  // A short, soft trail makes the shot direction readable against every lane surface.
+  const trailGeo=new THREE.SphereGeometry(.055,8,6), trailSparks=[], trailPoints=[];
+  for(let i=0;i<9;i++){
+    const material=new THREE.MeshBasicMaterial({color:0x9ae8fa,transparent:true,opacity:.3*(1-i/10)});
+    const spark=new THREE.Mesh(trailGeo,material);spark.visible=false;scene.add(spark);trailSparks.push(spark);
+  }
+  let lastTrailPoint=null;
   const ballMap=makeTexture(256,128,c=>{
     const image=c.createImageData(256,128);
     for(let y=0;y<128;y++)for(let x=0;x<256;x++){
@@ -516,7 +547,7 @@ function createOrbitBowling(canvas){
     renderer.setSize(w,h);
     camera.aspect=w/h;camera.updateProjectionMatrix();
   }
-  function draw({pins,ball,position,aim,live,reaction,shotResult,time,kind,events,world,guide,drift,gravityX,dialogue}){
+  function draw({pins,ball,position,aim,live,reaction,shotResult,time,kind,events,world,guide,drift,gravityX,dialogue,frameNumber,scoreNow,shot}){
     if(contextLost)throw new Error("WebGL context lost");
     for(const [pin,model] of pinModels)if(!pins.includes(pin)){
       scene.remove(model.group,model.shadow);pinModels.delete(pin);
@@ -539,7 +570,18 @@ function createOrbitBowling(canvas){
       ballShade.scale.set(.61,1,.52);
     }
     applyTheme(world);
-    updatePinMonitors(pins);
+    if(ball&&!ball.gutter){
+      if(!lastTrailPoint||Math.hypot(ball.x-lastTrailPoint.x,ball.y-lastTrailPoint.y)>.12){
+        trailPoints.unshift({x:ball.x,y:ball.y});trailPoints.length=Math.min(trailPoints.length,9);lastTrailPoint=trailPoints[0];
+      }
+    }else{trailPoints.length=0;lastTrailPoint=null;}
+    for(let i=0;i<trailPoints.length;i++){
+      const spark=trailSparks[i];spark.visible=true;spark.position.set(trailPoints[i].x,.052,-trailPoints[i].y);
+      spark.material.color.set(world.trim);spark.material.opacity=.3*(1-i/9);
+      const size=.9-i*.065;spark.scale.setScalar(size);
+    }
+    for(let i=trailPoints.length;i<9;i++)trailSparks[i].visible=false;
+    updatePinMonitors(pins,frameNumber,scoreNow,shot,world);
     const rails=kind==="rails";
     for(let i=0;i<rimLights.length;i++){
       rimLights[i].material.color.set(world.trim);
@@ -594,7 +636,7 @@ function createOrbitBowling(canvas){
         const hidden=[];
         screenGroup.visible=false;
         if(closeUp){
-          if(rollingBall.visible)hidden.push(rollingBall,ballShade);
+          if(rollingBall.visible)hidden.push(rollingBall,ballShade,...trailSparks);
           // Fallen pins stay in the lane view. The TV frames the aliens still in play.
           for(const [pin,model] of pinModels)if(pin.down)hidden.push(model.group,model.shadow);
           for(const object of hidden)object.visible=false;

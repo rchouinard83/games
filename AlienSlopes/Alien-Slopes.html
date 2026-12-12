@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="game-version" content="v1.0.0">
+<meta name="game-version" content="v1.0.2">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#0a1226">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -12,17 +12,17 @@
 <link rel="apple-touch-icon" href="../AlienGameLauncher/icons/apple-touch-icon.png">
 <title>Alien Slopes</title>
 <style>
-  :root { --bg: #0a1226; --panel: #121c3a; --line: #2f4274; --ink: #eef4ff; --dim: #9fb0d6; --good: #5dff9b; --bad: #ff5d7a; --accent: #7fe8ff; --gold: #ffd25d; --pink: #ff8bd0; }
+  :root { --bg: #07111f; --panel: #101c35; --line: #405987; --ink: #f4f8ff; --dim: #aabbd8; --good: #74ffc0; --bad: #ff6d91; --accent: #82efff; --gold: #ffe08a; --pink: #ff9cdb; }
   * { margin: 0; padding: 0; box-sizing: border-box; }
   html, body { height: 100%; background: var(--bg); color: var(--ink); overflow: hidden; overscroll-behavior: none;
     font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
   #app { height: 100%; height: 100dvh; display: flex; flex-direction: column; padding: calc(4px + env(safe-area-inset-top)) calc(4px + env(safe-area-inset-right)) calc(4px + env(safe-area-inset-bottom)) calc(4px + env(safe-area-inset-left)); gap: 4px; }
   #hud { display: flex; gap: 5px; align-items: stretch; width: 100%; max-width: 760px; margin: 0 auto; }
-  .chip { background: rgba(18,28,60,0.92); border: 1px solid var(--line); border-radius: 11px; padding: 3px 8px 4px; font-weight: 800; font-size: 14px; line-height: 1.15; white-space: nowrap; }
+  .chip { background: linear-gradient(155deg, rgba(24,43,74,.96), rgba(9,20,42,.94)); border: 1px solid #58739d; border-radius: 11px; padding: 3px 8px 4px; font-weight: 800; font-size: 14px; line-height: 1.15; white-space: nowrap; box-shadow: 0 4px 14px #02081755, inset 0 1px #ffffff10; backdrop-filter: blur(8px); }
   .chip small { display: block; font-size: 9px; letter-spacing: 0.09em; text-transform: uppercase; color: var(--dim); font-weight: 700; }
   #hHearts { color: var(--bad); letter-spacing: -1px; } #hHearts i { color: #2c3a64; font-style: normal; } #hGates { color: var(--accent); }
   .spacer { flex: 1; }
-  .hudBtn { background: rgba(18,28,60,0.92); color: var(--ink); border: 1px solid var(--line); border-radius: 11px; font: inherit; font-weight: 900; font-size: 15px; padding: 0 10px; min-width: 40px; }
+  .hudBtn { background: linear-gradient(155deg, #1d355a, #101d39); color: var(--ink); border: 1px solid #58739d; border-radius: 11px; font: inherit; font-weight: 900; font-size: 15px; padding: 0 10px; min-width: 40px; box-shadow: 0 4px 14px #02081755, inset 0 1px #ffffff14; }
   @media (max-width: 420px) { #scoreChip { display: none; } .chip { padding: 3px 6px 4px; } .hudBtn { padding: 0 8px; min-width: 36px; } }
   #stage { flex: 1; min-height: 0; width: 100%; position: relative; border-radius: 10px; overflow: hidden; }
   #cv { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
@@ -32,13 +32,15 @@
     padding: 12px;
     padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right))
       max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
-    background: rgba(5, 5, 16, .78);
+    background: radial-gradient(ellipse at 50% 12%, rgba(42,77,113,.58), rgba(4,10,23,.9) 72%);
+    backdrop-filter: blur(7px);
   }
   #overlay.hidden { display: none; }
   #box {
     width: min(100%, 430px); max-height: 100%; overflow: auto; overscroll-behavior: contain;
-    touch-action: pan-y; padding: 16px; border: 1px solid #33336e; border-radius: 18px;
-    background: #141436; color: #eef0ff; text-align: center; box-shadow: 0 0 40px #7070ca26;
+    touch-action: pan-y; padding: 16px; border: 1px solid #5575a5; border-radius: 20px;
+    background: linear-gradient(155deg, #1b2b4a 0%, #111d36 48%, #0c172e 100%); color: #f1f6ff; text-align: center;
+    box-shadow: 0 24px 80px #020817b3, 0 0 38px #64d9ff1c, inset 0 1px #ffffff16;
   }
   #box h1 {
     margin: 8px 0 5px; font-size: clamp(32px, 9vw, 46px); letter-spacing: -.04em; line-height: 1.04;
@@ -51,11 +53,14 @@
   #titleArt { width: 100%; height: 145px; display: block; border-radius: 12px; }
   .big {
     display: block; width: 100%; min-height: 48px; margin: 8px 0; padding: 10px 11px;
-    border: 1px solid #33336e; border-radius: 12px; background: #22225a; color: #eef0ff;
-    font: 800 16px/1.2 system-ui, sans-serif; text-align: center; text-decoration: none;
+    border: 1px solid #4c6791; border-radius: 13px; background: linear-gradient(155deg, #263c61, #192b4b); color: #f1f6ff;
+    font: 800 16px/1.2 system-ui, sans-serif; text-align: center; text-decoration: none; box-shadow: inset 0 1px #ffffff12, 0 4px 10px #0208172e;
+    transition: transform .14s ease, filter .14s ease, border-color .14s ease;
   }
+  .big:hover:not(:disabled), .hudBtn:hover { filter: brightness(1.14); border-color: #8bbce0; }
+  .big:active:not(:disabled), .hudBtn:active { transform: translateY(1px) scale(.99); }
   a.big { display: grid; place-items: center; }
-  .big.main { background: #1d4a3a; border-color: #2f7a5c; color: #82f7b2; }
+  .big.main { background: linear-gradient(115deg, #12664f, #16788b 58%, #225b86); border-color: #5ce8c0; color: #f4fffb; box-shadow: inset 0 1px #ffffff36, 0 0 22px #36e3c52b, 0 6px 14px #02081755; }
   #box :is(button, a):focus-visible { outline: 2px solid #a7f5e5; outline-offset: 2px; }
   .menuList { display: grid; gap: 8px; margin: 8px 0; }
   .menuList .big { margin: 0; }
@@ -104,7 +109,7 @@
     #box h2 { font-size: clamp(23px, 6vw, 26px); }
     #box p { font-size: 14px; }
     #titleArt { height: clamp(100px, 19vh, 122px); }
-    .big.main { min-height: 52px; background: #21744f; border-color: #429e70; color: #f3fff7; }
+    .big.main { min-height: 52px; background: linear-gradient(115deg, #16845c, #168da1 58%, #286db0); border-color: #7bffd5; color: #f3fff7; }
     .charBtn canvas { width: min(100%, 62px); margin: 0 auto; }
     #box:has(> .menuList) { display: flex; flex-direction: column; }
     #box:has(> .menuList) > :not(.menuList) { flex: 0 0 auto; }
@@ -513,7 +518,15 @@ function hits(ch, top) {
     each(objs, p.y - 30, p.y + 30, o => { if (hit || o.gone) return; const dx = p.x - o.x, dy = p.y - o.y, dd = Math.hypot(dx, dy);
       if (dd < o.r + PR && p.z < o.clear) {
         if (o.smash && ch.smash) { o.gone = true; score += SCORE.smash; p.s *= 0.85; say(o.x, o.y - 26, "SMASH!", "#ff8f5d"); puff(o.x, o.y, o.kind === "snowman" ? "#ffffff" : "#3f8a5a", 18); boomSound(0.12); hud(); }
-        else { hit = o; const k = (o.r + PR - dd + 1) / (dd || 1); p.x += dx * k; p.y += Math.max(0, dy * k); } } });
+        else {
+          hit = o;
+          // Separate the rider from the obstacle along the full contact normal.
+          // A zero-distance overlap gets a stable fallback so it cannot remain embedded.
+          const nx = dd > 0.001 ? dx / dd : Math.sin(p.d);
+          const ny = dd > 0.001 ? dy / dd : -Math.cos(p.d);
+          const push = o.r + PR + 1;
+          p.x = o.x + nx * push; p.y = o.y + ny * push;
+        } } });
     if (hit) crash({ pine: S.twist === "craters" ? "Crystal!" : S.twist === "ice" ? "Icicle!" : S.twist === "lava" ? "Ouch!" : "Tree!", sapling: "Bonk!", rock: "Rock!", snowman: "Snowman!", ufo: "Saucer!" }[hit.kind]);
     if (p.tumble <= 0) each(sleds, p.y - 30, p.y + 30, q => { if (p.tumble > 0) return; if (Math.hypot(p.x - q.x, p.y - q.y) < q.r + PR && p.z < 18) { p.x += Math.sign(p.x - q.x || 1) * 6; crash("Sled!"); } });
     if (grounded && p.tumble <= 0) each(lavas, p.y - 80, p.y + 80, lv => { if (p.tumble > 0) return;
@@ -530,9 +543,17 @@ function hits(ch, top) {
     if (onM && p.mogul !== onM && p.z <= 0) { launch(125); p.s *= 0.97; } p.mogul = onM;
   }
   const mag = ch.magnet || 0;
-  each(crystals, p.y - 110, p.y + 110, c => { if (c.got) return; const dx = p.x - c.x, dy = p.y - c.y, dd = Math.hypot(dx, dy);
-    if (mag && dd < mag) { const pull = Math.min(dd, 420 / 60); c.x += dx / (dd || 1) * pull; c.y += dy / (dd || 1) * pull; }
-    if (dd < 16 && p.z < 44) { c.got = true; crystalsGot++; score += SCORE.crystal; sparks(c.x, c.y, "#ffd25d", 5); tone(1400 + (crystalsGot % 5) * 120, 0.06, "sine", 0.045); hud(); } });
+  // Snapshot this y window before pulling: moving a crystal changes its sort key.
+  // Re-sort after the batch so the binary-search range helper stays correct next frame.
+  const nearbyCrystals = crystals.slice(lower(crystals, p.y - 110), lower(crystals, p.y + 110.000001));
+  let crystalsMoved = false;
+  for (const c of nearbyCrystals) {
+    if (c.got) continue;
+    const dx = p.x - c.x, dy = p.y - c.y, dd = Math.hypot(dx, dy);
+    if (mag && dd < mag) { const pull = Math.min(dd, 420 / 60); c.x += dx / (dd || 1) * pull; c.y += dy / (dd || 1) * pull; crystalsMoved = true; }
+    if (dd < 16 && p.z < 44) { c.got = true; crystalsGot++; score += SCORE.crystal; sparks(c.x, c.y, "#ffd25d", 5); tone(1400 + (crystalsGot % 5) * 120, 0.06, "sine", 0.045); hud(); }
+  }
+  if (crystalsMoved) crystals.sort(byY);
 }
 function puff(x, y, col, n) { for (let k = 0; k < n; k++) { const a = Math.random() * TAU, v = 30 + Math.random() * 110; fx.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v * 0.6 - 50, life: 0.6, max: 0.6, col, r: 2 + Math.random() * 3 }); } }
 function sparks(x, y, col, n) { for (let k = 0; k < n; k++) { const a = Math.random() * TAU, v = 40 + Math.random() * 90; fx.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 40, life: 0.4, max: 0.4, col, r: 1.5 + Math.random() * 1.5 }); } }
@@ -656,9 +677,19 @@ function drawSled(c, q, tt, emit = true) {
   if (emit && Math.random() < 0.4) fx.push({ x: q.x - dir * 14, y: q.y, vx: -dir * 40, vy: -20, life: 0.35, max: 0.35, col: "#ffffff", r: 2 });
 }
 function drawPole(c, x, y, col, dir) {
-  c.strokeStyle = "#1c2440"; c.lineWidth = 2.2; c.beginPath(); c.moveTo(x, y); c.lineTo(x, y - 32); c.stroke();
-  c.fillStyle = col; c.beginPath(); c.moveTo(x, y - 32); c.lineTo(x + dir * 15, y - 27 + Math.sin(tAll * 6 + x) * 1.5); c.lineTo(x, y - 21); c.fill();
-  c.fillStyle = "rgba(20,30,70,0.2)"; c.beginPath(); c.ellipse(x, y, 4, 1.6, 0, 0, TAU); c.fill();
+  const wave = Math.sin(tAll * 6 + x) * 1.5;
+  c.save();
+  c.fillStyle = "rgba(20,30,70,0.22)"; c.beginPath(); c.ellipse(x, y, 5, 2, 0, 0, TAU); c.fill();
+  const metal = c.createLinearGradient(x - 2, 0, x + 2, 0); metal.addColorStop(0, "#263451"); metal.addColorStop(0.48, "#f0f6ff"); metal.addColorStop(1, "#536783");
+  c.fillStyle = metal; rrect(c, x - 1.8, y - 33, 3.6, 33, 1.8); c.fill();
+  c.fillStyle = "#d9eaff"; c.beginPath(); c.arc(x, y - 33, 2.4, 0, TAU); c.fill();
+  c.shadowColor = col; c.shadowBlur = 7;
+  const flag = c.createLinearGradient(x, y - 31, x + dir * 17, y - 21); flag.addColorStop(0, CHARS.shade(col, 0.28)); flag.addColorStop(1, col);
+  c.fillStyle = flag; c.beginPath(); c.moveTo(x, y - 31); c.lineTo(x + dir * 9, y - 30 + wave * 0.35);
+  c.quadraticCurveTo(x + dir * 17, y - 30 + wave, x + dir * 19, y - 26 + wave * 0.5);
+  c.lineTo(x + dir * 10, y - 23 + wave * 0.25); c.lineTo(x, y - 21); c.closePath(); c.fill();
+  c.shadowBlur = 0; c.strokeStyle = "rgba(255,255,255,0.65)"; c.lineWidth = 0.8; c.beginPath(); c.moveTo(x + dir, y - 30); c.lineTo(x + dir * 11, y - 27 + wave * 0.3); c.stroke();
+  c.restore();
 }
 function drawBanner(c, y, text, w = 92) {
   for (const sx of [-1, 1]) { c.fillStyle = "#1c2440"; c.fillRect(sx * w - 2, y - 52, 4, 52); }
@@ -667,6 +698,47 @@ function drawBanner(c, y, text, w = 92) {
   c.fillStyle = S.color; rrect(c, -40, y - 58, 80, 26, 6); c.fill(); c.fillStyle = "#0a1226"; c.font = "900 15px system-ui"; c.textAlign = "center"; c.fillText(text, 0, y - 39);
 }
 function hash(a, b) { const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return s - Math.floor(s); }
+function drawSlopeSurface(c, x0, x1, y0, y1) {
+  const left = Math.max(x0, -HALF + 18), right = Math.min(x1, HALF - 18);
+  if (right <= left) return;
+  c.save();
+  // Soft elevation shading at the course edges keeps the playable snow distinct from the forest.
+  let edge = c.createLinearGradient(-HALF, 0, -HALF + 34, 0);
+  edge.addColorStop(0, "rgba(46,62,112,0.16)"); edge.addColorStop(1, "rgba(46,62,112,0)");
+  c.fillStyle = edge; c.fillRect(-HALF, y0, 34, y1 - y0);
+  edge = c.createLinearGradient(HALF, 0, HALF - 34, 0);
+  edge.addColorStop(0, "rgba(46,62,112,0.16)"); edge.addColorStop(1, "rgba(46,62,112,0)");
+  c.fillStyle = edge; c.fillRect(HALF - 34, y0, 34, y1 - y0);
+
+  // A carved, faint racing groove echoes the gate line and makes the safe route easier to read.
+  c.lineCap = "round"; c.beginPath(); let first = true;
+  for (let y = Math.floor(y0 / 18) * 18; y <= y1; y += 18) { const x = lineX(y); first ? c.moveTo(x, y) : c.lineTo(x, y); first = false; }
+  c.globalAlpha = 0.055; c.strokeStyle = S.color; c.lineWidth = 24; c.stroke();
+  c.globalAlpha = 0.2; c.strokeStyle = "#ffffff"; c.lineWidth = 1.4; c.stroke(); c.globalAlpha = 1;
+
+  // Wind-carved snow bands add depth without covering hazards or collectible art.
+  const firstBand = Math.floor(y0 / 185) * 185;
+  for (let row = firstBand; row <= y1; row += 185) {
+    const phase = hash(row / 185, si + 13) * TAU;
+    for (const offset of [-3, 3]) {
+      c.beginPath(); let pen = false;
+      for (let x = left; x <= right + 1; x += 28) {
+        const y = row + Math.sin(x * 0.012 + phase) * 7 + Math.sin(x * 0.027 - phase) * 2.2 + offset;
+        if (pen) c.lineTo(x, y); else { c.moveTo(x, y); pen = true; }
+      }
+      c.strokeStyle = offset < 0 ? "rgba(255,255,255,0.34)" : "rgba(76,100,148,0.11)"; c.lineWidth = 1.4; c.stroke();
+    }
+  }
+
+  // Low-profile reflective markers show the edge at speed and pick up each world's color.
+  for (let y = Math.floor(y0 / 250) * 250; y < y1; y += 250) for (const side of [-1, 1]) {
+    const x = side * (HALF - 9);
+    c.fillStyle = "rgba(24,42,74,0.16)"; rrect(c, x - 2.5, y - 7, 5, 14, 2.5); c.fill();
+    c.globalAlpha = 0.72; c.fillStyle = S.color; rrect(c, x - 1.2, y - 5, 2.4, 10, 1.2); c.fill(); c.globalAlpha = 1;
+    c.fillStyle = "rgba(255,255,255,0.82)"; c.fillRect(x - 1, y - 4, 2, 2);
+  }
+  c.restore();
+}
 function draw(tt) {
   const dpr = Math.min(3, devicePixelRatio || 1);
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.fillStyle = S.snow; ctx.fillRect(0, 0, cssW, cssH);
@@ -677,6 +749,7 @@ function draw(tt) {
   ctx.setTransform(dpr * K, 0, 0, dpr * K, dpr * (cssW / 2 - cx * K), -dpr * camY * K);
   const x0 = cx - vw / 2 - 4, x1 = cx + vw / 2 + 4, y0 = camY - 60, y1 = camY + vh + 70, c = ctx;
   c.fillStyle = snowPat; c.fillRect(x0, y0, x1 - x0, y1 - y0);
+  drawSlopeSurface(c, x0, x1, y0, y1);
   c.fillStyle = S.off; if (x0 < -HALF) c.fillRect(x0, y0, -HALF - x0, y1 - y0); if (x1 > HALF) c.fillRect(HALF, y0, x1 - HALF, y1 - y0);
   c.strokeStyle = S.color; c.globalAlpha = 0.45; c.lineWidth = 2; c.setLineDash([10, 14]); c.beginPath(); c.moveTo(-HALF, y0); c.lineTo(-HALF, y1); c.moveTo(HALF, y0); c.lineTo(HALF, y1); c.stroke(); c.setLineDash([]); c.globalAlpha = 1;
   // ground features
