@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="game-version" content="v1.0.1">
+<meta name="game-version" content="v1.0.2">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#070915">
 <title>Alien Pool</title>
@@ -2445,14 +2445,17 @@ const _axis = new THREE.Vector3(), _q = new THREE.Quaternion();
 function placeCue(t) {
   if (!cueMesh || !game) { if (cueMesh) cueMesh.visible = false; return; }
   const c = cueBall();
-  const visible = c.on && (phase === "aim" || phase === "cpu" || phase === "strike");
+  // Keep the cue in the paused scene when pausing an active aiming/strike phase.
+  // `pausedFrom` lets us render the same frozen cue pose without advancing gameplay.
+  const cuePhase = phase === "paused" ? pausedFrom : phase;
+  const visible = c.on && (cuePhase === "aim" || cuePhase === "cpu" || cuePhase === "strike");
   cueMesh.visible = visible; if (!visible) return;
   let pull = 0.012 + power * 0.26, ang = aim;
-  if (phase === "strike") { const s = strikeAnim, k = Math.min(1, s.t / 0.11); pull = (0.012 + s.pull * 0.26) * (1 - k * k); ang = s.shot.angle; }
-  if (phase === "cpu" && cpu && cpu.pull != null) pull = 0.012 + cpu.pull * 0.26;
+  if (cuePhase === "strike") { const s = strikeAnim, k = Math.min(1, s.t / 0.11); pull = (0.012 + s.pull * 0.26) * (1 - k * k); ang = s.shot.angle; }
+  if (cuePhase === "cpu" && cpu && cpu.pull != null) pull = 0.012 + cpu.pull * 0.26;
   const dx = Math.cos(ang), dz = Math.sin(ang);
-  const sa = phase === "aim" ? spinA * cueMaxTip(cueDef()) : phase === "strike" ? strikeAnim.shot.a : 0;
-  const sb = phase === "aim" ? spinB * cueMaxTip(cueDef()) : phase === "strike" ? strikeAnim.shot.b : 0;
+  const sa = cuePhase === "aim" ? spinA * cueMaxTip(cueDef()) : cuePhase === "strike" ? strikeAnim.shot.a : 0;
+  const sb = cuePhase === "aim" ? spinB * cueMaxTip(cueDef()) : cuePhase === "strike" ? strikeAnim.shot.b : 0;
   const px = c.x - dx * (BALL_R + pull) + -dz * sa * BALL_R, pz = c.z - dz * (BALL_R + pull) + dx * sa * BALL_R;
   const pitchUp = viewMode === "top" ? 0.008 : 0.035;
   cueMesh.position.set(px, BALL_R + sb * BALL_R + (viewMode === "top" ? 0.004 : 0.008), pz);
