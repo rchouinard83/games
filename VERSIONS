@@ -2,7 +2,7 @@
 # the Panther feedback widget. Bump when shipping changes.
 
 AlienBall=v1.0.0
-AlienBowling=v1.0.1
+AlienBowling=v1.0.2
 AlienBreakout=v1.0.0
 AlienCityRun=v1.0.0
 AlienCrossing=v1.0.0
@@ -15,9 +15,9 @@ AlienLockdown=v1.0.2
 AlienMuncher=v1.0.0
 AlienPachinko=v1.0.0
 AlienPipeworks=v1.0.0
-AlienPool=v1.0.2
+AlienPool=v1.0.3
 AlienPop=v1.0.0
-AlienPutt=v1.0.0
+AlienPutt=v1.1.0
 AlienRally=v1.0.0
 AlienRocks=v1.0.0
 AlienSlopes=v1.0.2

@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="game-version" content="v1.0.1">
+<meta name="game-version" content="v1.0.2">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#101229">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -503,7 +503,7 @@ try{
 }catch{}
 const laneRecords=WORLDS.map((_,w)=>LANES.map((_,l)=>validScore(storedLanes[w]?.[l],laneMax(l))));
 let worldIndex=0, laneIndex=0, frames=[], bankBonuses=[], frame=0, pins=[], ball=null, position=0, time=0, rollTime=0;
-let state="menu", resumeState="aim", last=0, carry=0, width=0,height=0,ratio=1, hitMessage="", hitCount=0, downCount=0;
+let state="menu", resumeState="aim", last=0, carry=0, width=0,height=0,ratio=1, hitMessage="", hitCount=0, downCount=0, streakNow=0;
 let audioCtx,gesture=null,hook=0;
 const HOOK_START=7, HOOK_DISTANCE=7.12, MAX_HOOK=.44;
 const hookProgress=y=>clamp((y-HOOK_START)/HOOK_DISTANCE,0,1);
@@ -1102,11 +1102,8 @@ function consecutiveStrikes(){
   return streak;
 }
 function strikeCallout(streak){
-  if(streak===1)return "STRIKE!";
-  if(streak===2)return "DOUBLE!";
-  if(streak===3)return "TURKEY!";
-  if(streak===12)return "PERFECT GAME!";
-  return `${streak}-BAGGER!`;
+  return ({1:"STRIKE!",2:"DOUBLE!",3:"TURKEY!",4:"HAMBONE!",5:"YAHTZEE!",6:"SIX-PACK!",
+    7:"SEVEN-BAGGER!",8:"EIGHT-BAGGER!",9:"NINE-BAGGER!",10:"FRONT TEN!",11:"FRONT ELEVEN!",12:"PERFECT GAME!"})[streak]??`${streak}-BAGGER!`;
 }
 function finishRoll(){
   if(spareLane()){
@@ -1133,6 +1130,7 @@ function finishRoll(){
   const bankStrike=strike&&ball.banked;
   if(bankStrike)bankBonuses[frame]+=BANK_BONUS;
   const streak=strike?consecutiveStrikes():0;
+  streakNow=streak;
   const callout=strike?strikeCallout(streak):"";
   hitMessage=bankStrike?`${streak===1?"BANK STRIKE!":callout} +${BANK_BONUS}`:strike?callout:spare?"SPARE!":downCount?`${downCount} DOWN`:ball.earlyGutter?"GUTTER BALL":"MISS!";
   setStatus(hitMessage);if(strike||spare)playSound(strike?630:500,.27,"sine",820);
@@ -1273,6 +1271,7 @@ function draw(){
       live:phase==="roll"||phase==="settle",reaction:phase==="settle"&&rollTime>=.28,
       shotResult:phase==="settle"?hitMessage:"",time,kind,events:laneEvents(),world:WORLDS[pendingWorld]??world(),guide,
       frameNumber:frame+1,scoreNow,shot,
+      streak:phase==="settle"&&streakNow>1?{count:streakNow,title:strikeCallout(streakNow)}:null,
       dialogue:phase==="settle"?bubbles.filter(b=>b.t<b.life).map(b=>({
         pin:b.pin,text:b.text,name:CHARS.byId(b.pin.id).name,
       })):[],

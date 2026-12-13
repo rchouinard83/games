@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="game-version" content="v1.0.0">
+<meta name="game-version" content="v1.1.0">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#060c1c">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -18,7 +18,15 @@
   .chip small { display: block; font-size: 9.5px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--dim); font-weight: 700; }
   .spacer { flex: 1; }
   .hudBtn { background: rgba(14,26,48,0.9); color: var(--ink); border: 1px solid var(--line); border-radius: 12px; font: inherit; font-weight: 900; font-size: 15px; padding: 0 11px; }
-  #stage { flex: 1; min-height: 0; width: 100%; display: flex; align-items: center; justify-content: center; }
+  #stage { flex: 1; min-height: 0; width: 100%; display: flex; align-items: center; justify-content: center; position: relative; }
+  #cv3 { position: absolute; inset: 0; width: 100%; height: 100%; display: none; border-radius: 16px; touch-action: none; }
+  body.v3 #cv { display: none; } body.v3 #cv3 { display: block; }
+  #camBtns { position: absolute; right: 8px; bottom: 8px; display: none; gap: 6px; z-index: 2; }
+  body.v3 #camBtns { display: flex; }
+  #camBtns button { width: 44px; height: 44px; border-radius: 50%; background: rgba(14,26,48,0.82); color: var(--ink); border: 1px solid var(--line); font: 900 19px system-ui; }
+  #camBtns button.on { border-color: var(--accent); color: var(--accent); }
+  #pow3 { position: absolute; left: 50%; bottom: 66px; transform: translateX(-50%); width: 140px; height: 9px; border-radius: 6px; background: rgba(0,0,0,0.55); display: none; overflow: hidden; z-index: 2; pointer-events: none; }
+  #pow3 i { display: block; height: 100%; width: 0; }
   #cv { display: block; border-radius: 16px; border: 1px solid var(--line); touch-action: none; }
   #bubble { position: fixed; left: 50%; top: calc(60px + env(safe-area-inset-top)); transform: translate(-50%, -8px); max-width: min(92vw, 380px); background: #f0f8ff; color: #0c1a30;
     border-radius: 14px; padding: 8px 12px; font-size: 15px; font-weight: 700; line-height: 1.3; box-shadow: 0 4px 16px rgba(0,0,0,0.45); opacity: 0; transition: opacity .25s, transform .25s; pointer-events: none; z-index: 4; text-align: center; }
@@ -123,14 +131,18 @@
     <div class="chip"><small>Par</small><span id="hPar">2</span></div>
     <div class="chip"><small>Strokes</small><span id="hStrokes">0</span></div>
     <div class="spacer"></div>
+    <button class="hudBtn" id="viewBtn" aria-label="Switch to the 3D view">3D</button>
     <button class="hudBtn" id="helpBtn" aria-label="How to play">?</button>
     <button class="hudBtn" id="retryBtn" aria-label="Restart hole">↻</button>
     <button class="hudBtn" id="menuBtn">Pause</button>
   </div>
-  <div id="stage"><canvas id="cv"></canvas></div>
+  <div id="stage"><canvas id="cv"></canvas><canvas id="cv3"></canvas>
+    <div id="camBtns"><button id="camL" aria-label="Turn the camera left">⟲</button><button id="camO" aria-label="Show the whole hole">👁</button><button id="camR" aria-label="Turn the camera right">⟳</button></div>
+    <div id="pow3"><i></i></div></div>
 </div>
 <div id="bubble"></div>
 <div id="overlay"><div id="box"></div></div>
+<script src="../lib/three.min.js"></script>
 <script>
 "use strict";
 // ============================================================
@@ -154,10 +166,14 @@ const WELL = { r: 105, pull: 720 };                 // gravity wells: reach and 
 const PORTAL_R = 15, MILL = { arm: 36, spin: 1.5 }; // portals; windmill blade length and turn speed (radians/s)
 const MAX_STROKES = 10;
 const RAMP = 420;                                   // ramps up to a raised deck: how hard they push the ball back down
-const JUMP = { min: 230, lift: 0.5, g: 1500 };      // launch pads: slowest speed that jumps, how high, how fast it falls
+const JUMP = { min: 230, hop: 190, per: 0.15, g: 1500, land: 0.6 }; // launch pads: slowest speed that jumps; hop length = hop + per * (speed over min), so any decent putt clears the gap; landing keeps 60% speed
 const ROCK_R = 15;                                  // asteroids
 const MOON = { r: 10, orbit: 24, spin: 1.8 };       // orbiting moons: size, orbit radius, speed
 const SAUCER = { r: 14, range: 60, speed: 1.2 };    // patrol saucers: size, how far each way, speed
+// Earth's classic mini-golf pieces
+const CASTLE = { gap: 28, open: 2.2, shut: 1.3 };   // castle: arch width; the drawbridge stays down (open) / up (shut) this many seconds
+const LOOP = { min: 330, time: 0.55, keep: 0.8 };   // loop-the-loop: speed needed to get round, seconds to go round, speed kept after
+const TOWER_R = 13;                                 // lighthouse
 
 // ============================================================
 //  THE CHARACTERS: Stage 1 "First Contact" aliens from Alien Defense (attacker-design.html)
@@ -270,6 +286,8 @@ const CHARS = (() => {
 //   x  asteroid    a  orbiting moon    z  patrol saucer (slides left and right)    J  launch pad (jumps gaps)
 //   u  raised deck    r  ramp between the deck and the ground    Q  tee on the deck    K  cup on the deck
 //   H  drop hole on the deck: the ball falls through a tube and comes out at X on the ground
+//   Earth classics:  c  castle (go through the arch while the drawbridge is down)    l  loop-the-loop (runs up/down the map)
+//                    L  lighthouse    b  wooden bridge (railed, over water)
 // ============================================================
 const WORLDS = [
   { name: "The Oort Gate", short: "Oort Gate", hazard: "space crack", roll: { drag: 0.42, rolling: 38 },
@@ -351,8 +369,8 @@ const WORLDS = [
         ".........", ".ggggggg.", ".ggCgggg.", ".ggggggg.", ".~~~~~gg.", ".ggggggg.", ".ggggggg.", ".gg~~~~~.",
         ".gggzggg.", ".ggggggg.", ".~~~~~gg.", ".ggggggg.", ".ggggggg.", ".gggggTg.", ".ggggggg.", "........."] },
       { name: "Black Hole Jump", par: 2, tip: "The well <b>bends</b> your run-up to the launch pad.", map: [
-        ".........", ".ggggggg.", ".ggggCgg.", ".ggggggg.", ".ggggggg.", ".........", ".........", ".g@gJggg.",
-        ".ggggggg.", ".ggggggg.", ".ggxgggg.", ".ggggggg.", ".ggggggg.", ".ggggTgg.", ".ggggggg.", "........."] },
+        ".........", ".ggggggg.", ".ggggCgg.", ".ggggggg.", ".ggggggg.", ".........", ".........", ".gggJggg.", // well moved off the pad (2026-12-13): it bent the jump itself
+        ".ggggggg.", ".g@ggggg.", ".ggxgggg.", ".ggggggg.", ".ggggggg.", ".ggggTgg.", ".ggggggg.", "........."] },
       { name: "Slingshot", par: 2, map: [
         ".........", ".....ggg.", ".....gCg.", ".....ggg.", ".....ggg.", ".ggggggg.", ".gg@gggg.", ".ggggggg.",
         ".ggg.....", ".ggg.....", ".ggg.....", ".ggg.....", ".ggg.....", ".gTg.....", ".ggg.....", "........."] },
@@ -371,24 +389,24 @@ const WORLDS = [
       { name: "Downdraft", par: 2, map: [
         ".........", ".ggggggg.", ".ggggggg.", ".gggCggg.", ".vgvvvvv.", ".vvvvvgv.", ".ggggggg.", ".ggggggg.",
         ".gxgggxg.", ".ggggggg.", ".gggxggg.", ".ggggggg.", ".ggggggg.", ".gggTggg.", ".ggggggg.", "........."] },
-      { name: "Belt Hopper", par: 4, map: [
-        ".........", ".ggggggg.", ".gggggCg.", ".ggggggg.", ".gg~~~gg.", ".ggggggg.", ".ggggggg.", ".g~~~ggg.",
-        ".ggggggg.", ".ggggggg.", ".ggg~~~g.", ".ggggggg.", ".ggggggg.", ".gggggTg.", ".ggggggg.", "........."] },
+      { name: "Belt Hopper", par: 4, tip: "Zig-zag through the gaps: <b>left</b>, <b>right</b>, <b>left</b>.", map: [
+        ".........", ".ggggggg.", ".gggggCg.", ".ggggggg.", ".gg~~~...", ".ggggggg.", ".ggggggg.", "...~~~gg.",
+        ".ggggggg.", ".ggggggg.", ".gg~~~...", ".ggggggg.", ".ggggggg.", ".gggggTg.", ".ggggggg.", "........."] },
       { name: "Gravity Jump", par: 2, map: [
         ".........", ".ggggggg.", ".gCggggg.", ".ggggggg.", ".~~~~~~~.", ".~~~~~~~.", ".ggggggg.", ".ggggJgg.",
         ".gggggg@.", ".ggggggg.", ".ggxgggg.", ".ggggggg.", ".ggggggg.", ".ggggTgg.", ".ggggggg.", "........."] },
-      { name: "Hurricane", par: 3, map: [
-        ".........", ".ggggggg.", ".gggggCg.", ".ggggggg.", ".<<<<<<<.", ".gggggxg.", ".ggggggg.", ".>>>>>>>.",
-        ".gggzggg.", ".gggxxgg.", ".<<<<<<<.", ".ggggggg.", ".ggggggg.", ".ggggTgg.", ".ggggggg.", "........."] },
+      { name: "Hurricane", par: 4, tip: "Each wind band pushes you <b>away</b> from the next gap.", map: [
+        ".........", ".ggggggg.", ".gCggggg.", ".ggggggg.", ".ggg.....", ".>>>>>>g.", ".....ggg.", ".<<<<<<<.",
+        ".ggg.....", ".ggggggg.", ".gggzggg.", ".ggggggg.", ".ggggggg.", ".ggggTgg.", ".ggggggg.", "........."] },
       { name: "Moon Orbit", par: 2, map: [
         ".........", ".ggggggg.", ".ggggggg.", ".ggaggag.", ".ggggggg.", ".ggg@ggg.", ".ggggggg.", ".ggCgggg.",
         ".ggagggg.", ".gg...gg.", ".gg...gg.", ".ggggggg.", ".ggggggg.", ".ggggggT.", ".ggggggg.", "........."] },
       { name: "Storm Gates", par: 3, map: [
         ".........", ".ggggggg.", ".gggCggg.", ".ggggggg.", ".~~ggg~~.", ".gggoggg.", ".ggggggg.", ".ggggggg.",
         ".ggg~ggg.", ".ggg~ggg.", ".ggggggg.", ".@ggggg@.", ".ggggggg.", ".gggTggg.", ".ggggggg.", "........."] },
-      { name: "Great Red Spot", par: 4, tip: "Stay <b>left</b> past the saucer, then line up with the <b>wide middle gap</b> before the cup.", map: [
-        ".........", ".ggggggg.", ".gggCgg@.", ".ggggggg.", ".~~ggg~~.", ".ggggg^g.", ".ggggg^g.", ".ggg~~gg.",
-        ".gggggzg.", ".gg~~gg@.", ".ggg>>>>.", ".ggggggg.", ".ggg~~~g.", ".gTggggg.", ".ggggggg.", "........."] },
+      { name: "Great Red Spot", par: 4, tip: "Ride the storm all the way round: <b>right</b>, <b>up</b>, then <b>left</b> into the cup's pocket.", map: [
+        ".........", ".ggg<<<<.", ".ggg<<<<.", ".gCg..^g.", ".ggg..^g.", ".~g~..^g.", "......gg.", "......ag.",
+        "......gg.", "......gg.", ".gggg@gg.", ".g>>>>>g.", ".g>>>>>g.", ".gTggggg.", ".ggggggg.", "........."] },
     ] },
   { name: "Mars, the Red Wall", short: "Mars", hazard: "crystal field", roll: { drag: 0.55, rolling: 55 },
     look: { sky: ["#4a1c14", "#1a0806"], green: ["#a04a32", "#6a2a1a"], wall: "#ff8f5d", hz: "crystal" },
@@ -400,9 +418,9 @@ const WORLDS = [
       { name: "Downhill", par: 3, tip: "The arrows are <b>slopes</b>: the ball rolls that way. All downhill!", map: [
         ".........", ".ggggggg.", ".gTggggg.", ".ggggggg.", ".....vvv.", ".....vvv.", ".....ggg.", ".ggggggg.",
         ".g<<<<<g.", ".ggggggg.", ".vvv.....", ".vvv.....", ".ggg.....", ".ggggggg.", ".ggggggC.", "........."] },
-      { name: "The Bowl", par: 3, map: [
-        ".........", ".ggggggg.", ".gvvvvvg.", ".g>ggg<g.", ".g>gCg<g.", ".g>ggg<g.", ".g^^^^^g.", ".ggggggg.",
-        ".ggggggg.", ".gggxggg.", ".ggggggg.", ".ggggggg.", ".ggggggg.", ".gggTggg.", ".ggggggg.", "........."] },
+      { name: "The Bowl", par: 3, tip: "Up a side lane, then let the bowl <b>roll you in</b>.", map: [
+        ".........", ".ggggggg.", ".gvvvvvg.", ".g>ggg<g.", ".g>gCg<g.", ".g>ggg<g.", ".g.....g.", ".g.....g.",
+        ".ggggggg.", ".ggggggg.", ".gggxggg.", ".ggggggg.", ".ggggggg.", ".ggggTgg.", ".ggggggg.", "........."] },
       { name: "Red Canyon", par: 3, map: [
         ".........", ".ggg.....", ".gCg.....", ".ggg.....", ".ggg.....", ".gggsggg.", ".ggsssgg.", ".....ggg.",
         ".....ggg.", ".....ggg.", ".....ggg.", ".....ggg.", ".....ggg.", ".....gTg.", ".....ggg.", "........."] },
@@ -440,8 +458,8 @@ const WORLDS = [
         ".........", ".ggggggg.", ".ggggggg.", ".g<^^^>g.", ".g<gCg>g.", ".g<vvv>g.", ".gvvvvvg.", ".ggggggg.",
         ".gggxggg.", ".ggggggg.", ".ggggggg.", ".ggggggg.", ".ggggggg.", ".gggTggg.", ".ggggggg.", "........."] },
       { name: "The Red Wall", par: 4, map: [
-        ".........", ".ggggggC.", ".ggggggg.", ".~~~~~gg.", ".ggggggg.", ".ggggggg.", ".gg~~~~~.", ".ggggggg.",
-        ".ggggggg.", ".~~~~~gg.", ".ggggggg.", ".ggggggg.", ".gg~~~~~.", ".ggggggg.", ".gTggggg.", "........."] },
+        ".........", ".ggggggC.", ".ggggggg.", ".~~~~ggg.", ".ggggggg.", ".ggggggg.", ".ggg~~~~.", ".ggggggg.",
+        ".ggggggg.", ".~~~~ggg.", ".ggggggg.", ".ggggggg.", ".ggg~~~~.", ".ggggggg.", ".gTggggg.", "........."] }, // gaps 3 wide (2026-12-13: 2-wide needed pixel-perfect aim)
       { name: "Lava Tube", par: 3, tip: "Drop through the deck, then dodge the crystals.", map: [
         ".........", ".ggggggg.", ".ggggggC.", ".gg~~ggg.", ".ggggggg.", ".gXggggg.", ".ggggggg.", ".........",
         ".uuuuuuu.", ".uuuuuuu.", ".uxuuuxu.", ".uuuHuuu.", ".uuuxuuu.", ".uuuuuuu.", ".uuuQuuu.", "........."] },
@@ -453,48 +471,48 @@ const WORLDS = [
     look: { sky: ["#123a32", "#081a16"], green: ["#4aa860", "#2a7040"], wall: "#c9d6e2", hz: "water" },
     intro: "Home turf: city <b>portals</b>, spinning <b>windmills</b> and ponds.",
     holes: [
-      { name: "Portal Putt", par: 2, tip: "Roll into a <b>portal</b> and pop out of its twin!", map: [
-        ".........", ".ggggggg.", ".ggCgggg.", ".ggggggg.", ".gggggBg.", ".ggggggg.", ".........", ".........",
-        ".........", ".ggggggg.", ".ggggggg.", ".ggAgggg.", ".ggggggg.", ".gggggTg.", ".ggggggg.", "........."] },
+      { name: "Castle Gate", par: 3, tip: "Through the castle arch while the <b>drawbridge is down</b>.", map: [
+        ".........", ".ggggggg.", ".gCggggg.", ".ggggggg.", "......c..", ".....ggg.", ".....ggg.", ".ggggggg.",
+        ".ggggggg.", ".ggg.....", ".ggg.....", ".ggg.....", ".ggg.....", ".gTg.....", ".ggg.....", "........."] },
       { name: "Windmill", par: 3, tip: "Time your putt through the <b>windmill</b>, then turn the corner.", map: [
         ".........", ".ggggg...", ".gCggg...", ".ggggg...", "...ggg...", "..ggggg..", "..ggWgg..", "..ggggg..",
         "...ggg...", "...ggg...", "...ggg...", "...ggg...", "...ggg...", "...gTg...", "...ggg...", "........."] },
       { name: "City Block", par: 3, map: [
         ".........", ".ggggggg.", ".gCggggg.", ".ggggggg.", ".g....gg.", ".g....gg.", ".g....gg.", ".g....gg.",
         ".g....gg.", ".ggggggg.", ".ggggggg.", ".ggggggg.", ".ggggggg.", ".gggTggg.", ".ggggggg.", "........."] },
-      { name: "The Pond", par: 3, tip: "Splash in the <b>pond</b> and it costs a stroke.", map: [
-        ".........", ".ggggggg.", ".ggCgggg.", ".ggggggg.", ".g~~~~gg.", ".g~~~~~g.", ".g~~~~~g.", ".gg~~~gg.",
-        ".ggggggg.", ".ggggggg.", ".ggggggg.", ".ggggggg.", ".ggggggg.", ".ggggTgg.", ".ggggggg.", "........."] },
+      { name: "The Pond", par: 3, tip: "Line up the <b>bridge</b>: the rails keep you dry once you're on it.", map: [
+        ".........", ".ggggggg.", ".ggCgggg.", ".ggggggg.", ".~~~~~b~.", ".~~~~~b~.", ".~~~~~b~.", ".~~~~~b~.",
+        ".ggggggg.", ".ggggggg.", ".ggggggg.", ".ggggggg.", ".ggggggg.", ".gTggggg.", ".ggggggg.", "........."] },
       { name: "Two Portals", par: 3, tip: "Purple is <b>fast</b> but lands by a bumper. Orange is <b>safe</b>: then cross the bridge.", map: [
         ".........", ".gggoggg.", ".gCggBgg.", ".ggggggg.", ".~~~g~~~.", ".~~~g~~~.", ".ggggggg.", ".gEggggg.",
         ".ggggggg.", ".........", ".ggggggg.", ".gAgggDg.", ".ggggggg.", ".gggTggg.", ".ggggggg.", "........."] },
       { name: "Traffic", par: 2, tip: "A <b>saucer</b> patrols in front of the cup. Wait for your gap.", map: [
         ".........", ".ggggggg.", ".gggCggg.", ".gggzggg.", ".ggggggg.", ".gWgggWg.", ".ggggggg.", ".gggzggg.",
         ".ggggggg.", ".gggWggg.", ".ggggggg.", ".ggg.ggg.", ".ggggggg.", ".gggTggg.", ".ggggggg.", "........."] },
-      { name: "Park Path", par: 2, map: [
-        ".........", ".ggggggg.", ".ggggCgg.", ".ggssggg.", ".gosggog.", ".ggggggg.", ".ggggsgg.", ".goggsog.",
-        ".ggxgggg.", ".gssgggg.", ".ggggogg.", ".ggggggg.", ".ggggggg.", ".gTggggg.", ".ggggggg.", "........."] },
+      { name: "Lighthouse Point", par: 3, tip: "Round the <b>lighthouse</b> to the cup.", map: [
+        ".........", ".ggggggg.", ".ggggCgg.", ".ggggggg.", ".ggggggg.", ".ggggLgg.", ".~~~ggg~.", ".~~~ggg~.",
+        ".ggggggg.", ".ggggggg.", ".ggLgggg.", ".ggggggg.", ".ggggggg.", ".gggggTg.", ".ggggggg.", "........."] },
       { name: "Subway", par: 2, tip: "Portal to portal to portal...", map: [
         ".........", ".ggg.ggg.", ".gCg.gDg.", ".ggg.ggg.", ".gEg.ggg.", ".ggg.gBg.", ".ggg.ggg.", ".........",
         ".........", ".ggggggg.", ".ggggggg.", ".gggggAg.", ".ggggggg.", ".gTggggg.", ".ggggggg.", "........."] },
       { name: "Skyscraper", par: 3, tip: "Start on the roof. Drop down the tube to the street.", map: [
         ".........", ".ggggggg.", ".ggCgggg.", ".ggggxgg.", ".~~~~ggg.", ".~~~~gXg.", ".ggggggg.", ".........",
         ".uuuuuuu.", ".uuuuxuu.", ".uHuuuuu.", ".uuuuuuu.", ".uuxuuuu.", ".uuuuuQu.", ".uuuuuuu.", "........."] },
-      { name: "Spin Cycle", par: 2, map: [
-        ".........", "..ggggg..", "..ggCgg..", "..ggggg..", "..ggWgg..", "..ggggg..", "..ggggg..", ".ggggggg.",
-        ".ggggggg.", ".ggggggg.", ".ggg~ggg.", ".ggg~ggg.", ".ggggggg.", ".gggTggg.", ".ggggggg.", "........."] },
+      { name: "Loop-the-Loop", par: 3, tip: "Hit the <b>loop</b> hard, or take the slow sandy way round.", map: [
+        ".........", ".ggggggg.", ".gCggggg.", ".ggggggg.", ".g...ggg.", ".s....l..", ".s...ggg.", ".g...ggg.",
+        ".ggggggg.", ".ggggggg.", ".ggg~ggg.", ".ggg~ggg.", ".ggggggg.", ".ggggTgg.", ".ggggggg.", "........."] },
       { name: "Harbor", par: 2, tip: "Portal across the harbor, then <b>bank off the dock</b>.", map: [
-        ".........", ".ggggggg.", ".gg..gCg.", ".gg..ggg.", ".gBggggg.", ".~~~~~~~.", ".~~~~~~~.", ".~~~~~~~.",
+        ".........", ".ggggggg.", ".Lg..gCg.", ".gg..ggg.", ".gBggggg.", ".~~~~~~~.", ".~~~~~~~.", ".~~~~~~~.",
         ".~~~~~~~.", ".ggggggg.", ".ggggAgg.", ".ggggggg.", ".ggggggg.", ".gTggggg.", ".ggggggg.", "........."] },
       { name: "Main Street", par: 4, map: [
         ".........", ".ggggggC.", ".ggggggg.", ".ggggggg.", ".ggggggg.", ".ggggWgg.", ".....ggg.", ".ggggggg.",
         ".gggWggg.", ".ggg.....", ".ggggggg.", ".ggggggg.", ".....ggg.", ".gTggggg.", ".ggggggg.", "........."] },
-      { name: "Bridges", par: 3, map: [
-        ".........", ".ggggggg.", ".ggCgggg.", ".ggggggg.", ".~g~~~g~.", ".~g~~~g~.", ".ggggggg.", ".gggzggg.",
-        ".~~~g~~~.", ".~~~g~~~.", ".ggggggg.", ".ggggggg.", ".ggggggg.", ".ggggTgg.", ".ggggggg.", "........."] },
-      { name: "Sky Garden", par: 2, map: [
-        ".........", ".ggggggg.", ".gogCgog.", ".ggggggg.", ".g>ggg<g.", ".g>ggg<g.", ".ggggggg.", ".sss.g^g.",
-        ".sss.g^g.", ".ggggggg.", ".ggggggg.", ".ggggggg.", ".ggggggg.", ".gggTggg.", ".ggggggg.", "........."] },
+      { name: "Bridges", par: 3, tip: "Two rows of <b>bridges</b>, and a saucer between them.", map: [
+        ".........", ".ggggggg.", ".ggCgggg.", ".ggggggg.", ".~b~~~b~.", ".~b~~~b~.", ".ggggggg.", ".gggzggg.",
+        ".~~~b~~~.", ".~~~b~~~.", ".ggggggg.", ".ggggggg.", ".ggggggg.", ".ggggTgg.", ".ggggggg.", "........."] },
+      { name: "Castle Hill", par: 3, tip: "Putt <b>up the hill</b> and through the castle. Too soft and it rolls back down.", map: [
+        ".........", "...ggg...", "...gCg...", "...ggg...", "....c....", ".vvvvvvv.", ".vvvvvvv.", ".ggggggg.",
+        ".ggggggg.", ".ss.g.ss.", ".ggggggg.", ".ggggggg.", ".gggLggg.", ".ggggggg.", ".gTggggg.", "........."] },
       { name: "Rush Hour", par: 2, tip: "Dodge the traffic to the portal, then beat the <b>saucer</b> to the cup.", map: [
         ".........", ".ggggggg.", ".gCgggWg.", ".ggzgggg.", ".gggBggg.", ".........", ".ggggggg.", ".ggWgggg.",
         ".ggggggg.", ".ggggWgg.", ".ggggggg.", ".gggAggg.", ".ggggggg.", ".gTggggg.", ".ggggggg.", "........."] },
@@ -529,7 +547,7 @@ const worldStars = w => WORLDS[w].holes.reduce((a, _, h) => a + holeStars(w, h),
 //  BUILDING A HOLE from its map
 // ============================================================
 let wi = 0, hi = 0, W = WORLDS[0], H = W.holes[0], grid = [], walls = [], bumpers = [], wells = [], portals = [], mills = [], tee = [0, 0], cup = [0, 0];
-let rocks = [], moons = [], saucers = [], drops = [], exitX = null;
+let rocks = [], moons = [], saucers = [], drops = [], exitX = null, g3Start = true, castles = [], loops = [], towers = [];
 const cell = (cx, cy) => (cy < 0 || cy >= ROWS || cx < 0 || cx >= COLS) ? "." : grid[cy][cx];
 const tileAt = (x, y) => cell(Math.floor(x / TILE), Math.floor(y / TILE));
 const ctr = (cx, cy) => [cx * TILE + TILE / 2, cy * TILE + TILE / 2];
@@ -541,7 +559,12 @@ function rampDir(cx, cy) { // which way is "up the ramp": toward the deck next t
 }
 const rampDirAt = (x, y) => rampDir(Math.floor(x / TILE), Math.floor(y / TILE));
 function wallBetween(x1, y1, x2, y2) { // is there a wall on the edge between these two tiles?
-  let a = level(cell(x1, y1)), b = level(cell(x2, y2));
+  const c1 = cell(x1, y1), c2 = cell(x2, y2);
+  if (c1 !== "." && c2 !== ".") {
+    if (y1 === y2 && ("lc".includes(c1) || "lc".includes(c2))) return true;        // loops and castles: closed on their left and right
+    if ((c1 === "b" && c2 === "~") || (c1 === "~" && c2 === "b")) return true;      // bridges have rails
+  }
+  let a = level(c1), b = level(c2);
   if (a === 0.5 && !rampDir(x1, y1)) a = 0; if (b === 0.5 && !rampDir(x2, y2)) b = 0;
   if (a < 0 && b < 0) return false; if (a < 0 || b < 0) return true;
   if (a === 0.5 && b === 0.5) return false;
@@ -555,7 +578,7 @@ function wallBetween(x1, y1, x2, y2) { // is there a wall on the edge between th
 function buildHole() {
   grid = H.map.map(r => (r + ".........").slice(0, COLS).split(""));
   while (grid.length < ROWS) grid.push(".........".split(""));
-  bumpers = []; wells = []; portals = []; mills = []; rocks = []; moons = []; saucers = []; drops = []; exitX = null;
+  bumpers = []; wells = []; portals = []; mills = []; rocks = []; moons = []; saucers = []; drops = []; exitX = null; castles = []; loops = []; towers = [];
   const pairs = {};
   for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) {
     const ch = grid[y][x], [px, py] = ctr(x, y);
@@ -568,6 +591,9 @@ function buildHole() {
     else if (ch === "z") saucers.push({ x: px, y: py, ph: saucers.length * 1.7 });
     else if (ch === "H") drops.push({ x: px, y: py });
     else if (ch === "X") exitX = { x: px, y: py };
+    else if (ch === "c") castles.push({ x: px, y: py, ph: castles.length * 1.3 });
+    else if (ch === "l") loops.push({ x: px, y: py });
+    else if (ch === "L") towers.push({ x: px, y: py });
     else if ("ABDE".includes(ch)) pairs[ch] = { x: px, y: py, ch };
   }
   for (const [a, b, col] of [["A", "B", "#c77dff"], ["D", "E", "#ffb84d"]]) if (pairs[a] && pairs[b]) {
@@ -580,24 +606,37 @@ function buildHole() {
   for (let x = 0; x <= COLS; x++) { let run = null; // vertical edges along the left of column x
     for (let y = 0; y <= ROWS; y++) { const edge = y < ROWS && wallBetween(x - 1, y, x, y);
       if (edge && run === null) run = y; if (!edge && run !== null) { walls.push({ ax: x * TILE, ay: run * TILE, bx: x * TILE, by: y * TILE }); run = null; } } }
-  courseCache = null;
+  buildField(); courseCache = null; g3Start = true;
 }
 const moonPos = m => { const a = t * MOON.spin * m.dir + m.ph; return [m.x + Math.cos(a) * MOON.orbit, m.y + Math.sin(a) * MOON.orbit, a]; };
+const gateUp = g => { const T = CASTLE.open + CASTLE.shut, k = ((t + g.ph) % T + T) % T; // drawbridge: 0 = down (open), 1 = up (shut), moving in between
+  return k < CASTLE.open - 0.3 ? 0 : k < CASTLE.open ? (k - CASTLE.open + 0.3) / 0.3 : k < T - 0.3 ? 1 : (T - k) / 0.3; };
 const saucerPos = z => { const k = t * SAUCER.speed + z.ph; return [z.x + Math.sin(k) * SAUCER.range, z.y, k]; };
 
 // ============================================================
 //  PLAYING A HOLE
 // ============================================================
-const ball = { x: 0, y: 0, vx: 0, vy: 0, last: [0, 0], still: 0, rollT: 0, inPortal: null, squash: 0, air: null, onJ: false };
+const ball = { x: 0, y: 0, vx: 0, vy: 0, last: [0, 0], still: 0, rollT: 0, inPortal: null, squash: 0, air: null, onJ: false, loop: null };
+// curl: 0 = your alien standing, looking at you; 1 = tucked into a rolling ball. It turns away and tucks in when you putt,
+// rolls, and turns back to face you when the ball stops (or pops out of the cup to cheer).
+let curl = 0;
+const CURL = { tuck: 0.28, untuck: 0.34 };          // seconds to tuck in / come back out
+const EYES = { blip: 1, runner: 2, goo: 2, jelly: 2, chonk: 3, mother: 5 }; // closed eyes shown on the tucked ball
 let strokes = 0, state = "aim", sinkT = 0, t = 0, fx = [], aim = null, resultShown = false, splashT = 0;
 function loadHole(w, h) {
   wi = w; hi = h; W = WORLDS[w]; H = W.holes[h]; buildHole();
-  ball.x = tee[0]; ball.y = tee[1]; ball.vx = ball.vy = 0; ball.last = [...tee]; ball.inPortal = null; ball.air = null; ball.onJ = false;
+  ball.x = tee[0]; ball.y = tee[1]; ball.vx = ball.vy = 0; ball.last = [...tee]; ball.inPortal = null; ball.air = null; ball.onJ = false; ball.loop = null;
   strokes = 0; state = "aim"; sinkT = 0; fx = []; aim = null; resultShown = false;
   $("hWorld").textContent = W.short; $("hHole").textContent = `Hole ${h + 1}`; $("hPar").textContent = H.par; $("hStrokes").textContent = 0;
   if (H.tip) say(H.tip, 4); else say(`<b>${H.name}</b> · par ${H.par}`, 2.2);
 }
 function physics(dt) {
+  if (ball.loop) { // going round a loop-the-loop: the ball follows the track, then rolls out the far side
+    const L = ball.loop; L.t += dt; const k = Math.min(1, L.t / LOOP.time);
+    ball.x = L.x; ball.y = L.y0 + L.dir * (TILE * 0.9) * k;
+    if (k >= 1) { ball.vx = 0; ball.vy = L.dir * L.sp * LOOP.keep; ball.loop = null; }
+    return;
+  }
   const tl = tileAt(ball.x, ball.y), air = ball.air;
   // forces: slopes and wind, ramps, gravity wells, the cup's pull
   let ax = 0, ay = 0;
@@ -626,6 +665,16 @@ function physics(dt) {
   for (const w of walls) collideSeg(w.ax, w.ay, w.bx, w.by, 0, 0, 0, BOUNCE.wall);
   for (const b of bumpers) if (collideCircle(b.x, b.y, BUMPER_R, 0, 0, BOUNCE.bumper)) { b.flash = 0.3; ball.squash = 0.25; tone(300 + Math.random() * 80, 0.12, "square", 0.05); }
   for (const r of rocks) if (collideCircle(r.x, r.y, ROCK_R, 0, 0, 0.6)) tone(120, 0.08, "triangle", 0.06);
+  for (const r of towers) if (collideCircle(r.x, r.y, TOWER_R, 0, 0, 0.6)) tone(140, 0.08, "triangle", 0.06);
+  for (const g of castles) { const h = CASTLE.gap / 2, x0 = g.x - TILE / 2, x1 = g.x + TILE / 2, y0 = g.y - TILE / 2, y1 = g.y + TILE / 2;
+    for (const [a, b] of [[x0, g.x - h], [g.x + h, x1]]) { // the castle walls either side of the arch
+      collideSeg(a, y0, b, y0, 0, 0, 0, 0.5); collideSeg(a, y1, b, y1, 0, 0, 0, 0.5); collideSeg(a === x0 ? b : a, y0, a === x0 ? b : a, y1, 0, 0, 0, 0.5); }
+    if (gateUp(g) > 0.5) collideSeg(g.x - h, y1, g.x + h, y1, 0, 0, 0, 0.4); } // the drawbridge, when it's up, shuts the arch
+  for (const l of loops) if (Math.abs(ball.x - l.x) < TILE / 2 && Math.abs(ball.y - l.y) < TILE * 0.45 && Math.abs(ball.vy) > Math.abs(ball.vx)) {
+    const dir = Math.sign(ball.vy), y0 = l.y - dir * TILE * 0.45;
+    if (Math.abs(ball.y - y0) > 12) continue; // only right at the entrance
+    if (sp >= LOOP.min) { ball.loop = { x: l.x, y0, dir, sp, t: 0 }; tone(330, 0.5, "triangle", 0.05, 2); return; }
+    ball.vy = -ball.vy * 0.5; ball.y = y0 - dir * 2; say("Not fast enough for the loop!", 1.4); }
   movingHits();
   // portals: in one, out of its twin at the same speed
   if (ball.inPortal && Math.hypot(ball.x - ball.inPortal.x, ball.y - ball.inPortal.y) > PORTAL_R + BALL_R + 4) ball.inPortal = null;
@@ -637,7 +686,7 @@ function physics(dt) {
     burst(d.x, d.y, "#c9d6ea", 10); ball.x = exitX.x; ball.y = exitX.y; burst(ball.x, ball.y, "#c9d6ea", 12); tone(500, 0.3, "sine", 0.07, 0.4); tone(300, 0.2, "triangle", 0.06, 1.4, 0.25); break; }
   // launch pads: hit one fast enough and the ball jumps
   const nt = tileAt(ball.x, ball.y), onJ = nt === "J";
-  if (onJ && !ball.onJ && sp > JUMP.min) { ball.air = { z: 0, vz: sp * JUMP.lift }; burst(ball.x, ball.y, "#4fd1ff", 10); tone(260, 0.25, "sawtooth", 0.05, 2.2); ball.onJ = true; return; }
+  if (onJ && !ball.onJ && sp > JUMP.min) { const L = JUMP.hop + JUMP.per * (sp - JUMP.min); ball.air = { z: 0, vz: L / sp * JUMP.g / 2 }; burst(ball.x, ball.y, "#4fd1ff", 10); tone(260, 0.25, "sawtooth", 0.05, 2.2); ball.onJ = true; return; }
   ball.onJ = onJ;
   // hazards and escapes
   if (nt === "~") { hazard(); return; }
@@ -651,7 +700,7 @@ function land() {
   ball.air = null; ball.squash = 0.3; const lt = tileAt(ball.x, ball.y); ball.onJ = lt === "J";
   if (lt === ".") { hazard("Lost in space!"); return; }
   if (lt === "~") { hazard(); return; }
-  ball.vx *= 0.85; ball.vy *= 0.85; tone(150, 0.1, "triangle", 0.08); burst(ball.x, ball.y, "rgba(255,255,255,0.8)", 6);
+  ball.vx *= JUMP.land; ball.vy *= JUMP.land; tone(150, 0.1, "triangle", 0.08); burst(ball.x, ball.y, "rgba(255,255,255,0.8)", 6);
 }
 // circle obstacle (ox, oy, r) moving at (ovx, ovy); e = bounciness
 function collideCircle(ox, oy, r, ovx, ovy, e) {
@@ -686,7 +735,7 @@ function movingHits() { // windmills, moons and saucers (they can also knock a r
   return hit;
 }
 function hazard(msg) {
-  strokes++; $("hStrokes").textContent = strokes; splashT = 0.6; ball.air = null;
+  strokes++; $("hStrokes").textContent = strokes; splashT = 0.6; ball.air = null; ball.loop = null;
   burst(ball.x, ball.y, W.look.hz === "water" ? "#7ad0ff" : W.look.hz === "crystal" ? "#ff5d7a" : W.look.hz === "radiation" ? "#c78bff" : "#c9d6ea", 18);
   tone(160, 0.35, "sawtooth", 0.06, 0.5);
   say(`${msg || `Into the ${W.hazard}!`} <b>+1 stroke</b>.`, 2);
@@ -707,6 +756,8 @@ function update(dt) {
   for (let i = fx.length - 1; i >= 0; i--) { const p = fx[i]; p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= 0.96; p.vy *= 0.96; p.life -= dt; if (p.life <= 0) fx.splice(i, 1); }
   for (const b of bumpers) b.flash = Math.max(0, b.flash - dt);
   ball.squash = Math.max(0, ball.squash - dt); splashT = Math.max(0, splashT - dt);
+  const tucked = state === "roll" || (state === "sunk" && sinkT < 0.55 && strokes <= MAX_STROKES);
+  curl = state === "sunk" && sinkT >= 0.55 ? 0 : clamp(curl + (tucked ? dt / CURL.tuck : -dt / CURL.untuck), 0, 1);
   if (state === "sunk") { sinkT += dt; if (sinkT > 1.7 && !resultShown) { resultShown = true; resultMenu(); } return; }
   if (state === "aim" && (mills.length || moons.length || saucers.length) && movingHits()) { state = "roll"; ball.rollT = 0; ball.still = 0; } // moving things can knock a resting ball
   if (state === "roll") for (let s = 0; s < 4; s++) { physics(dt / 4); if (state !== "roll") break; }
@@ -716,19 +767,79 @@ function burst(x, y, col, n) { for (let k = 0; k < n; k++) { const a = Math.rand
 // ---------- aiming: pull back anywhere, let go to putt ----------
 let K = 1;
 const toWorld = e => { const r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left) / K, y: (e.clientY - r.top) / K }; };
-function aimVec() { if (!aim) return null; const dx = aim.sx - aim.x, dy = aim.sy - aim.y, d = Math.hypot(dx, dy), px = d * K; // px = how far the finger moved on screen
+function aimVec() { if (!aim) return null;
+  if (aim.v3) { // 3D: the pull is measured on the screen and turned into a direction on the course from the camera's heading
+    const dx = aim.sx - aim.x, dy = aim.sy - aim.y, px = Math.hypot(dx, dy); if (px < 6) return null;
+    const fx = Math.cos(aim.yaw), fy = Math.sin(aim.yaw), wx = -fy * dx - fx * dy, wy = fx * dx - fy * dy, l = Math.hypot(wx, wy);
+    return { nx: wx / l, ny: wy / l, p: Math.min(1, px / PUTT.dragFullPx) }; }
+  const dx = aim.sx - aim.x, dy = aim.sy - aim.y, d = Math.hypot(dx, dy), px = d * K; // px = how far the finger moved on screen
   if (px < 6) return null;
   return { nx: dx / d, ny: dy / d, p: Math.min(1, px / PUTT.dragFullPx) }; }
-cv.addEventListener("pointerdown", e => { audio(); if (paused || state !== "aim") return; cv.setPointerCapture(e.pointerId); const p = toWorld(e); aim = { sx: p.x, sy: p.y, x: p.x, y: p.y }; });
-cv.addEventListener("pointermove", e => { if (!aim) return; const p = toWorld(e); aim.x = p.x; aim.y = p.y; });
-cv.addEventListener("pointerup", () => {
+for (const el of [cv, $("cv3")]) {
+el.addEventListener("pointerdown", e => { audio();
+  if (view3D && el.id === "cv3" && !paused && G3.touch.down(e)) { aim = null; try { el.setPointerCapture(e.pointerId); } catch (_) {} return; } // two fingers: camera
+  if (paused || state !== "aim") return; try { el.setPointerCapture(e.pointerId); } catch (_) {}
+  if (view3D) aim = { v3: true, yaw: G3.screenYaw(), sx: e.clientX, sy: e.clientY, x: e.clientX, y: e.clientY };
+  else { const p = toWorld(e); aim = { sx: p.x, sy: p.y, x: p.x, y: p.y }; } });
+el.addEventListener("pointermove", e => { if (view3D && el.id === "cv3" && G3.touch.move(e)) return; if (!aim) return; if (aim.v3) { aim.x = e.clientX; aim.y = e.clientY; } else { const p = toWorld(e); aim.x = p.x; aim.y = p.y; } });
+el.addEventListener("pointerup", e => { if (view3D && el.id === "cv3" && G3.touch.up(e)) { aim = null; return; }
   const a = aimVec(); aim = null; if (!a || state !== "aim" || paused) return;
   const v = PUTT.maxPower * (a.p * a.p * 0.6 + a.p * 0.4); // a gentle curve, so short putts are easy to control
   ball.vx = a.nx * v; ball.vy = a.ny * v; ball.last = [ball.x, ball.y]; ball.rollT = 0; ball.still = 0;
   strokes++; $("hStrokes").textContent = strokes; state = "roll";
-  tone(220 + a.p * 260, 0.08, "triangle", 0.09); $("bubble").classList.remove("on");
+  tone(220 + a.p * 260, 0.08, "triangle", 0.09); $("bubble").classList.remove("on"); if (G3) G3.shot();
 });
-cv.addEventListener("pointercancel", () => { aim = null; });
+el.addEventListener("pointercancel", e => { aim = null; if (view3D && el.id === "cv3") G3.touch.up(e); });
+}
+
+// ============================================================
+//  TERRAIN. Slopes (on Mars and Earth) are hills: each slope tile drops HILL along its arrow, and
+//  the heights of all the tile corners are worked out to fit (so slopes round a cup make a bowl).
+//  Only for looks: the physics still pushes the ball the same way. 3D builds the ground from these
+//  heights; 2D shades the hills and draws contour lines from them.
+// ============================================================
+const HILL = 9, CONTOUR = 4;
+let hField = null;                                     // corner heights, (COLS + 1) x (ROWS + 1), or null when the hole is flat
+const fieldAt = (vx, vy) => hField ? hField[vy * (COLS + 1) + vx] : 0;
+const isGround = ch => ch !== "." && level(ch) === 0;  // not off the course, not a deck, not a ramp
+function buildField() {
+  const slopeGrad = ch => (wi === 1 || !"<>^v".includes(ch)) ? null : ({ ">": [-HILL, 0], "<": [HILL, 0], "v": [0, -HILL], "^": [0, HILL] })[ch];
+  hField = null;
+  if (!grid.some(r => r.some(ch => slopeGrad(ch)))) return;
+  const NV = COLS + 1, h = new Float32Array(NV * (ROWS + 1)), pin = new Uint8Array(NV * (ROWS + 1));
+  for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) if (grid[y][x] !== "." && !isGround(grid[y][x])) // decks and ramps stay put
+    for (const [dx, dy] of [[0, 0], [1, 0], [0, 1], [1, 1]]) pin[(y + dy) * NV + x + dx] = 1;
+  for (let it = 0; it < 600; it++) for (let vy = 0; vy <= ROWS; vy++) for (let vx = 0; vx <= COLS; vx++) {
+    const v = vy * NV + vx; if (pin[v]) continue; let sum = 0, w = 0;
+    for (const [lx, ly] of [[0, 0], [1, 0], [0, 1], [1, 1]]) { // this vertex is corner (lx, ly) of tile (vx - lx, vy - ly)
+      const tx = vx - lx, ty = vy - ly, ch = cell(tx, ty); if (!isGround(ch)) continue;
+      const g = slopeGrad(ch) || [0, 0];
+      sum += h[(ty + ly) * NV + tx + 1 - lx] + (lx ? g[0] : -g[0]);   // along x: right corner - left corner = g[0]
+      sum += h[(ty + 1 - ly) * NV + tx + lx] + (ly ? g[1] : -g[1]);   // along y: bottom corner - top corner = g[1]
+      w += 2; }
+    if (w) h[v] = sum / (w + 0.08);                                    // the small extra weight keeps the whole field near 0
+  }
+  hField = h;
+}
+// 2D: hill shading (lit from the top left) and contour lines; 3D paints only the contour lines (its lights do the shading)
+function drawTerrain(c, shade) {
+  if (!hField) return;
+  c.save(); c.lineWidth = 1.2; c.lineCap = "round";
+  for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) {
+    if (!isGround(grid[y][x])) continue;
+    const h = [fieldAt(x, y), fieldAt(x + 1, y), fieldAt(x + 1, y + 1), fieldAt(x, y + 1)], X0 = x * TILE, Y0 = y * TILE;
+    if (shade) { const b = clamp(((h[1] + h[2]) - (h[0] + h[3]) + (h[2] + h[3]) - (h[0] + h[1])) / 2 / HILL * 0.17, -0.3, 0.3);
+      if (Math.abs(b) > 0.01) { c.fillStyle = b > 0 ? `rgba(255,255,255,${b})` : `rgba(0,0,0,${-b})`; c.fillRect(X0, Y0, TILE, TILE); } }
+    const P = [[X0, Y0], [X0 + TILE, Y0], [X0 + TILE, Y0 + TILE], [X0, Y0 + TILE]], lo = Math.min(...h), hi = Math.max(...h);
+    c.strokeStyle = "rgba(255,255,255,0.24)";
+    for (let L = Math.ceil(lo / CONTOUR) * CONTOUR; L <= hi; L += CONTOUR) {
+      const pts = [];
+      for (let e = 0; e < 4; e++) { const a = e, b = (e + 1) % 4; if ((h[a] - L) * (h[b] - L) < 0) { const k = (L - h[a]) / (h[b] - h[a]); pts.push([P[a][0] + (P[b][0] - P[a][0]) * k, P[a][1] + (P[b][1] - P[a][1]) * k]); } }
+      for (let i = 0; i + 1 < pts.length; i += 2) { c.beginPath(); c.moveTo(pts[i][0], pts[i][1]); c.lineTo(pts[i + 1][0], pts[i + 1][1]); c.stroke(); }
+    }
+  }
+  c.restore();
+}
 
 // ============================================================
 //  DRAWING
@@ -738,13 +849,15 @@ function drawCourse(c) { // in world units
   const L = W.look;
   const g = c.createLinearGradient(0, 0, 0, LH); g.addColorStop(0, L.sky[0]); g.addColorStop(1, L.sky[1]); c.fillStyle = g; c.fillRect(0, 0, LW, LH);
   let s = 11 + wi * 7; const R = () => (s = (s * 16807) % 2147483647) / 2147483647;
-  for (let i = 0; i < 80; i++) { c.fillStyle = `rgba(255,255,255,${0.15 + R() * 0.5})`; c.fillRect(R() * LW, R() * LH, 1.5, 1.5); }
+  if (wi === 3) drawLawn(c, R); // Earth: a real mini-golf park, lawn and flower beds and trees round the course
+  else for (let i = 0; i < 80; i++) { c.fillStyle = `rgba(255,255,255,${0.15 + R() * 0.5})`; c.fillRect(R() * LW, R() * LH, 1.5, 1.5); }
   if (wi === 1) { c.fillStyle = "rgba(255,184,77,0.08)"; for (let k = 0; k < 6; k++) { c.beginPath(); c.ellipse(LW * 0.5, 80 + k * 110, 260, 18, 0, 0, TAU); c.fill(); } }
   // glow under the course
   c.save(); c.shadowColor = L.wall; c.shadowBlur = 22; c.fillStyle = L.green[1];
   for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) if (grid[y][x] !== ".") c.fillRect(x * TILE, y * TILE, TILE, TILE);
   c.restore();
   for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) { const ch = grid[y][x]; if (ch === ".") continue; drawTile(c, ch, x * TILE, y * TILE, x, y); }
+  drawTerrain(c, true);
   // raised decks cast a shadow onto the ground below and to the right
   c.fillStyle = "rgba(0,0,0,0.3)";
   for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) if (level(grid[y][x]) === 1) {
@@ -759,6 +872,18 @@ function drawCourse(c) { // in world units
   c.lineCap = "round";
   for (const [w, col] of [[10, "#0b1220"], [5, L.wall], [1.5, "rgba(255,255,255,0.55)"]]) { c.strokeStyle = col; c.lineWidth = w; c.beginPath();
     for (const s of walls) { c.moveTo(s.ax, s.ay); c.lineTo(s.bx, s.by); } c.stroke(); }
+}
+function drawLawn(c, R) { // Earth's off-course ground (2D and the 3D lawn texture share it)
+  c.fillStyle = "#2c5e34"; c.fillRect(0, 0, LW, LH);
+  for (let i = 0; i < 900; i++) { c.fillStyle = R() < 0.5 ? "rgba(90,160,80,0.35)" : "rgba(20,60,30,0.35)"; c.fillRect(R() * LW, R() * LH, 2, 3); }
+  for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) { if (cell(x, y) !== ".") continue; const r = hashN(x, y, wi), px = x * TILE + 20, py = y * TILE + 20;
+    if (r < 0.22) { // tree: canopy with a shadow
+      c.fillStyle = "rgba(0,0,0,0.3)"; c.beginPath(); c.arc(px + 5, py + 6, 15, 0, TAU); c.fill();
+      const g = c.createRadialGradient(px - 5, py - 5, 2, px, py, 16); g.addColorStop(0, "#6cc46a"); g.addColorStop(1, "#245a2a"); c.fillStyle = g;
+      for (let k = 0; k < 5; k++) { const a = k / 5 * TAU; c.beginPath(); c.arc(px + Math.cos(a) * 6, py + Math.sin(a) * 6, 9, 0, TAU); c.fill(); } }
+    else if (r < 0.5) { // flower bed
+      for (let k = 0; k < 9; k++) { c.fillStyle = ["#ff6b8a", "#ffd25d", "#ffffff", "#c77dff"][k % 4]; c.beginPath(); c.arc(x * TILE + 6 + hashN(x, y, k) * 28, y * TILE + 6 + hashN(y, x, k) * 28, 2.2, 0, TAU); c.fill(); } }
+    else if (r < 0.7) { c.fillStyle = "#3f8a45"; c.beginPath(); c.arc(px - 6, py + 4, 8, 0, TAU); c.arc(px + 5, py + 2, 9, 0, TAU); c.fill(); } } // bush
 }
 function drawTile(c, ch, x, y, cx, cy, dir = null) {
   const L = W.look, light = (cx + cy) % 2 === 0, deck = "uQKH".includes(ch);
@@ -787,11 +912,28 @@ function drawTile(c, ch, x, y, cx, cy, dir = null) {
     c.fillStyle = "#050a14"; c.beginPath(); c.arc(x + 20, y + 20, CUP_R, 0, TAU); c.fill();
     c.fillStyle = "#c9d6ea"; c.font = "900 11px system-ui"; c.textAlign = "center"; c.fillText(ch === "H" ? "▼" : "▲", x + 20, y + 24);
   }
-  if (ch === "x") drawRock(c, x + 20, y + 20, cx * 7 + cy * 13);
+  if (ch === "x" && !TEX3D) drawRock(c, x + 20, y + 20, cx * 7 + cy * 13); // in 3D the rocks are models
+  if (ch === "b") { // wooden bridge: planks laid across the way you cross it (the rails are on the water sides)
+    const real = grid[cy] && grid[cy][cx] === "b" && x === cx * TILE && y === cy * TILE;
+    const across = real && (cell(cx, cy - 1) === "~" || cell(cx, cy + 1) === "~") && !(cell(cx - 1, cy) === "~" || cell(cx + 1, cy) === "~"); // water above/below: you cross left-right
+    c.save(); c.translate(x + 20, y + 20); if (across) c.rotate(PI / 2); c.translate(-20, -20);
+    c.fillStyle = "#1f6aa8"; c.fillRect(0, 0, TILE, TILE);
+    for (let k = 0; k < 5; k++) { c.fillStyle = k % 2 ? "#a8743e" : "#b98248"; c.fillRect(2, k * 8 + 0.5, TILE - 4, 7); c.fillStyle = "rgba(60,30,10,0.5)"; c.fillRect(6 + hashN(cx, cy, k) * 20, k * 8 + 3, 5, 1.2); }
+    c.fillStyle = "#6a4422"; c.fillRect(2, 0, 3, TILE); c.fillRect(TILE - 5, 0, 3, TILE); c.restore(); }
+  if (ch === "l") { // loop-the-loop: the track's two lanes and its base, seen from above
+    c.fillStyle = "rgba(0,0,0,0.25)"; c.fillRect(x + 4, y, TILE - 8, TILE);
+    c.fillStyle = "#d9e2ee"; c.fillRect(x + 7, y, 26, TILE); c.strokeStyle = "#ff5d7a"; c.lineWidth = 3; c.beginPath(); c.moveTo(x + 8, y); c.lineTo(x + 8, y + TILE); c.moveTo(x + 32, y); c.lineTo(x + 32, y + TILE); c.stroke();
+    if (!TEX3D) { c.fillStyle = "rgba(255,93,122,0.85)"; c.font = "900 7px system-ui"; c.textAlign = "center"; c.fillText("LOOP", x + 20, y + 23); } }
+  if (ch === "c") { c.fillStyle = "#8b8f9a"; c.fillRect(x, y, TILE, TILE); c.fillStyle = shadeHex(L.green[0], -0.15); c.fillRect(x + 20 - CASTLE.gap / 2, y, CASTLE.gap, TILE); } // castle floor: the path through the arch
   if (ch === "i") { c.fillStyle = "rgba(220,245,255,0.55)"; c.fillRect(x, y, TILE, TILE); c.strokeStyle = "rgba(255,255,255,0.7)"; c.lineWidth = 1.5;
     c.beginPath(); c.moveTo(x + 8, y + 30); c.lineTo(x + 20, y + 18); c.moveTo(x + 22, y + 34); c.lineTo(x + 34, y + 22); c.stroke(); }
   else if (ch === "s") { c.fillStyle = wi === 2 ? "#e0a070" : "#e8d29a"; c.fillRect(x, y, TILE, TILE);
-    for (let k = 0; k < 10; k++) { c.fillStyle = k % 2 ? "rgba(120,70,30,0.25)" : "rgba(255,255,255,0.25)"; c.fillRect(x + hashN(cx, cy, k) * 38, y + hashN(cy, cx, k + 3) * 38, 2, 2); } }
+    for (let k = 0; k < 10; k++) { c.fillStyle = k % 2 ? "rgba(120,70,30,0.25)" : "rgba(255,255,255,0.25)"; c.fillRect(x + hashN(cx, cy, k) * 38, y + hashN(cy, cx, k + 3) * 38, 2, 2); }
+    if (grid[cy] && grid[cy][cx] === "s" && x === cx * TILE && y === cy * TILE) // on the course (not a menu demo): shade the bunker's edge
+      for (const [dx, dy] of [[0, -1], [1, 0], [0, 1], [-1, 0]]) { if (cell(cx + dx, cy + dy) === "s") continue;
+        const x0 = x + (dx > 0 ? TILE : 0), y0 = y + (dy > 0 ? TILE : 0), g = c.createLinearGradient(x0, y0, x0 - dx * 7, y0 - dy * 7);
+        g.addColorStop(0, "rgba(90,50,20,0.45)"); g.addColorStop(1, "rgba(90,50,20,0)"); c.fillStyle = g;
+        c.fillRect(dx > 0 ? x + TILE - 7 : x, dy > 0 ? y + TILE - 7 : y, dx ? 7 : TILE, dy ? 7 : TILE); } }
   else if (ch === "~") drawHazardTile(c, x, y, cx, cy);
   else if ("<>^v".includes(ch) && wi !== 1) { // slopes: shaded ramps with painted arrows
     const a = { ">": 0, "v": PI / 2, "<": PI, "^": -PI / 2 }[ch];
@@ -809,7 +951,8 @@ function drawHazardTile(c, x, y, cx, cy) {
   else if (hz === "crack") { c.fillStyle = "#04060e"; c.fillRect(x, y, TILE, TILE); for (let k = 0; k < 5; k++) { c.fillStyle = "rgba(255,255,255,0.7)"; c.fillRect(x + hashN(cx, cy, k) * 38, y + hashN(cy, cx, k) * 38, 1.5, 1.5); }
     c.strokeStyle = "rgba(160,210,255,0.5)"; c.lineWidth = 1; c.strokeRect(x + 1, y + 1, TILE - 2, TILE - 2); }
   else if (hz === "radiation") { c.fillStyle = "#2a0b2a"; c.fillRect(x, y, TILE, TILE); c.strokeStyle = "rgba(199,125,255,0.5)"; c.lineWidth = 3;
-    for (let k = -1; k < 3; k++) { c.beginPath(); c.moveTo(x + k * 18, y + TILE); c.lineTo(x + k * 18 + 28, y); c.stroke(); } }
+    c.save(); c.beginPath(); c.rect(x, y, TILE, TILE); c.clip(); // keep the stripes inside their tile
+    for (let k = -1; k < 3; k++) { c.beginPath(); c.moveTo(x + k * 18, y + TILE); c.lineTo(x + k * 18 + 28, y); c.stroke(); } c.restore(); }
   else { c.fillStyle = "#3a1018"; c.fillRect(x, y, TILE, TILE); // Mars crystals
     for (let k = 0; k < 3; k++) { const px = x + 7 + k * 13, h = 18 + hashN(cx, cy, k) * 14; const g = c.createLinearGradient(px - 6, 0, px + 6, 0); g.addColorStop(0, "#ff5d7a"); g.addColorStop(0.5, "#ffd0d8"); g.addColorStop(1, "#a01a3a");
       c.fillStyle = g; c.beginPath(); c.moveTo(px - 6, y + 36); c.lineTo(px, y + 36 - h); c.lineTo(px + 6, y + 36); c.closePath(); c.fill(); } }
@@ -870,6 +1013,33 @@ function drawMill(c, m, a) { // windmill: a little saucer hub with two spinning 
   c.restore(); c.fillStyle = "#4fd1ff"; c.beginPath(); c.arc(m.x, m.y, 8, 0, TAU); c.fill(); c.strokeStyle = "#0b1a2e"; c.lineWidth = 2; c.stroke();
   c.fillStyle = "#fff"; c.beginPath(); c.arc(m.x, m.y, 3, 0, TAU); c.fill();
 }
+function drawCastle(c, g) { // a little stone castle seen from above: two towers either side of the arch, and the drawbridge
+  const h = CASTLE.gap / 2, H2 = 32, x0 = g.x - H2, y0 = g.y - TILE / 2, up = gateUp(g), W2 = H2 * 2; // drawn wider than its tile: the sides are walls anyway
+  c.fillStyle = "rgba(0,0,0,0.3)"; c.fillRect(x0 + 4, y0 + 5, W2, TILE);
+  for (const bx of [x0, g.x + h]) { const w = H2 - h;
+    c.fillStyle = "#b9bcc6"; c.fillRect(bx, y0, w, TILE); c.strokeStyle = "#5a5e6a"; c.lineWidth = 1; c.strokeRect(bx + 0.5, y0 + 0.5, w - 1, TILE - 1);
+    for (let k = 0; k < 4; k++) { c.fillStyle = k % 2 ? "#9a9eaa" : "#d4d7de"; c.fillRect(bx, y0 + k * 10, w, 3); } } // battlements
+  for (const [tx, ty] of [[x0 + 4, y0 + 4], [x0 + W2 - 4, y0 + 4], [x0 + 4, y0 + TILE - 4], [x0 + W2 - 4, y0 + TILE - 4]]) {
+    c.fillStyle = "#c9ccd4"; c.beginPath(); c.arc(tx, ty, 7, 0, TAU); c.fill(); c.strokeStyle = "#5a5e6a"; c.stroke();
+    c.fillStyle = "#e0414f"; c.beginPath(); c.arc(tx, ty, 4, 0, TAU); c.fill(); }
+  c.fillStyle = "#6a6e7a"; c.fillRect(g.x - h - 2, y0 + 6, 2, TILE - 12); c.fillRect(g.x + h, y0 + 6, 2, TILE - 12); // the arch's inner walls
+  c.fillStyle = "#ffd25d"; c.beginPath(); c.moveTo(x0 + 4, y0 + 4); c.lineTo(x0 + 4, y0 - 10); c.lineTo(x0 + 13, y0 - 7); c.lineTo(x0 + 4, y0 - 4); c.fill();
+  c.strokeStyle = "#e6ecff"; c.lineWidth = 1; c.beginPath(); c.moveTo(x0 + 4, y0 + 4); c.lineTo(x0 + 4, y0 - 10); c.stroke();
+  // the drawbridge: lying flat in front of the arch when down, standing up (a thick bar) when shut
+  const L = 12 * (1 - up); c.fillStyle = "#8a5a30"; c.fillRect(g.x - h, y0 + TILE - 2, CASTLE.gap, L + 2 + up * 3);
+  c.strokeStyle = "#4a2a10"; c.lineWidth = 1; for (let k = 1; k < 4; k++) { c.beginPath(); c.moveTo(g.x - h + k * 7, y0 + TILE - 2); c.lineTo(g.x - h + k * 7, y0 + TILE + L + up * 3); c.stroke(); }
+  if (up > 0.5) { c.fillStyle = "rgba(255,93,122,0.85)"; c.beginPath(); c.arc(g.x, y0 + TILE / 2, 3, 0, TAU); c.fill(); }
+}
+function drawTower(c, r, tt) { // lighthouse from above: red and white rings, the lamp on top, and its sweeping beam
+  c.fillStyle = "rgba(0,0,0,0.3)"; c.beginPath(); c.arc(r.x + 4, r.y + 5, TOWER_R, 0, TAU); c.fill();
+  for (const [rad, col] of [[TOWER_R, "#e8eef6"], [TOWER_R - 3, "#e0414f"], [TOWER_R - 6, "#e8eef6"], [5, "#2a3140"]]) { c.fillStyle = col; c.beginPath(); c.arc(r.x, r.y, rad, 0, TAU); c.fill(); }
+  c.fillStyle = "#ffe28a"; c.beginPath(); c.arc(r.x, r.y, 3, 0, TAU); c.fill();
+  const a = tt * 1.6; c.fillStyle = "rgba(255,240,170,0.18)"; c.beginPath(); c.moveTo(r.x, r.y); c.arc(r.x, r.y, 60, a - 0.2, a + 0.2); c.closePath(); c.fill();
+}
+function drawLoopArch(c, l) { // the top of the loop, drawn over the ball's path
+  c.strokeStyle = "#e6ecff"; c.lineWidth = 4; c.beginPath(); c.ellipse(l.x, l.y, 17, 16, 0, 0, TAU); c.stroke();
+  c.strokeStyle = "#ff5d7a"; c.lineWidth = 1.5; c.stroke();
+}
 function drawLive(c, tt) { // the moving parts, in world units
   if (wi === 1) for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) if ("<>^v".includes(grid[y][x])) drawWind(c, grid[y][x], x, y, tt);
   for (const w of wells) drawWell(c, w, tt);
@@ -878,6 +1048,9 @@ function drawLive(c, tt) { // the moving parts, in world units
   for (const m of mills) drawMill(c, m, t * MILL.spin * m.dir);
   for (const m of moons) { const [x, y] = moonPos(m); drawMoon(c, x, y, m.x, m.y); }
   for (const z of saucers) { const [x, y] = saucerPos(z); drawSaucer(c, x, y, tt, z.x); }
+  for (const g of castles) drawCastle(c, g);
+  for (const r of towers) drawTower(c, r, tt);
+  for (const l of loops) if (ball.loop && ball.loop.x === l.x && Math.sin(Math.min(1, ball.loop.t / LOOP.time) * PI) >= 0.5) drawLoopArch(c, l); // ball over the top: arch under it
   // the cup and its flag
   const [cx, cy] = cup;
   c.fillStyle = "rgba(255,255,255,0.18)"; c.beginPath(); c.arc(cx, cy, CUP_R + 5, 0, TAU); c.fill();
@@ -917,20 +1090,48 @@ function drawScene(c, k, tt) {
       c.fillStyle = `rgba(${col},0.25)`; c.beginPath(); c.arc(lx, ly, pr, 0, TAU); c.fill();
       if (bad) { c.beginPath(); c.moveTo(lx - 5, ly - 5); c.lineTo(lx + 5, ly + 5); c.moveTo(lx + 5, ly - 5); c.lineTo(lx - 5, ly + 5); c.stroke(); }
     }
-    drawPlayer(c, ball.x, ball.y, tt, 1, 0, ball.air ? ball.air.z : 0);
+    drawPlayer(c, ball.x, ball.y, tt, 1, 0, ball.air ? ball.air.z : ball.loop ? Math.sin(Math.min(1, ball.loop.t / LOOP.time) * PI) * 30 : 0);
   }
+  for (const l of loops) if (!ball.loop || ball.loop.x !== l.x || Math.sin(Math.min(1, ball.loop.t / LOOP.time) * PI) < 0.5) drawLoopArch(c, l);
   for (const p of fx) { c.globalAlpha = Math.max(0, p.life / 0.8); c.fillStyle = p.col; c.fillRect(p.x - 2.5, p.y - 2.5, 5, 5); } c.globalAlpha = 1;
   c.restore();
 }
+const roll2 = { x: 0, y: 0, th: 0, dir: -PI / 2 };  // 2D rolling: how far the tucked ball has turned, and which way it is going
 function drawPlayer(c, x, y, tt, scale, hop, z = 0) { // z = height in the air after a jump
   if (scale <= 0.02) return;
   const sp = Math.hypot(ball.vx, ball.vy), tilt = clamp(ball.vx / 900, -0.5, 0.5), sq = ball.squash * 1.5, sh = 1 / (1 + z / 60);
+  const mv = Math.hypot(x - roll2.x, y - roll2.y); if (mv < 40) { roll2.th += mv / BALL_R; if (mv > 0.2) roll2.dir = Math.atan2(y - roll2.y, x - roll2.x); } roll2.x = x; roll2.y = y;
   c.fillStyle = `rgba(0,0,0,${0.3 * sh})`; c.beginPath(); c.ellipse(x + 2 + z * 0.3, y + BALL_R * 0.9, BALL_R * scale * sh, BALL_R * 0.35 * scale * sh, 0, 0, TAU); c.fill();
   c.save(); c.translate(x, y); const up = 1 + z / 110; c.scale(scale * up * (1 + sq * 0.3), scale * up * (1 - sq * 0.3));
-  CHARS.draw(c, SAVE.char, 0, -1, 10.5, tt * (sp > 20 ? 1.6 : 1), hop + z / up, tilt);
+  if (curl < 0.5) { // standing: turns away (narrows) and crouches as it starts to tuck
+    const k = 1 - curl * 2; c.scale(Math.max(0.02, k), 1 - curl * 0.5);
+    CHARS.draw(c, SAVE.char, 0, -1, 10.5, tt * (sp > 20 ? 1.6 : 1), hop + z / up, tilt);
+  } else drawTuckBall(c, 0, -z / up, BALL_R * (0.55 + 0.45 * (curl - 0.5) * 2), roll2.th, roll2.dir, (curl - 0.5) * 2);
   c.restore();
 }
-function draw(tt) { const d = Math.min(3, devicePixelRatio || 1); ctx.setTransform(d, 0, 0, d, 0, 0); drawScene(ctx, K, tt); }
+// your alien curled into a ball, seen from above: its colour, seams rolling round, closed eyes going by
+function drawTuckBall(c, x, y, r, th, dir, open) {
+  const ch = CHARS.byId(SAVE.char), col = ch.color, eyes = EYES[ch.id] || 1;
+  c.save(); c.translate(x, y); c.scale(Math.max(0.05, open), 1);
+  const g = c.createRadialGradient(-r * 0.35, -r * 0.4, r * 0.15, 0, 0, r); g.addColorStop(0, shadeHex(col, 0.35)); g.addColorStop(1, shadeHex(col, -0.35));
+  c.fillStyle = g; c.beginPath(); c.arc(0, 0, r, 0, TAU); c.fill();
+  c.save(); c.beginPath(); c.arc(0, 0, r, 0, TAU); c.clip(); c.rotate(dir);
+  c.strokeStyle = shadeHex(col, -0.45); c.lineWidth = r * 0.16;
+  for (let k = 0; k < 3; k++) { const a = th + k * PI / 3, sa = Math.sin(a), ca = Math.cos(a); // seams: great circles rolling round
+    if (ca <= 0) continue; c.beginPath(); c.ellipse(0, 0, Math.max(0.01, r * Math.abs(sa)), r, 0, sa > 0 ? -PI / 2 : PI / 2, sa > 0 ? PI / 2 : PI * 1.5); c.stroke(); }
+  const ea = th + PI / 6, ex = Math.sin(ea), ez = Math.cos(ea); // the closed eyes, on the face of the ball
+  if (ez > 0) { c.strokeStyle = "#10131f"; c.lineWidth = r * 0.14; c.lineCap = "round";
+    for (let i = 0; i < eyes; i++) { const oy = (i - (eyes - 1) / 2) * r * 0.42, w = r * 0.22 * ez;
+      c.beginPath(); c.moveTo(r * ex - w, oy); c.quadraticCurveTo(r * ex, oy + r * 0.2 * ez, r * ex + w, oy); c.stroke(); } }
+  c.restore();
+  c.strokeStyle = "rgba(0,0,0,0.45)"; c.lineWidth = 1.2; c.beginPath(); c.arc(0, 0, r, 0, TAU); c.stroke();
+  c.fillStyle = "rgba(255,255,255,0.45)"; c.beginPath(); c.ellipse(-r * 0.35, -r * 0.4, r * 0.28, r * 0.18, -0.6, 0, TAU); c.fill();
+  c.restore();
+}
+function draw(tt) {
+  if (view3D) { try { if (g3Start) { g3Start = false; G3.holeStart(); } G3.render(tt); return; }
+    catch (e) { console.error("3D view failed, using 2D", e); setView(false); $("viewBtn").style.display = "none"; } }
+  const d = Math.min(3, devicePixelRatio || 1); ctx.setTransform(d, 0, 0, d, 0, 0); drawScene(ctx, K, tt); }
 
 // ---------- speech bubble & sound ----------
 let bubbleT = 0;
@@ -1038,7 +1239,8 @@ const HOWTO = [
   { title: "Pull back", lines: ["<b>Pull back</b> anywhere on the course", "<b>Let go</b> to putt the other way"], demo: demoPull },
   { title: "Power", lines: ["<b>Longer pull</b> = harder putt", "<b class='g'>Green</b> soft · <b class='y'>yellow</b> · <b class='r'>red</b> full"], demo: demoPower },
   { title: "Stars", lines: ["<b>Par</b> = strokes a good putt needs (<b class='c'>P3</b> on the hole list)", "<b>Par or better</b> = <b class='y'>★★★</b> · <b>par +1</b> = <b class='y'>★★</b>", "Sink it in <b>10 strokes or fewer</b> = <b class='y'>★</b>", "<b class='r'>Not in by 10</b> = no stars, next hole <b>stays locked</b>"], demo: demoSink },
-  { title: "Watch out", lines: ["<b class='r'>Hazards</b> cost <b>+1 stroke</b>", "<b>Sand</b> slows · <b>arrows</b> push · <b class='c'>portals</b> warp"], demo: demoHazard },
+  { title: "Watch out", lines: ["<b class='r'>Hazards</b> cost <b>+1 stroke</b>", "<b>Sand</b> slows · <b>hills &amp; arrows</b> push · <b class='c'>portals</b> warp"], demo: demoHazard },
+  { title: "2D or 3D", lines: ["Tap <b class='c'>2D / 3D</b> (top) to switch views · in 3D the camera <b>follows your ball</b>", "<b>Two fingers</b>: drag = <b>move</b> · pinch = <b>zoom</b> (see the whole hole) · twist = <b>turn</b>", "<b>⟲ ⟳</b> turn · <b>👁</b> whole hole · mouse: <b>right-drag</b> + <b>wheel</b>"], demo: demoCam },
 ];
 function helpMenu(back, page = 0) {
   const p = HOWTO[page], lastPage = page === HOWTO.length - 1, first = back === "first", done = first ? "start" : back === "game" ? "resume" : "title";
@@ -1073,6 +1275,19 @@ function demoSink(c, tt, w, h) {
   if (T < 1.85) me(c, x, y, tt * 2); else { me(c, cx, cy - 8, tt, Math.abs(Math.sin(T * 8)) * 14); label(c, "★★★", w * 0.5, h * 0.45, "#ffd25d"); }
   label(c, "bank it off the wall", w * 0.45, h - 14, "#fff");
 }
+function demoCam(c, tt, w, h) { // two-finger camera: drag, pinch, twist (one move every 2 s)
+  const T = tt % 6, ph = Math.floor(T / 2), k = Math.sin(Math.min(1, (T % 2) / 1.6) * Math.PI / 2), cx = w * 0.5, cy = h * 0.46;
+  let ox = 0, sc = 1, rot = 0, gap = 34, ang = -0.5;
+  if (ph === 0) ox = -50 * k; else if (ph === 1) { sc = 1 - 0.45 * k; gap = 34 + 30 * k; } else { rot = -0.9 * k; ang = -0.5 - 0.9 * k; }
+  c.save(); c.translate(cx + ox, cy); c.rotate(rot); c.scale(sc, sc); // a little hole that moves with the fingers
+  c.fillStyle = "#3f9a55"; c.fillRect(-110, -38, 220, 76); c.strokeStyle = "#7fb8ff"; c.lineWidth = 5; c.strokeRect(-110, -38, 220, 76);
+  c.fillStyle = "#e8d29a"; c.beginPath(); c.ellipse(10, 14, 26, 12, 0, 0, TAU); c.fill();
+  c.fillStyle = "#050a14"; c.beginPath(); c.arc(80, 0, 9, 0, TAU); c.fill(); c.fillStyle = "#ff5d7a"; c.fillRect(80, -30, 14, 9); c.fillStyle = "#fff"; c.fillRect(79, -30, 2, 30);
+  me(c, -78, 4, tt); c.restore();
+  const fx = cx + 70 + ox * 0.6, fy = cy + 8;
+  finger(c, fx + Math.cos(ang) * gap, fy + Math.sin(ang) * gap, true); finger(c, fx - Math.cos(ang) * gap, fy - Math.sin(ang) * gap, true);
+  label(c, ["drag = move", "pinch = zoom out", "twist = turn"][ph], w * 0.5, h - 14, "#fff");
+}
 function demoHazard(c, tt, w, h) {
   const T = tt % 4, ts = 34, row = h * 0.5;
   // a strip of tiles: sand, slope, pond, portal
@@ -1095,7 +1310,7 @@ const FEATURES = {
   o: { title: "Bumper", lines: ["Purple <b>bumpers</b> kick the ball back <b>hard</b>", "<b>Bank</b> off them to reach the cup"] },
   i: { title: "Ice patch", lines: ["Pale <b class='c'>ice</b> hardly slows the ball", "Putt <b>softer</b> than you think"] },
   s: { title: "Sand trap", lines: ["<b class='y'>Sand</b> slows the ball right down", "Putt <b>harder</b> to get through it"] },
-  slope: { title: "Slope", lines: ["The ground tilts where the <b>arrows</b> point", "The ball <b>rolls downhill</b> that way"] },
+  slope: { title: "Slope", lines: ["The ground tilts where the <b>arrows</b> point (in 3D you see the <b>hill</b>)", "The ball <b>rolls downhill</b> that way"] },
   wind: { title: "Wind stream", lines: ["Storm wind <b>pushes</b> the ball the way it blows", "Ride it, or putt <b>harder</b> against it"] },
   well: { title: "Gravity well", lines: ["A tiny <b>black hole</b> that <b>pulls</b> the ball toward it", "The <b>dotted ring</b> shows its reach: it bends your putt"] },
   portal: { title: "Portals", lines: ["Roll into <b>IN</b> and pop out of <b>OUT</b>", "Same colour = same pair · same speed, <b>same direction</b>"] },
@@ -1107,9 +1322,13 @@ const FEATURES = {
   x: { title: "Asteroids", lines: ["Space <b>rocks</b> block the way", "<b>Bank</b> around them"] },
   a: { title: "Orbiting moon", lines: ["A little <b>moon</b> circles round and round", "<b>Time</b> your putt to slip past it"] },
   z: { title: "Patrol saucer", lines: ["A <b class='r'>saucer</b> slides back and forth", "Wait for the <b>gap</b>, then putt"] },
-  J: { title: "Launch pad", lines: ["Hit the <b class='c'>pad</b> fast and you <b>jump</b>", "Clear the gap. <b>Too hard</b> = lost in space!"] },
+  J: { title: "Launch pad", lines: ["Roll over the <b class='c'>pad</b> with some speed and you <b>jump</b>", "<b>Aim straight</b> across the gap · faster = a bit farther"] },
   deck: { title: "Upper deck", lines: ["A <b>raised deck</b>: its edges are walls", "Climb the <b>ramp</b>: putt hard or roll back down"] },
   H: { title: "Drop hole", lines: ["Roll into the <b>▼ hole</b> on the deck", "The dotted tube drops you out the <b>▲ ring</b>, rolling <b>up</b>"] },
+  c: { title: "Castle", lines: ["Putt through the <b>arch</b> while the <b>drawbridge is down</b>", "When it's <b class='r'>up</b>, the ball bounces back"] },
+  l: { title: "Loop-the-loop", lines: ["Hit the loop <b>fast</b> and the ball goes right round", "<b>Too slow</b> and it rolls back out"] },
+  L: { title: "Lighthouse", lines: ["A <b>lighthouse</b> stands in the way", "<b>Bank</b> around it"] },
+  b: { title: "Bridge", lines: ["A <b>wooden bridge</b> over the pond", "Its <b>rails</b> keep you dry: just roll across"] },
 };
 function featuresOf() { // which objects this hole has, in the order they matter
   const all = grid.flat().join(""), out = [];
@@ -1127,6 +1346,7 @@ function featuresOf() { // which objects this hole has, in the order they matter
   if (all.includes("J")) out.push("J");
   if (/[uQK]/.test(all)) out.push("deck");
   if (all.includes("H")) out.push("H");
+  for (const k of "clLb") if (all.includes(k)) out.push(k);
   return out;
 }
 function featureMenu(list, i) {
@@ -1153,6 +1373,8 @@ function featureDemo(c, key, tt, w, h) { // a 5 x 3 tile patch with the object i
   if (key === "deck") for (const r of tiles) r[2] = r[3] = r[4] = "u", tiles[1][1] = "r";
   if (key === "H") for (const r of tiles) r[0] = r[1] = r[2] = "u", r[3] = ".", tiles[1][2] = "H", tiles[1][4] = "X";
   if (key === "x") tiles[1][3] = "x";
+  if (key === "c" || key === "l") tiles[1][2] = key;
+  if (key === "b") for (const r of tiles) r[1] = r[3] = "~", r[2] = "b";
   tiles.forEach((r, y) => r.forEach((ch, x) => { if (ch !== ".") drawTile(c, ch, x * TILE, y * TILE, x, y, [1, 0]); }));
   if (key === "deck" || key === "H") { c.fillStyle = "rgba(0,0,0,0.3)"; c.fillRect(key === "H" ? 120 : 70, 0, 9, 120); }
   if (key === "wind") tiles.forEach((r, y) => r.forEach((ch, x) => { if (ch === ">") drawWind(c, ch, x, y, tt); }));
@@ -1178,7 +1400,12 @@ function featureDemo(c, key, tt, w, h) { // a 5 x 3 tile patch with the object i
   else if (key === "J") { if (T < 0.5) x = 20 + 40 * (T / 0.5); else { const k = Math.min(1, (T - 0.5) / 0.9); x = 60 + 115 * k; z = Math.sin(k * PI) * 40; } note = T > 0.5 && T < 1.5 ? "jump!" : ""; }
   else if (key === "deck") { x = 20 + 150 * ease(Math.min(1, T / 2.2)); note = x > 80 ? "up on the deck" : "up the ramp"; }
   else if (key === "H") { if (T < 0.9) x = 20 + 80 * (T / 0.9); else if (T < 1.4) show = false; else x = 180 + Math.min(10, (T - 1.4) * 20); note = T > 0.9 ? "down the tube..." : ""; }
+  else if (key === "c") { const K2 = tt % (CASTLE.open + CASTLE.shut), g = { x: 100, y: 60, ph: K2 - t }; x = 100; y = 112 - Math.min(1, K2 / 1.8) * 104; note = K2 < 1.9 ? "through while it's down!" : "drawbridge up!"; CHARS.draw(c, SAVE.char, x, y - 2, 11, tt * 2, 0); drawCastle(c, g); show = false; }
+  else if (key === "l") { const k = Math.min(1, T / 2.4); x = 100; y = 112 - k * 104; if (Math.abs(y - 60) < 18) z = Math.sin((78 - y) / 36 * PI) * 30; note = "fast enough to loop!"; }
+  else if (key === "L") { drawTower(c, { x: 150, y: 60 }, tt); x = T < 0.9 ? 20 + 108 * (T / 0.9) : 128 - 106 * ease(Math.min(1, (T - 0.9) / 1.2)); note = T > 0.9 && T < 1.5 ? "bonk" : ""; }
+  else if (key === "b") { x = 100; y = 112 - Math.min(1, T / 2.4) * 104; note = "safe across"; }
   if (show) CHARS.draw(c, SAVE.char, x, y - 2, 11 * (1 + z / 110) * (key === "deck" && x > 80 ? 1.08 : 1), tt * 2, z);
+  if (key === "l" && z < 15) drawLoopArch(c, { x: 100, y: 60 });
   if (note) { c.fillStyle = "#fff"; c.font = "800 12px system-ui"; c.textAlign = "center"; c.fillText(note, 100, 14); }
   c.restore();
 }
@@ -1203,6 +1430,488 @@ let pending = [0, 0];
 $("helpBtn").onclick = () => { audio(); if ($("overlay").classList.contains("hidden")) helpMenu("game", 0); };
 $("retryBtn").onclick = () => { audio(); ACT.restart(); };
 $("menuBtn").onclick = () => { audio(); if (!paused) pauseMenu(); };
+function setView(on) { view3D = !!on && !!G3; document.body.classList.toggle("v3", view3D); aim = null;
+  $("viewBtn").textContent = view3D ? "2D" : "3D"; $("viewBtn").setAttribute("aria-label", view3D ? "Switch to the flat 2D view" : "Switch to the 3D view");
+  if (view3D) g3Start = true; else $("pow3").style.display = "none"; }
+$("viewBtn").onclick = () => { audio(); setView(!view3D); SAVE.view = view3D ? "3d" : "2d"; save(); tone(view3D ? 520 : 390, 0.07, "triangle", 0.07);
+  if (view3D && !SAVE.seen3d) { SAVE.seen3d = true; save(); say("<b>3D view</b>: the camera follows your ball. <b>Two fingers</b> drag, pinch or twist to look around · <b>👁</b> shows the whole hole.", 5); } };
+$("cv3").addEventListener("wheel", e => { if (view3D && !paused) G3.touch.wheel(e); }, { passive: false });
+$("cv3").addEventListener("contextmenu", e => e.preventDefault());
+$("camL").onclick = () => { audio(); G3.turn(-PI / 4); $("camO").classList.remove("on"); };
+$("camR").onclick = () => { audio(); G3.turn(PI / 4); $("camO").classList.remove("on"); };
+$("camO").onclick = () => { audio(); G3.overview(); $("camO").classList.toggle("on"); };
+
+// ============================================================
+//  3D VIEW (three.js). The game itself (maps, physics, aiming) is the same flat 2D course in both
+//  views; this only draws it in 3D: x -> X, y -> Z, heights -> Y, 1 world unit = 1 three.js unit.
+//  The course surface uses the very same tile painting as the 2D view (drawTile) as its texture, so
+//  everything reads the same in both views; things that stand up (walls, rocks, bumpers, windmills,
+//  moons, saucers, the flag) are real 3D models standing on the surface.
+// ============================================================
+let TEX3D = false;                                  // drawTile: true while painting the 3D course texture (rocks are 3D models there)
+let view3D = false;
+const G3 = (() => {
+  if (!window.THREE) return null;
+  const T = THREE;
+  const DECK = 26, RAIL = 9, WALL_T = 8, SLAB = 22, PIT = 6, TEXS = 4;
+  let R = null, scene, camera, course = null, live = [], dirty = true, D = null;
+  let ballMesh, ballSkin = null, ballSpr, ballCv, ballTex, blob, idleRing, landRing, aimDots = [], fxPts, fxGeo, cupFlag, flagCv, flagTex, flagGrp;
+  const cam = { yaw: -PI / 2, tx: 0, ty: 0, tz: 0, over: 0, overTo: 0, intro: 0, manual: false, lastGround: 0, px: 0, pz: 0, zoom: 1 };
+  // two fingers on the 3D view move the camera: drag to slide around the course, pinch to zoom, twist to turn.
+  // (A mouse: right-drag slides, the wheel zooms.) The putt is cancelled when the second finger lands.
+  const pts = new Map(); let gest = null;
+  const gestOf = () => { const [a, b] = [...pts.values()]; return { mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2, d: Math.hypot(b.x - a.x, b.y - a.y) || 1, a: Math.atan2(b.y - a.y, b.x - a.x) }; };
+  function freeLook() { cam.manual = true; if (cam.overTo) { cam.overTo = 0; $("camO").classList.remove("on"); } cam.intro = 0; }
+  function slide(dx, dy) { const k = camera.position.distanceTo(new THREE.Vector3(cam.tx + cam.px, cam.ty, cam.tz + cam.pz)) / Math.max(200, canvas.clientHeight) * 1.3,
+      fx = Math.cos(cam.yaw), fz = Math.sin(cam.yaw);
+    cam.px += (fz * dx + fx * dy) * k; cam.pz += (-fx * dx + fz * dy) * k;
+    cam.px = clamp(cam.tx + cam.px, -60, LW + 60) - cam.tx; cam.pz = clamp(cam.tz + cam.pz, -60, LH + 60) - cam.tz; }
+  const touch = {
+    down(e) { pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (pts.size >= 2) { gest = gestOf(); freeLook(); return true; }
+      if (e.pointerType === "mouse" && e.button === 2) { gest = { mouse: true, x: e.clientX, y: e.clientY }; freeLook(); return true; }
+      return false; },
+    move(e) { if (!pts.has(e.pointerId)) return false; pts.get(e.pointerId).x = e.clientX; pts.get(e.pointerId).y = e.clientY;
+      if (!gest) return false;
+      if (gest.mouse) { slide(e.clientX - gest.x, e.clientY - gest.y); gest.x = e.clientX; gest.y = e.clientY; return true; }
+      if (pts.size < 2) return true;
+      const g = gestOf(); let da = g.a - gest.a; if (da > PI) da -= TAU; if (da < -PI) da += TAU;
+      slide(g.mx - gest.mx, g.my - gest.my); cam.zoom = clamp(cam.zoom * gest.d / g.d, 0.45, 3.4); cam.yaw -= da; gest = g; return true; },
+    up(e) { pts.delete(e.pointerId); const was = !!gest; if (pts.size < 2 && !(gest && gest.mouse && pts.size)) gest = null; if (gest && gest.mouse) gest = null; return was; },
+    wheel(e) { e.preventDefault(); freeLook(); cam.zoom = clamp(cam.zoom * Math.exp(e.deltaY * 0.0012), 0.45, 3.4); },
+  };
+  const canvas = $("cv3");
+
+  // ---------- heights ----------
+  const SAND_D = 3;                                   // bunkers are sunk a little
+  let BOT = -SLAB;                                    // the bottom of the course slab (lower when hills dip)
+  const dipOf = ch => ch === "~" ? (W.look.hz === "crack" ? SLAB - 6 : PIT) : ch === "s" ? SAND_D : 0;
+  // corner heights of a tile: [top-left, top-right, bottom-right, bottom-left]
+  function cornersH(cx, cy) {
+    const ch = cell(cx, cy);
+    if (ch === ".") return [BOT, BOT, BOT, BOT];
+    if (ch === "r") { const d = rampDir(cx, cy);
+      if (d) { const up = ([x, y]) => (x * d[0] + y * d[1]) > 0 ? DECK : 0; return [up([-1, -1]), up([1, -1]), up([1, 1]), up([-1, 1])]; }
+      return [0, 0, 0, 0]; }
+    if (level(ch) === 1) return [DECK, DECK, DECK, DECK];
+    const dp = dipOf(ch); return [fieldAt(cx, cy) - dp, fieldAt(cx + 1, cy) - dp, fieldAt(cx + 1, cy + 1) - dp, fieldAt(cx, cy + 1) - dp];
+  }
+  function surfH(x, y) { // height of the course surface under a point (bilinear over the tile's corners)
+    const cx = Math.floor(x / TILE), cy = Math.floor(y / TILE);
+    if (cell(cx, cy) === ".") return cam.lastGround;
+    const h = cornersH(cx, cy), u = clamp(x / TILE - cx, 0, 1), v = clamp(y / TILE - cy, 0, 1);
+    return (h[0] * (1 - u) + h[1] * u) * (1 - v) + (h[3] * (1 - u) + h[2] * u) * v;
+  }
+  const groundH = (x, y) => { const cx = Math.floor(x / TILE), cy = Math.floor(y / TILE), u = clamp(x / TILE - cx, 0, 1), v = clamp(y / TILE - cy, 0, 1); // the grass level, ignoring pits
+    return (fieldAt(cx, cy) * (1 - u) + fieldAt(cx + 1, cy) * u) * (1 - v) + (fieldAt(cx, cy + 1) * (1 - u) + fieldAt(cx + 1, cy + 1) * u) * v; };
+
+  // ---------- one-time setup ----------
+  function init() {
+    R = new T.WebGLRenderer({ canvas, antialias: true });
+    R.outputEncoding = T.sRGBEncoding; R.shadowMap.enabled = true; R.shadowMap.type = T.PCFSoftShadowMap;
+    scene = new T.Scene();
+    camera = new T.PerspectiveCamera(55, 1, 2, 5000);
+    // the player: the same alien drawing as the 2D view, on a sprite that always faces the camera
+    ballCv = document.createElement("canvas"); ballCv.width = ballCv.height = 160;
+    ballTex = new T.CanvasTexture(ballCv); ballTex.encoding = T.sRGBEncoding;
+    ballSpr = new T.Sprite(new T.SpriteMaterial({ map: ballTex, transparent: true, depthWrite: false }));
+    ballSpr.scale.set(40, 40, 1); ballSpr.center.set(0.5, 0.12); ballSpr.renderOrder = 5;
+    ballMesh = new T.Mesh(new T.SphereGeometry(BALL_R, 32, 20), new T.MeshStandardMaterial({ roughness: 0.45, metalness: 0.05 }));
+    ballMesh.castShadow = true;
+    blob = new T.Mesh(new T.CircleGeometry(BALL_R, 24), new T.MeshBasicMaterial({ color: 0, transparent: true, opacity: 0.35, depthWrite: false }));
+    blob.rotation.x = -PI / 2;
+    idleRing = new T.Mesh(new T.RingGeometry(BALL_R + 6, BALL_R + 8.5, 40), new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, depthWrite: false }));
+    idleRing.rotation.x = -PI / 2;
+    landRing = new T.Mesh(new T.RingGeometry(BALL_R + 2, BALL_R + 5, 40), new T.MeshBasicMaterial({ color: 0x5dff9b, transparent: true, opacity: 0.9, depthWrite: false, side: T.DoubleSide }));
+    landRing.rotation.x = -PI / 2;
+    const dotGeo = new T.SphereGeometry(2.8, 10, 8);
+    for (let i = 0; i < 16; i++) { const m = new T.Mesh(dotGeo, new T.MeshBasicMaterial({ color: 0x5dff9b, transparent: true })); aimDots.push(m); }
+    fxGeo = new T.BufferGeometry(); fxGeo.setAttribute("position", new T.BufferAttribute(new Float32Array(600 * 3), 3));
+    fxGeo.setAttribute("color", new T.BufferAttribute(new Float32Array(600 * 3), 3));
+    fxPts = new T.Points(fxGeo, new T.PointsMaterial({ size: 5, vertexColors: true, transparent: true, depthWrite: false }));
+    fxPts.frustumCulled = false;
+    // the flag: hole number painted like the 2D one
+    flagCv = document.createElement("canvas"); flagCv.width = 128; flagCv.height = 64;
+    flagTex = new T.CanvasTexture(flagCv); flagTex.encoding = T.sRGBEncoding;
+  }
+
+  // the tucked ball's skin: the alien's colour with seams and its closed eyes (an equirectangular map)
+  function skinTex(id) {
+    const ch = CHARS.byId(id), col = ch.color, eyes = EYES[id] || 1;
+    return canvasTex(256, 128, (c, w, h) => {
+      const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, shadeHex(col, 0.25)); g.addColorStop(0.5, col); g.addColorStop(1, shadeHex(col, -0.3));
+      c.fillStyle = g; c.fillRect(0, 0, w, h);
+      // one curled seam (where the tucked-in arms and feet meet) wrapping round the ball
+      c.strokeStyle = shadeHex(col, -0.45); c.lineWidth = 6; c.lineCap = "round"; c.beginPath();
+      for (let x = 0; x <= w; x += 4) { const y = h * 0.5 + Math.sin(x / w * TAU * 2) * h * 0.18 + (x > w * 0.1 && x < w * 0.4 ? h * 0.2 : 0); x ? c.lineTo(x, y) : c.moveTo(x, y); }
+      c.stroke();
+      c.fillStyle = shadeHex(col, 0.3); c.beginPath(); c.ellipse(w * 0.25, h * 0.4, 30, 20, 0, 0, TAU); c.fill(); // the face patch
+      c.strokeStyle = "#10131f"; c.lineWidth = 6; // closed eyes on it
+      for (let i = 0; i < eyes; i++) { const ex = w * 0.25 + (i - (eyes - 1) / 2) * (eyes > 3 ? 11 : 16), ey = h * 0.38 + (eyes > 3 ? (i % 2) * 7 - 3 : 0), ew = eyes > 3 ? 5 : 8;
+        c.beginPath(); c.moveTo(ex - ew, ey); c.quadraticCurveTo(ex, ey + ew, ex + ew, ey); c.stroke(); }
+      c.fillStyle = "rgba(255,150,180,0.55)"; c.beginPath(); c.ellipse(w * 0.25 - 20, h * 0.5, 6, 3.5, 0, 0, TAU); c.ellipse(w * 0.25 + 20, h * 0.5, 6, 3.5, 0, 0, TAU); c.fill();
+    });
+  }
+
+  // ---------- building a hole ----------
+  const disposeAll = o => o.traverse(n => { if (n.geometry) n.geometry.dispose(); if (n.material) [].concat(n.material).forEach(m => { if (m.map && m.map !== ballTex && m.map !== flagTex) m.map.dispose(); m.dispose(); }); });
+  function canvasTex(w, h, paint) { const c = document.createElement("canvas"); c.width = w; c.height = h; paint(c.getContext("2d"), w, h);
+    const tx = new T.CanvasTexture(c); tx.encoding = T.sRGBEncoding; return tx; }
+  const col = s => new T.Color(s);
+
+  function build() {
+    if (!R) init();
+    if (course) { course.remove(ballSpr, ballMesh, blob, idleRing, landRing, fxPts, ...aimDots); scene.remove(course); disposeAll(course); }
+    if (scene.background) scene.background.dispose();
+    course = new T.Group(); live = []; scene.add(course);
+    BOT = Math.min(0, ...(hField || [0])) - SLAB;
+    const L = W.look;
+    // sky: the world's gradient, with stars all around
+    scene.background = canvasTex(4, 256, (c, w, h) => { const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, L.sky[1]); g.addColorStop(0.55, L.sky[0]); g.addColorStop(1, L.sky[1]); c.fillStyle = g; c.fillRect(0, 0, w, h); });
+    { const n = 700, p = new Float32Array(n * 3); let s = 7 + wi;
+      const rr = () => (s = (s * 16807) % 2147483647) / 2147483647;
+      for (let i = 0; i < n; i++) { const a = rr() * TAU, z = rr() * 1.6 - 0.4, r = Math.sqrt(1 - Math.min(1, z * z)) * 2200;
+        p.set([LW / 2 + Math.cos(a) * r, z * 2200, LH / 2 + Math.sin(a) * r], i * 3); }
+      const g = new T.BufferGeometry(); g.setAttribute("position", new T.BufferAttribute(p, 3));
+      course.add(new T.Points(g, new T.PointsMaterial({ color: 0xffffff, size: 2.2, sizeAttenuation: false, transparent: true, opacity: 0.8 }))); }
+    // lights
+    course.add(new T.HemisphereLight(0xdfeaff, 0x30304a, 0.6));
+    const sun = new T.DirectionalLight(0xffffff, 0.5); sun.position.set(LW / 2 - 220, 520, LH / 2 + 260); sun.target.position.set(LW / 2, 0, LH / 2);
+    sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0008;
+    Object.assign(sun.shadow.camera, { left: -420, right: 420, top: 420, bottom: -420, near: 50, far: 1400 }); sun.shadow.camera.updateProjectionMatrix();
+    course.add(sun, sun.target);
+
+    // course texture: every tile painted by the same drawTile the 2D view uses
+    const texCv = document.createElement("canvas"); texCv.width = LW * TEXS; texCv.height = LH * TEXS;
+    const tc = texCv.getContext("2d"); tc.scale(TEXS, TEXS); TEX3D = true;
+    tc.fillStyle = L.green[1]; tc.fillRect(0, 0, LW, LH);
+    for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) { const ch = grid[y][x]; if (ch !== ".") drawTile(tc, ch, x * TILE, y * TILE, x, y); }
+    drawTerrain(tc, false); TEX3D = false;
+    const ctex = new T.CanvasTexture(texCv); ctex.encoding = T.sRGBEncoding; ctex.anisotropy = R.capabilities.getMaxAnisotropy();
+    // tile tops (ramps tilt) and the side faces where the surface steps down
+    const top = [], tuv = [], side = [], sideCol = [];
+    const cTop = col(L.green[0]), cSide = col(shadeHex(L.green[1], -0.25)), cPit = col("#05070f"), cSand = col(wi === 2 ? "#b8784a" : "#c4ac70");
+    const quad = (arr, a, b, c, d) => arr.push(...a, ...b, ...c, ...a, ...c, ...d);
+    const uvOf = (x, z) => [x / LW, 1 - z / LH];
+    for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) {
+      const ch = grid[y][x]; if (ch === ".") continue;
+      const h = cornersH(x, y), X0 = x * TILE, X1 = X0 + TILE, Z0 = y * TILE, Z1 = Z0 + TILE;
+      const P = [[X0, h[0], Z0], [X1, h[1], Z0], [X1, h[2], Z1], [X0, h[3], Z1]];
+      quad(top, P[0], P[3], P[2], P[1]); for (const v of [P[0], P[3], P[2], P[0], P[2], P[1]]) tuv.push(...uvOf(v[0], v[2]));
+      // the four edges: [corner a, corner b, neighbour dx, dy, neighbour's matching corners]
+      for (const [a, b, dx, dy, na, nb] of [[0, 1, 0, -1, 3, 2], [1, 2, 1, 0, 0, 3], [2, 3, 0, 1, 1, 0], [3, 0, -1, 0, 2, 1]]) {
+        const nh = cornersH(x + dx, y + dy);
+        const ta = h[a], tb = h[b], ba = Math.min(ta, nh[na]), bb = Math.min(tb, nh[nb]);
+        if (ta - ba < 0.01 && tb - bb < 0.01) continue;
+        const A = P[a], B = P[b];
+        quad(side, [A[0], ta, A[2]], [B[0], tb, B[2]], [B[0], bb, B[2]], [A[0], ba, A[2]]);
+        const cc = ch === "~" ? cPit : ch === "s" ? cSand : cSide; for (let k = 0; k < 6; k++) sideCol.push(cc.r, cc.g, cc.b);
+      }
+    }
+    const mk = (pos, extra) => { const g = new T.BufferGeometry(); g.setAttribute("position", new T.Float32BufferAttribute(pos, 3)); extra && extra(g); g.computeVertexNormals(); return g; };
+    const topMesh = new T.Mesh(mk(top, g => g.setAttribute("uv", new T.Float32BufferAttribute(tuv, 2))),
+      new T.MeshLambertMaterial({ map: ctex, emissive: 0xffffff, emissiveMap: ctex, emissiveIntensity: 0.12 }));
+    topMesh.receiveShadow = true; course.add(topMesh);
+    const sideMesh = new T.Mesh(mk(side, g => g.setAttribute("color", new T.Float32BufferAttribute(sideCol, 3))), new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide }));
+    sideMesh.receiveShadow = true; sideMesh.castShadow = true; course.add(sideMesh);
+    // glow under the course, like the 2D view's halo
+    const glow = new T.Mesh(new T.PlaneGeometry(LW + 120, LH + 120), new T.MeshBasicMaterial({ map: canvasTex(128, 128, (c, w, h) => { const g = c.createRadialGradient(w / 2, h / 2, 10, w / 2, h / 2, w / 2); g.addColorStop(0, L.wall); g.addColorStop(1, "rgba(0,0,0,0)"); c.globalAlpha = 0.35; c.fillStyle = g; c.fillRect(0, 0, w, h); }), transparent: true, depthWrite: false }));
+    glow.rotation.x = -PI / 2; glow.position.set(LW / 2, BOT - 2, LH / 2); course.add(glow);
+
+    // walls: every tile edge the physics treats as a wall, standing on the lower side and rising a rail above the higher side
+    const wpos = [];
+    const prism = (x1, z1, x2, z2, b1, b2, t1, t2) => { // a wall along an edge, thickness WALL_T, bottom/top heights at each end
+      const dx = x2 - x1, dz = z2 - z1, l = Math.hypot(dx, dz), nx = -dz / l * WALL_T / 2, nz = dx / l * WALL_T / 2;
+      const ex = dx / l * WALL_T / 2, ez = dz / l * WALL_T / 2; x1 -= ex; z1 -= ez; x2 += ex; z2 += ez;
+      const v = (x, z, y) => [x, y, z];
+      const A0 = v(x1 + nx, z1 + nz, b1), B0 = v(x2 + nx, z2 + nz, b2), C0 = v(x2 - nx, z2 - nz, b2), D0 = v(x1 - nx, z1 - nz, b1);
+      const A1 = v(x1 + nx, z1 + nz, t1), B1 = v(x2 + nx, z2 + nz, t2), C1 = v(x2 - nx, z2 - nz, t2), D1 = v(x1 - nx, z1 - nz, t1);
+      quad(wpos, A1, B1, C1, D1); quad(wpos, A0, A1, D1, D0); quad(wpos, C0, C1, B1, B0); quad(wpos, D0, D1, C1, C0); quad(wpos, B0, B1, A1, A0);
+    };
+    const hAt = (cx, cy, corner) => cell(cx, cy) === "." ? null : cornersH(cx, cy)[corner];
+    for (let y = 0; y <= ROWS; y++) for (let x = 0; x < COLS; x++) if (wallBetween(x, y - 1, x, y)) { // horizontal edge on top of row y
+      const up = [hAt(x, y - 1, 3), hAt(x, y - 1, 2)], dn = [hAt(x, y, 0), hAt(x, y, 1)];
+      const hs = k => [up[k], dn[k]].filter(v => v !== null), b = k => Math.min(...hs(k)), t = k => Math.max(...hs(k)) + RAIL;
+      prism(x * TILE, y * TILE, (x + 1) * TILE, y * TILE, hs(0).length < 2 ? BOT : b(0), hs(1).length < 2 ? BOT : b(1), t(0), t(1)); }
+    for (let x = 0; x <= COLS; x++) for (let y = 0; y < ROWS; y++) if (wallBetween(x - 1, y, x, y)) { // vertical edge on the left of column x
+      const lf = [hAt(x - 1, y, 1), hAt(x - 1, y, 2)], rt = [hAt(x, y, 0), hAt(x, y, 3)];
+      const hs = k => [lf[k], rt[k]].filter(v => v !== null), b = k => Math.min(...hs(k)), t = k => Math.max(...hs(k)) + RAIL;
+      prism(x * TILE, y * TILE, x * TILE, (y + 1) * TILE, hs(0).length < 2 ? BOT : b(0), hs(1).length < 2 ? BOT : b(1), t(0), t(1)); }
+    if (wpos.length) { const wm = new T.Mesh(mk(wpos), new T.MeshLambertMaterial({ color: col(L.wall), emissive: col(L.wall), emissiveIntensity: 0.35, side: T.DoubleSide }));
+      wm.castShadow = wm.receiveShadow = true; course.add(wm); }
+
+    const add = (m, x, z, y) => { m.position.set(x, y, z); m.castShadow = true; m.receiveShadow = true; course.add(m); return m; };
+    const std = (c, o = {}) => new T.MeshStandardMaterial({ color: col(c), roughness: 0.55, metalness: 0.1, ...o });
+    // surfaces laid over some tiles, following their corners: ice glaze, water, glowing radiation
+    const overlay = (test, lift, mat) => { const pos = [];
+      for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) if (test(grid[y][x])) { const h = cornersH(x, y).map(v => v + lift), X0 = x * TILE, X1 = X0 + TILE, Z0 = y * TILE, Z1 = Z0 + TILE;
+        quad(pos, [X0, h[0], Z0], [X0, h[3], Z1], [X1, h[2], Z1], [X1, h[1], Z0]); }
+      if (!pos.length) return null; const m = new T.Mesh(mk(pos), mat); m.receiveShadow = true; course.add(m); return m; };
+    overlay(ch => ch === "i", 0.3, new T.MeshStandardMaterial({ color: 0xeaf8ff, transparent: true, opacity: 0.3, roughness: 0.06, metalness: 0.35, depthWrite: false }));
+    const hz = L.hz;
+    if (hz === "water") { const m = overlay(ch => ch === "~", PIT - 1.8, new T.MeshStandardMaterial({ color: col("#3d9fe6"), transparent: true, opacity: 0.62, roughness: 0.12, metalness: 0.2, emissive: col("#0a3a66"), emissiveIntensity: 0.35, depthWrite: false }));
+      if (m) live.push({ kind: "water", mesh: m }); }
+    if (hz === "radiation") { const m = overlay(ch => ch === "~", PIT - 2.5, new T.MeshBasicMaterial({ color: col("#c77dff"), transparent: true, opacity: 0.35, depthWrite: false }));
+      if (m) live.push({ kind: "glow", mesh: m }); }
+    if (!["water", "crack", "radiation"].includes(hz)) // Mars crystal pits: real crystals growing out of the pit, like the 2D ones
+      for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) if (grid[y][x] === "~") for (let k = 0; k < 3; k++) {
+        const ht = 18 + hashN(x, y, k) * 14, px = x * TILE + 7 + k * 13, pz = y * TILE + 14 + hashN(y, x, k) * 14, base = groundH(px, pz) - PIT;
+        const cr = new T.Mesh(new T.ConeGeometry(5, ht, 6), new T.MeshStandardMaterial({ color: col("#ff8aa0"), emissive: col("#a01a3a"), emissiveIntensity: 0.45, roughness: 0.25, metalness: 0.2, flatShading: true }));
+        cr.rotation.z = (hashN(x, k, y) - 0.5) * 0.35; add(cr, px, pz, base + ht / 2); }
+    // launch pads: booster rings that pulse
+    for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) if (grid[y][x] === "J") { const [px, pz] = ctr(x, y), h0 = surfH(px, pz);
+      for (const r of [6, 11, 16]) { const ring = new T.Mesh(new T.TorusGeometry(r, 1.1, 8, 36), new T.MeshBasicMaterial({ color: col("#4fd1ff"), transparent: true }));
+        ring.rotation.x = -PI / 2; ring.position.set(px, h0 + 0.9, pz); course.add(ring); live.push({ kind: "jring", mesh: ring, r }); } }
+    // drop holes: a metal rim and the tube going down through the deck; the exit is a pipe mouth on the ground
+    for (const d of drops) { const h0 = surfH(d.x, d.y);
+      const rim = new T.Mesh(new T.TorusGeometry(CUP_R + 2, 2, 10, 32), std("#8e97ad", { metalness: 0.6, roughness: 0.3 })); rim.rotation.x = -PI / 2; add(rim, d.x, d.y, h0 + 0.8);
+      const tube = new T.Mesh(new T.CylinderGeometry(CUP_R, CUP_R, h0 + 2, 24, 1, true), new T.MeshBasicMaterial({ color: col("#0b1220"), side: T.BackSide })); tube.position.set(d.x, h0 / 2 - 1, d.y); course.add(tube); }
+    if (exitX) { const h0 = surfH(exitX.x, exitX.y), g = new T.Group();
+      const pipe = new T.Mesh(new T.CylinderGeometry(CUP_R + 4, CUP_R + 4, 7, 28, 1, true), std("#8e97ad", { metalness: 0.6, roughness: 0.3, side: T.DoubleSide })); pipe.position.y = 3.5;
+      const lip = new T.Mesh(new T.TorusGeometry(CUP_R + 4, 1.6, 8, 28), std("#c9d6ea", { metalness: 0.5 })); lip.rotation.x = -PI / 2; lip.position.y = 7;
+      pipe.castShadow = true; g.add(pipe, lip); add(g, exitX.x, exitX.y, h0); }
+    // the tee: a rubber mat on the ground
+    { const mat = new T.Mesh(new T.BoxGeometry(32, 0.8, 24), std(shadeHex(L.green[0], 0.45), { roughness: 0.95 })); add(mat, tee[0], tee[1], surfH(tee[0], tee[1]) + 0.2); mat.castShadow = false; }
+    // ---- Earth's classic mini-golf pieces ----
+    if (wi === 3) { // the park: lawn round the course (a hole cut where the course is), trees and bushes
+      const M = 300, lawn = canvasTex(LW + 2 * M, LH + 2 * M, (c, w, h) => { c.fillStyle = "#2c5e34"; c.fillRect(0, 0, w, h);
+        let s2 = 99; const R2 = () => (s2 = (s2 * 16807) % 2147483647) / 2147483647;
+        for (let i = 0; i < 2500; i++) { c.fillStyle = R2() < 0.5 ? "rgba(90,160,80,0.35)" : "rgba(20,60,30,0.35)"; c.fillRect(R2() * w, R2() * h, 2, 3); }
+        c.save(); c.translate(M, M); TEX3D = true; drawLawn(c, R2); TEX3D = false;
+        for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) if (grid[y][x] !== ".") c.clearRect(x * TILE - 1, y * TILE - 1, TILE + 2, TILE + 2);
+        c.restore(); });
+      const lp = new T.Mesh(new T.PlaneGeometry(LW + 2 * M, LH + 2 * M), new T.MeshLambertMaterial({ map: lawn, transparent: true, alphaTest: 0.5 }));
+      lp.rotation.x = -PI / 2; lp.position.set(LW / 2, -3, LH / 2); lp.receiveShadow = true; course.add(lp); glow.visible = false;
+      const tree = (x, z, s) => { const g = new T.Group(); const tr = new T.Mesh(new T.CylinderGeometry(2.5 * s, 3.5 * s, 18 * s, 8), std("#6a4422", { roughness: 0.9 })); tr.position.y = 9 * s; g.add(tr);
+        for (const [dy, r] of [[22, 13], [32, 10], [40, 6]]) { const cn = new T.Mesh(new T.IcosahedronGeometry(r * s, 0), std(dy > 30 ? "#4caa52" : "#2f7a3a", { flatShading: true, roughness: 0.9 })); cn.position.y = dy * s; cn.castShadow = true; g.add(cn); }
+        tr.castShadow = true; add(g, x, z, -3); };
+      for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) if (grid[y][x] === ".") { const r = hashN(x, y, wi), [px, pz] = ctr(x, y);
+        if (r < 0.22) tree(px, pz, 0.8 + hashN(y, x, 2) * 0.4);
+        else if (r >= 0.5 && r < 0.7) { const b = new T.Mesh(new T.IcosahedronGeometry(9, 1), std("#3f8a45", { flatShading: true, roughness: 0.9 })); b.scale.y = 0.7; add(b, px, pz, 1); } }
+      let s3 = 7; const R3 = () => (s3 = (s3 * 16807) % 2147483647) / 2147483647;
+      for (let i = 0; i < 70; i++) { const a = R3() * TAU, d = 1 + R3() * 0.9, x = LW / 2 + Math.cos(a) * (LW / 2 + 40) * d, z = LH / 2 + Math.sin(a) * (LH / 2 + 40) * d;
+        if (x > -20 && x < LW + 20 && z > -20 && z < LH + 20) continue; tree(x, z, 0.9 + R3() * 0.7); }
+    }
+    for (const g of castles) { const h0 = surfH(g.x, g.y), grp = new T.Group(), stone = std("#b9bcc6", { roughness: 0.85 }), h = CASTLE.gap / 2, w = 32 - h; // wider than its tile, like 2D
+      for (const sx of [-1, 1]) { const blk = new T.Mesh(new T.BoxGeometry(w, 24, TILE), stone); blk.position.set(sx * (h + w / 2), 12, 0); grp.add(blk);
+        for (let k = 0; k < 3; k++) { const m = new T.Mesh(new T.BoxGeometry(w, 5, 7), stone); m.position.set(sx * (h + w / 2), 26.5, -15 + k * 15); grp.add(m); } }
+      const lint = new T.Mesh(new T.BoxGeometry(CASTLE.gap, 8, TILE), stone); lint.position.set(0, 20, 0); grp.add(lint); // over the arch
+      for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { const tw = new T.Mesh(new T.CylinderGeometry(6, 6.5, 34, 12), std("#c9ccd4", { roughness: 0.85 })); tw.position.set(sx * 28, 17, sz * 16); grp.add(tw);
+        const rf = new T.Mesh(new T.ConeGeometry(7.5, 13, 12), std("#e0414f")); rf.position.set(sx * 28, 40.5, sz * 16); grp.add(rf); }
+      const flag = new T.Mesh(new T.PlaneGeometry(9, 5), new T.MeshBasicMaterial({ color: col("#ffd25d"), side: T.DoubleSide })); flag.position.set(-28 + 4.5, 50, -16); grp.add(flag);
+      const pole = new T.Mesh(new T.CylinderGeometry(0.5, 0.5, 10, 6), std("#e6ecff")); pole.position.set(-28, 49, -16); grp.add(pole);
+      const hinge = new T.Group(); hinge.position.set(0, 0.5, TILE / 2); grp.add(hinge);
+      const bridgeGeo = new T.BoxGeometry(CASTLE.gap - 2, 1.6, 14); bridgeGeo.translate(0, 0.8, 7);
+      const plank = new T.Mesh(bridgeGeo, std("#8a5a30", { roughness: 0.9 })); hinge.add(plank);
+      grp.traverse(n => { if (n.isMesh) { n.castShadow = true; n.receiveShadow = true; } });
+      add(grp, g.x, g.y, h0); live.push({ kind: "gate", o: g, hinge }); }
+    for (const l of loops) { const h0 = surfH(l.x, l.y), grp = new T.Group(), R0 = 16;
+      for (const sx of [-9, 9]) { const rail = new T.Mesh(new T.TorusGeometry(R0, 1.6, 8, 40), std("#e6ecff", { metalness: 0.4, roughness: 0.3 })); rail.rotation.y = PI / 2; rail.position.set(sx, R0, 0); grp.add(rail); }
+      for (let k = 0; k < 12; k++) { const a = k / 12 * TAU, tie = new T.Mesh(new T.BoxGeometry(20, 1.4, 2.4), std("#ff5d7a")); tie.position.set(0, R0 - Math.cos(a) * R0, Math.sin(a) * R0); tie.rotation.x = a; grp.add(tie); }
+      for (const sx of [-12, 12]) { const leg = new T.Mesh(new T.BoxGeometry(2, R0, 2), std("#8e97ad")); leg.position.set(sx, R0 / 2, 0); grp.add(leg); }
+      grp.traverse(n => { if (n.isMesh) n.castShadow = true; }); add(grp, l.x, l.y, h0); }
+    for (const r of towers) { const h0 = surfH(r.x, r.y), grp = new T.Group();
+      const stripes = canvasTex(64, 128, (c, w, h) => { for (let k = 0; k < 6; k++) { c.fillStyle = k % 2 ? "#e0414f" : "#f2f5fa"; c.fillRect(0, k * h / 6, w, h / 6); } });
+      const body = new T.Mesh(new T.CylinderGeometry(8, TOWER_R, 48, 20), new T.MeshStandardMaterial({ map: stripes, roughness: 0.6 })); body.position.y = 24; grp.add(body);
+      const deck = new T.Mesh(new T.CylinderGeometry(10.5, 10.5, 2, 20), std("#2a3140")); deck.position.y = 49; grp.add(deck);
+      const lamp = new T.Mesh(new T.CylinderGeometry(6, 6, 7, 16), new T.MeshStandardMaterial({ color: col("#ffe28a"), emissive: col("#ffd25d"), emissiveIntensity: 1 })); lamp.position.y = 53.5; grp.add(lamp);
+      const roof = new T.Mesh(new T.ConeGeometry(8, 8, 16), std("#e0414f")); roof.position.y = 61; grp.add(roof);
+      const beamGeo = new T.ConeGeometry(14, 90, 16, 1, true); beamGeo.translate(0, -45, 0); beamGeo.rotateZ(PI / 2);
+      const beamPiv = new T.Group(); beamPiv.position.y = 53.5; grp.add(beamPiv);
+      beamPiv.add(new T.Mesh(beamGeo, new T.MeshBasicMaterial({ color: col("#fff3b0"), transparent: true, opacity: 0.16, depthWrite: false, side: T.DoubleSide })));
+      body.castShadow = roof.castShadow = deck.castShadow = true; add(grp, r.x, r.y, h0); live.push({ kind: "beam", piv: beamPiv }); }
+    // bumpers: purple posts with a glowing cap
+    for (const b of bumpers) { const g = new T.Group(), m = std("#8a3ac4", { emissive: col("#c77dff"), emissiveIntensity: 0.2 });
+      const post = new T.Mesh(new T.CylinderGeometry(BUMPER_R, BUMPER_R * 1.08, 12, 28), m); post.position.y = 6;
+      const cap = new T.Mesh(new T.SphereGeometry(BUMPER_R * 0.98, 28, 12, 0, TAU, 0, PI / 2), std("#f2dcff", { emissive: col("#c77dff"), emissiveIntensity: 0.25 })); cap.position.y = 12; cap.scale.y = 0.45;
+      post.castShadow = cap.castShadow = true; g.add(post, cap); add(g, b.x, b.y, surfH(b.x, b.y)); live.push({ kind: "bumper", o: b, g, m }); }
+    // asteroids: lumpy rocks sitting in the ground
+    for (const r of rocks) { const geo = new T.IcosahedronGeometry(ROCK_R, 1), p = geo.attributes.position;
+      for (let i = 0; i < p.count; i++) { const k = 0.82 + 0.3 * hashN(r.seed, Math.round(p.getX(i) * 3 + p.getY(i) * 7 + p.getZ(i) * 11), 1); p.setXYZ(i, p.getX(i) * k, p.getY(i) * k * 0.8, p.getZ(i) * k); }
+      geo.computeVertexNormals(); add(new T.Mesh(geo, std("#8a8073", { roughness: 0.95, flatShading: true })), r.x, r.y, surfH(r.x, r.y) + ROCK_R * 0.45); }
+    // windmills: a post with two blades sweeping at ball height
+    for (const m of mills) { const g = new T.Group(), h0 = surfH(m.x, m.y);
+      const post = new T.Mesh(new T.CylinderGeometry(3.5, 4.5, 26, 12), std("#1a2030")); post.position.y = 13; post.castShadow = true; g.add(post);
+      const rot = new T.Group(); rot.position.y = 8; g.add(rot);
+      for (const k of [0, PI / 2]) { const bl = new T.Mesh(new T.BoxGeometry(MILL.arm * 2, 6, 7), std("#e6ecff", { emissive: col("#4fd1ff"), emissiveIntensity: 0.1 })); bl.rotation.y = -k; bl.castShadow = true; rot.add(bl); }
+      const hub = new T.Mesh(new T.CylinderGeometry(8, 8, 8, 20), std("#4fd1ff", { emissive: col("#4fd1ff"), emissiveIntensity: 0.4 })); hub.position.y = 8; g.add(hub);
+      add(g, m.x, m.y, h0); live.push({ kind: "mill", o: m, rot }); }
+    // moons: cratered balls rolling round their orbit (orbit shown on the ground)
+    for (const m of moons) { const h0 = surfH(m.x, m.y);
+      const ring = new T.Mesh(new T.RingGeometry(MOON.orbit - 0.8, MOON.orbit + 0.8, 48), new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.22, depthWrite: false })); ring.rotation.x = -PI / 2; ring.position.set(m.x, h0 + 0.4, m.y); course.add(ring);
+      const mesh = new T.Mesh(new T.SphereGeometry(MOON.r, 20, 14), std("#d8d2c4", { roughness: 0.9 })); add(mesh, m.x, m.y, h0 + MOON.r);
+      live.push({ kind: "moon", o: m, mesh, h0 }); }
+    // saucers: a low hover over their track, with a shadow under them
+    for (const z of saucers) { const h0 = surfH(z.x, z.y), g = new T.Group();
+      const track = new T.Mesh(new T.PlaneGeometry(SAUCER.range * 2, 3), new T.MeshBasicMaterial({ color: col("#ff5d7a"), transparent: true, opacity: 0.35, depthWrite: false })); track.rotation.x = -PI / 2; track.position.set(z.x, h0 + 0.4, z.y); course.add(track);
+      const disc = new T.Mesh(new T.SphereGeometry(SAUCER.r, 28, 12), std("#c9cfdd", { metalness: 0.5, roughness: 0.3 })); disc.scale.y = 0.32; disc.position.y = 6.5; disc.castShadow = true;
+      const dome = new T.Mesh(new T.SphereGeometry(7, 20, 10, 0, TAU, 0, PI / 2), std("#a0e6ff", { transparent: true, opacity: 0.85, emissive: col("#4fd1ff"), emissiveIntensity: 0.3 })); dome.position.y = 9;
+      const lights = []; for (let k = 0; k < 6; k++) { const l = new T.Mesh(new T.SphereGeometry(1.4, 8, 6), new T.MeshBasicMaterial({ color: 0xffd25d })); const a = k / 6 * TAU; l.position.set(Math.cos(a) * SAUCER.r * 0.92, 6.5, Math.sin(a) * SAUCER.r * 0.92); lights.push(l); g.add(l); }
+      g.add(disc, dome); add(g, z.x, z.y, h0); live.push({ kind: "saucer", o: z, g, lights }); }
+    // gravity wells and portals: flat swirls on the ground, turning
+    const swirl = (c1, rings) => canvasTex(128, 128, (c, w) => { c.translate(w / 2, w / 2); c.lineCap = "round";
+      for (let k = 0; k < rings; k++) { c.strokeStyle = c1; c.globalAlpha = 0.9 - k * 0.18; c.lineWidth = 7; c.beginPath(); c.arc(0, 0, 14 + k * 12, k * 2, k * 2 + 3.8); c.stroke(); } });
+    for (const w of wells) { const h0 = surfH(w.x, w.y);
+      const reach = new T.Mesh(new T.RingGeometry(WELL.r - 1, WELL.r + 1, 64), new T.MeshBasicMaterial({ color: col("#c77dff"), transparent: true, opacity: 0.25, depthWrite: false })); reach.rotation.x = -PI / 2; reach.position.set(w.x, h0 + 0.5, w.y); course.add(reach);
+      const disc = new T.Mesh(new T.PlaneGeometry(56, 56), new T.MeshBasicMaterial({ map: swirl("#c77dff", 4), transparent: true, depthWrite: false })); disc.rotation.x = -PI / 2; disc.position.set(w.x, h0 + 0.6, w.y); course.add(disc);
+      const core = new T.Mesh(new T.SphereGeometry(7, 16, 10), new T.MeshBasicMaterial({ color: col("#10041c") })); core.scale.y = 0.4; core.position.set(w.x, h0, w.y); course.add(core);
+      live.push({ kind: "spin", mesh: disc, speed: 2.5 }); }
+    for (const p of portals) { const h0 = surfH(p.x, p.y);
+      const base = new T.Mesh(new T.CircleGeometry(PORTAL_R + 2, 32), new T.MeshBasicMaterial({ color: col("#0a0614") })); base.rotation.x = -PI / 2; base.position.set(p.x, h0 + 0.3, p.y); course.add(base);
+      const disc = new T.Mesh(new T.PlaneGeometry(40, 40), new T.MeshBasicMaterial({ map: swirl(p.col, 3), transparent: true, depthWrite: false })); disc.rotation.x = -PI / 2; disc.position.set(p.x, h0 + 0.6, p.y); course.add(disc);
+      const lbl = new T.Mesh(new T.PlaneGeometry(28, 12), new T.MeshBasicMaterial({ map: canvasTex(112, 48, (c, w, h) => { c.fillStyle = "#fff"; c.font = "900 34px system-ui"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText(p.ch === "A" || p.ch === "D" ? "IN" : "OUT", w / 2, h / 2); }), transparent: true, depthWrite: false }));
+      lbl.rotation.x = -PI / 2; lbl.position.set(p.x, h0 + 0.6, p.y + PORTAL_R + 9); course.add(lbl);
+      // a soft column of light so you can spot portals from low angles
+      const beam = new T.Mesh(new T.CylinderGeometry(PORTAL_R, PORTAL_R, 30, 24, 1, true), new T.MeshBasicMaterial({ color: col(p.col), transparent: true, opacity: 0.16, side: T.DoubleSide, depthWrite: false })); beam.position.set(p.x, h0 + 15, p.y); course.add(beam);
+      live.push({ kind: "spin", mesh: disc, speed: 3 }); }
+    // drop tubes: a dashed line from the drop hole on the deck down to the exit ring
+    if (exitX) for (const d of drops) { const g = new T.BufferGeometry().setFromPoints([new T.Vector3(d.x, DECK + 1, d.y), new T.Vector3(exitX.x, 1, exitX.y)]);
+      const ln = new T.Line(g, new T.LineDashedMaterial({ color: 0xc9d6ea, dashSize: 4, gapSize: 6, transparent: true, opacity: 0.6 })); ln.computeLineDistances(); course.add(ln); }
+    // Jupiter wind: streaks blowing across the wind tiles
+    if (wi === 1) { const streak = canvasTex(64, 64, (c) => { c.strokeStyle = "rgba(255,240,210,0.75)"; c.lineWidth = 4; c.lineCap = "round"; for (const [y, x] of [[12, 6], [32, 30], [52, 14]]) { c.beginPath(); c.moveTo(x, y); c.lineTo(x + 22, y); c.stroke(); } });
+      streak.wrapS = streak.wrapT = T.RepeatWrapping;
+      for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) { const ch = grid[y][x]; if (!"<>^v".includes(ch)) continue;
+        const tx = streak.clone(); tx.needsUpdate = true; tx.center.set(0.5, 0.5); tx.rotation = { ">": 0, "^": PI / 2, "<": PI, "v": -PI / 2 }[ch];
+        const pl = new T.Mesh(new T.PlaneGeometry(TILE, TILE), new T.MeshBasicMaterial({ map: tx, transparent: true, depthWrite: false })); pl.rotation.x = -PI / 2; pl.position.set((x + 0.5) * TILE, surfH((x + 0.5) * TILE, (y + 0.5) * TILE) + 0.7, (y + 0.5) * TILE); course.add(pl);
+        live.push({ kind: "wind", tx, k: x * 0.37 + y * 0.21 }); } }
+    // the cup and its flag
+    { const [cx, cy] = cup, h0 = surfH(cx, cy);
+      const lip = new T.Mesh(new T.RingGeometry(CUP_R, CUP_R + 5, 40), new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.25, depthWrite: false })); lip.rotation.x = -PI / 2; lip.position.set(cx, h0 + 0.4, cy); course.add(lip);
+      const hole = new T.Mesh(new T.CircleGeometry(CUP_R, 40), new T.MeshBasicMaterial({ color: col("#050a14") })); hole.rotation.x = -PI / 2; hole.position.set(cx, h0 + 0.5, cy); course.add(hole);
+      const rim = new T.Mesh(new T.RingGeometry(CUP_R - 1, CUP_R + 0.5, 40), new T.MeshBasicMaterial({ color: col("#a8d8ff") })); rim.rotation.x = -PI / 2; rim.position.set(cx, h0 + 0.55, cy); course.add(rim);
+      flagGrp = new T.Group(); flagGrp.position.set(cx + 2, h0, cy);
+      const pole = new T.Mesh(new T.CylinderGeometry(1, 1, 50, 8), std("#e6f0ff")); pole.position.y = 25; pole.castShadow = true; flagGrp.add(pole);
+      const fc = flagCv.getContext("2d"); fc.clearRect(0, 0, 128, 64); fc.fillStyle = "#ff5d7a"; fc.beginPath(); fc.moveTo(0, 0); fc.lineTo(128, 18); fc.lineTo(0, 64); fc.closePath(); fc.fill();
+      fc.fillStyle = "#fff"; fc.font = "900 30px system-ui"; fc.textAlign = "center"; fc.textBaseline = "middle"; fc.fillText(String(hi + 1), 40, 30); flagTex.needsUpdate = true;
+      cupFlag = new T.Mesh(new T.PlaneGeometry(26, 13, 8, 1), new T.MeshLambertMaterial({ map: flagTex, transparent: true, side: T.DoubleSide, alphaTest: 0.2 }));
+      cupFlag.geometry.translate(13, 0, 0); cupFlag.position.y = 43; cupFlag.castShadow = true; flagGrp.add(cupFlag); course.add(flagGrp); }
+    course.add(ballSpr, ballMesh, blob, idleRing, landRing, fxPts); for (const d of aimDots) course.add(d);
+    D = pathDist(); dirty = false;
+  }
+
+  // tile distance to the cup through the course (the camera looks along it)
+  function pathDist() {
+    const Dm = Array.from({ length: ROWS }, () => Array(COLS).fill(1e9)), cx = Math.floor(cup[0] / TILE), cy = Math.floor(cup[1] / TILE);
+    Dm[cy][cx] = 0; const q = [[cx, cy]];
+    while (q.length) { const [x, y] = q.shift();
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = x + dx, ny = y + dy;
+        if (cell(nx, ny) === "." || Dm[ny][nx] <= Dm[y][x] + 1 || (wallBetween(x, y, nx, ny) && cell(nx, ny) !== "J" && cell(x, y) !== "J")) continue;
+        Dm[ny][nx] = Dm[y][x] + 1; q.push([nx, ny]); } }
+    return Dm;
+  }
+  function pathYaw(x, y) { // direction a few tiles along the way to the cup
+    let cx = Math.floor(x / TILE), cy = Math.floor(y / TILE);
+    if (!D[cy] || D[cy][cx] >= 1e9) return Math.atan2(cup[1] - y, cup[0] - x);
+    for (let s = 0; s < 3; s++) { let best = null;
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const v = D[cy + dy] && D[cy + dy][cx + dx];
+        if (v !== undefined && v < D[cy][cx] && (!best || v < best[2])) best = [cx + dx, cy + dy, v]; }
+      if (!best) break; [cx, cy] = best; }
+    const [tx, ty] = (cx === Math.floor(cup[0] / TILE) && cy === Math.floor(cup[1] / TILE)) ? cup : ctr(cx, cy);
+    return Math.hypot(tx - x, ty - y) < 4 ? cam.yaw : Math.atan2(ty - y, tx - x);
+  }
+  const angLerp = (a, b, k) => { let d = (b - a) % TAU; if (d > PI) d -= TAU; if (d < -PI) d += TAU; return a + d * k; };
+
+  // ---------- camera ----------
+  function placeCamera(dt) {
+    const gh = ball.air ? cam.lastGround + ball.air.z : surfH(ball.x, ball.y);
+    if (!ball.air) cam.lastGround = gh;
+    const sp = Math.hypot(ball.vx, ball.vy);
+    if (state === "roll" && sp > 70 && !cam.manual) cam.yaw = angLerp(cam.yaw, Math.atan2(ball.vy, ball.vx), Math.min(1, dt * 1.4));
+    else if (state === "aim" && !aim && !cam.manual) cam.yaw = angLerp(cam.yaw, pathYaw(ball.x, ball.y), Math.min(1, dt * 2.2));
+    const k = Math.min(1, dt * 6); cam.tx += (ball.x - cam.tx) * k; cam.tz += (ball.y - cam.tz) * k; cam.ty += (gh - cam.ty) * k;
+    if (state === "roll" && !gest) { const r = Math.min(1, dt * 2.5); cam.px -= cam.px * r; cam.pz -= cam.pz * r; } // once the ball is moving, the camera comes back to it
+    cam.over += (cam.overTo - cam.over) * Math.min(1, dt * 4);
+    if (cam.intro > 0) cam.intro = Math.max(0, cam.intro - dt);
+    const ov = Math.max(cam.over, Math.min(1, cam.intro / 0.9));
+    const aspect = camera.aspect, far = aspect < 0.75 ? 1.45 : 1.1;
+    const fx = Math.cos(cam.yaw), fz = Math.sin(cam.yaw);
+    // follow view: behind and above the ball, looking a little ahead of it
+    const Z = far * cam.zoom, ax = cam.tx + cam.px, az = cam.tz + cam.pz;
+    const fp = [ax - fx * 120 * Z, cam.ty + 140 * Z, az - fz * 120 * Z], fl = [ax + fx * 70 * Math.min(1, cam.zoom), cam.ty, az + fz * 70 * Math.min(1, cam.zoom)];
+    // overview: the whole hole from high above, north up like the 2D map
+    const span = Math.max(LH, LW / Math.max(0.35, aspect)) * 0.62;
+    const op = [LW / 2, span * 1.55, LH / 2 + span * 0.55], ol = [LW / 2, 0, LH / 2 - 10];
+    const e = ov * ov * (3 - 2 * ov), mix = (a, b) => a.map((v, i) => v + (b[i] - v) * e);
+    const p = mix(fp, op), l = mix(fl, ol);
+    camera.position.set(p[0], p[1], p[2]); camera.lookAt(l[0], l[1], l[2]);
+  }
+  // the direction "up the screen" in world units right now (used to turn a pull-back into a putt)
+  function screenYaw() { const e = Math.max(cam.over, Math.min(1, cam.intro / 0.9)); return e > 0.5 ? -PI / 2 : cam.yaw; }
+
+  // ---------- per-frame ----------
+  function render(tt) {
+    if (dirty || !course) build();
+    const d = Math.min(2, devicePixelRatio || 1), st = $("stage"), w = st.clientWidth, h = st.clientHeight;
+    if (canvas.width !== Math.round(w * d) || canvas.height !== Math.round(h * d)) { R.setPixelRatio(d); R.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
+    const dt = Math.min(0.1, tt - (render.last || tt)); render.last = tt;
+    placeCamera(dt);
+    for (const o of live) {
+      if (o.kind === "bumper") { const f = o.o.flash / 0.3; o.g.scale.set(1 + f * 0.15, 1, 1 + f * 0.15); o.m.emissiveIntensity = 0.2 + f * 1.2; }
+      else if (o.kind === "mill") o.rot.rotation.y = -t * MILL.spin * o.o.dir;
+      else if (o.kind === "moon") { const [x, y, a] = moonPos(o.o); o.mesh.position.set(x, o.h0 + MOON.r, y); o.mesh.rotation.y = -a * 2; }
+      else if (o.kind === "saucer") { const [x, y] = saucerPos(o.o); o.g.position.x = x; o.g.position.z = y; o.lights.forEach((l, k) => l.material.color.set((Math.floor(tt * 6) + k) % 2 ? "#ff5d7a" : "#ffd25d")); }
+      else if (o.kind === "spin") o.mesh.rotation.z = tt * o.speed;
+      else if (o.kind === "wind") o.tx.offset.x = -(tt * 1.5 + o.k);
+      else if (o.kind === "water") o.mesh.position.y = Math.sin(tt * 1.8) * 0.5;
+      else if (o.kind === "glow") o.mesh.material.opacity = 0.28 + 0.14 * Math.sin(tt * 3);
+      else if (o.kind === "gate") o.hinge.rotation.x = -gateUp(o.o) * PI / 2;
+      else if (o.kind === "beam") o.piv.rotation.y = -tt * 1.6;
+      else if (o.kind === "jring") { const k = (tt * 1.2 + o.r / 16) % 1; o.mesh.material.opacity = 0.9 - k * 0.6; o.mesh.position.y = surfH(o.mesh.position.x, o.mesh.position.z) + 0.9 + k * 3; }
+    }
+    // flag ripples (hidden once the ball drops); the flag faces the camera
+    flagGrp.visible = state !== "sunk"; flagGrp.rotation.y = Math.atan2(-Math.cos(cam.yaw), -Math.sin(cam.yaw)); { const p = cupFlag.geometry.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i); p.setZ(i, Math.sin(tt * 5 - x * 0.25) * x * 0.08); } p.needsUpdate = true; }
+    // the player sprite: drawn with the same alien code as 2D
+    const lp = ball.loop, la = lp ? Math.min(1, lp.t / LOOP.time) * TAU : 0;
+    const gh = ball.air ? cam.lastGround + ball.air.z : surfH(ball.x, ball.y) + (lp ? (1 - Math.cos(la)) * 15 : 0);
+    let sx = ball.x, sz = ball.y + (lp ? lp.dir * Math.sin(la) * 14 : 0), scale = 1, hop = 0, show = true;
+    if (state === "sunk") { sx = cup[0]; sz = cup[1];
+      if (strokes > MAX_STROKES) show = false; else if (sinkT < 0.3) scale = 1 - sinkT / 0.3; else if (sinkT > 0.55) { scale = Math.min(1, (sinkT - 0.55) * 4); hop = Math.abs(Math.sin((sinkT - 0.55) * 9)) * 16; } else show = false; }
+    const bc = ballCv.getContext("2d"), sp = Math.hypot(ball.vx, ball.vy);
+    const sh = state === "sunk" ? surfH(cup[0], cup[1]) : gh, drop = state === "sunk" && sinkT < 0.3 ? sinkT * 20 : 0;
+    // standing alien (turns away and crouches as it tucks in) ...
+    const stand = Math.max(0, 1 - curl * 2);
+    if (stand > 0.02) { bc.setTransform(1, 0, 0, 1, 0, 0); bc.clearRect(0, 0, 160, 160); bc.setTransform(4, 0, 0, 4, 0, 0);
+      const sq = ball.squash * 1.5; bc.translate(20, 33.5 - BALL_R * 0.95); bc.scale(1 + sq * 0.3, 1 - sq * 0.3);
+      CHARS.draw(bc, SAVE.char, 0, 0, 10.5, tt * (sp > 20 ? 1.6 : 1), 0, clamp(ball.vx / 900, -0.5, 0.5)); ballTex.needsUpdate = true; }
+    ballSpr.visible = show && scale > 0.02 && stand > 0.02; ballSpr.position.set(sx, sh + hop - drop, sz); ballSpr.scale.set(40 * scale * stand, 40 * scale * (1 - curl * 0.5), 1);
+    // ... and the tucked ball: a real sphere in its colours, rolling with the distance it travels
+    if (ballSkin !== SAVE.char) { ballSkin = SAVE.char; if (ballMesh.material.map) ballMesh.material.map.dispose(); ballMesh.material.map = skinTex(SAVE.char); ballMesh.material.needsUpdate = true; }
+    { const dx = sx - (render.bx ?? sx), dz = sz - (render.bz ?? sz), d = Math.hypot(dx, dz); render.bx = sx; render.bz = sz;
+      if (d > 0.01 && d < 40) ballMesh.rotateOnWorldAxis(new T.Vector3(dz / d, 0, -dx / d), d / BALL_R); }
+    const tuck = curl > 0.5 ? (curl - 0.5) * 2 : 0, br = BALL_R * (0.55 + 0.45 * tuck) * scale;
+    ballMesh.visible = show && tuck > 0.02 && scale > 0.02; ballMesh.scale.setScalar(Math.max(0.01, br / BALL_R));
+    ballMesh.position.set(sx, sh + hop - drop + br, sz);
+    const ground = ball.air ? cam.lastGround : sh;
+    blob.visible = ballSpr.visible; blob.position.set(sx, ground + 0.7, sz); blob.material.opacity = 0.35 / (1 + (gh - ground + hop) / 40);
+    idleRing.visible = state === "aim" && !aim; idleRing.position.set(ball.x, gh + 0.8, ball.y); idleRing.material.opacity = 0.35 + 0.25 * Math.sin(tt * 5);
+    // landing ring while jumping
+    landRing.visible = !!ball.air && state === "roll";
+    if (ball.air) { const A = ball.air, tl = (A.vz + Math.sqrt(A.vz * A.vz + 2 * JUMP.g * Math.max(0, A.z))) / JUMP.g;
+      const lx = ball.x + ball.vx * tl, ly = ball.y + ball.vy * tl, lt = tileAt(lx, ly), bad = !lt || lt === "." || lt === "~";
+      landRing.material.color.set(bad ? "#ff5d7a" : "#5dff9b"); landRing.position.set(lx, (lt === "." ? cam.lastGround : surfH(lx, ly)) + 1, ly); landRing.scale.setScalar(1 + Math.sin(tt * 12) * 0.15); }
+    // aim dots
+    const a = state === "aim" ? aimVec() : null;
+    aimDots.forEach((m, i) => { const dd = 18 + i * 11, len = a ? 40 + a.p * 150 : 0; m.visible = !!a && dd < len;
+      if (m.visible) { const x = ball.x + a.nx * dd, y = ball.y + a.ny * dd; m.position.set(x, surfH(x, y) + 3, y); m.material.color.set(a.p < 0.5 ? "#5dff9b" : a.p < 0.85 ? "#ffd25d" : "#ff5d7a"); m.material.opacity = 1 - dd / (len + 20); } });
+    const pw = $("pow3"); pw.style.display = a ? "block" : "none"; if (a) { pw.firstChild.style.width = (a.p * 100) + "%"; pw.firstChild.style.background = a.p < 0.5 ? "#5dff9b" : a.p < 0.85 ? "#ffd25d" : "#ff5d7a"; }
+    // sparks
+    { const P = fxGeo.attributes.position, C = fxGeo.attributes.color, n = Math.min(fx.length, 600), c = new T.Color();
+      for (let i = 0; i < n; i++) { const p = fx[i]; P.setXYZ(i, p.x, surfH(p.x, p.y) + 4 + (0.8 - p.life) * 10, p.y); c.set(p.col.startsWith("rgba") ? "#ffffff" : p.col); const k = Math.max(0, p.life / 0.8); C.setXYZ(i, c.r * k, c.g * k, c.b * k); }
+      fxGeo.setDrawRange(0, n); P.needsUpdate = C.needsUpdate = true; }
+    R.render(scene, camera);
+  }
+
+  return {
+    render, surfH, screenYaw,
+    rebuild() { dirty = true; },
+    touch,
+    holeStart() { dirty = true; cam.intro = 1.6; cam.manual = false; cam.px = cam.pz = 0; cam.zoom = 1; cam.lastGround = 0; cam.tx = tee[0]; cam.tz = tee[1]; cam.ty = 0; D = null; build(); cam.yaw = pathYaw(tee[0], tee[1]); },
+    turn(dy) { cam.manual = true; cam.overTo = 0; cam.yaw += dy; },
+    overview() { cam.overTo = cam.overTo ? 0 : 1; cam.intro = 0; },
+    shot() { cam.manual = false; },
+    debug: () => ({ ballMesh, camera, T }),               // for automated tests
+  };
+})();
 
 // ============================================================
 //  LOOP
@@ -1226,7 +1935,8 @@ function frame(now) {
 // quick self-check of the maps: every hole needs exactly one tee and one cup, 9 x 16 tiles
 WORLDS.forEach((w, i) => w.holes.forEach((h, j) => { const all = h.map.join(""), bad = h.map.length !== ROWS || h.map.some(r => r.length !== COLS) || (all.match(/[TQ]/g) || []).length !== 1 || (all.match(/[CK]/g) || []).length !== 1 || (all.includes("H") && !all.includes("X"));
   if (bad) console.warn(`Alien Putt map problem: world ${i + 1} hole ${j + 1} (${h.name})`); }));
-resize(); loadHole(0, 0); $("bubble").classList.remove("on"); bubbleT = 0;
+if (!G3) $("viewBtn").style.display = "none";
+resize(); setView(SAVE.view !== "2d"); loadHole(0, 0); $("bubble").classList.remove("on"); bubbleT = 0;
 titleMenu();
 requestAnimationFrame(frame);
 </script>

@@ -279,6 +279,47 @@ function createOrbitBowling(canvas){
   const screen=new THREE.Mesh(new THREE.PlaneGeometry(screenWidth,screenHeight),screenMaterial);
   screen.position.set(0,2.66,-18.59);
   screenGroup.add(screen);
+  const streakCanvas=document.createElement("canvas");streakCanvas.width=768;streakCanvas.height=310;
+  const streakInk=streakCanvas.getContext("2d");
+  const streakTexture=new THREE.CanvasTexture(streakCanvas);
+  streakTexture.encoding=THREE.sRGBEncoding;
+  const streakPalettes=["#8cecff","#ffbd68","#ff79c8","#b8ff6d","#d4a0ff","#ffe66d","#73ffd9","#ff8b72","#9eb7ff","#f6ef99","#ff9bce","#fff2a1"];
+  function drawStreakCard(streak,time){
+    const c=streakInk,n=Math.max(2,Math.min(12,streak.count)),accent=streakPalettes[(n-2)%streakPalettes.length];
+    c.clearRect(0,0,768,310);
+    const bg=c.createLinearGradient(0,0,768,310);bg.addColorStop(0,"#11152f");bg.addColorStop(.55,"#202048");bg.addColorStop(1,"#101a32");
+    c.fillStyle=bg;c.fillRect(0,0,768,310);
+    c.save();c.translate(132,154);c.rotate(time*.12);c.strokeStyle=accent+"36";c.lineWidth=2;
+    for(let i=0;i<18;i++){c.rotate(Math.PI/9);c.beginPath();c.moveTo(0,0);c.lineTo(0,-153);c.stroke();}
+    c.restore();
+    for(let i=0;i<22;i++){
+      const x=(i*137+41)%768,y=(i*83+17)%310,r=1.5+(i%3);
+      c.globalAlpha=.35+.55*(.5+.5*Math.sin(time*3+i));c.fillStyle=i%3?"#fff4d2":accent;
+      c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.fill();
+    }
+    c.globalAlpha=1;
+    // A custom orbit-medal: each tiny alien-pin light represents one consecutive strike.
+    c.save();c.shadowColor=accent;c.shadowBlur=23;c.strokeStyle=accent;c.lineWidth=3;
+    c.beginPath();c.arc(132,154,91,0,Math.PI*2);c.stroke();c.shadowBlur=0;
+    c.strokeStyle=accent+"80";c.lineWidth=1.5;c.beginPath();c.ellipse(132,154,103,34,-.42,0,Math.PI*2);c.stroke();
+    for(let i=0;i<n;i++){
+      const a=-Math.PI/2+i*Math.PI*2/n+time*.22,x=132+Math.cos(a)*76,y=154+Math.sin(a)*76;
+      c.fillStyle=accent;c.shadowColor=accent;c.shadowBlur=12;c.beginPath();c.arc(x,y,5.5,0,Math.PI*2);c.fill();c.shadowBlur=0;
+      c.fillStyle="#fff7de";c.beginPath();c.arc(x-1.5,y-1.5,1.5,0,Math.PI*2);c.fill();
+    }
+    c.restore();
+    c.textAlign="center";c.textBaseline="middle";c.font="950 74px system-ui";c.lineJoin="round";
+    c.lineWidth=9;c.strokeStyle="#10152c";c.strokeText(String(n),132,157);
+    c.fillStyle="#fff7dc";c.shadowColor=accent;c.shadowBlur=18;c.fillText(String(n),132,157);c.shadowBlur=0;
+    c.textAlign="left";c.font="850 19px system-ui";c.fillStyle=accent;c.fillText("ALIEN ARCADE  ·  STRIKE STREAK",250,76);
+    c.font="950 43px system-ui";c.lineWidth=6;c.strokeStyle="#10152c";c.strokeText(streak.title,250,137,485);
+    c.fillStyle="#fff7dc";c.shadowColor=accent;c.shadowBlur=13;c.fillText(streak.title,250,137,485);c.shadowBlur=0;
+    c.font="800 20px system-ui";c.fillStyle="#d7def5";c.fillText(`${n} STRIKES IN A ROW`,252,181);
+    c.fillStyle="#ffffff18";c.beginPath();c.roundRect(250,213,470,34,17);c.fill();
+    c.fillStyle=accent;c.beginPath();c.roundRect(250,213,470,34,17);c.fill();
+    c.fillStyle="#151831";c.font="900 17px system-ui";c.textAlign="center";c.fillText("THE ALIENS ARE RUNNING OUT OF PINS!",485,230);
+    streakTexture.needsUpdate=true;
+  }
   const monitorCanvases=Array.from({length:2},()=>{const canvas=document.createElement("canvas");canvas.width=336;canvas.height=230;return canvas;});
   const monitorInks=monitorCanvases.map(canvas=>canvas.getContext("2d"));
   const monitorTextures=monitorCanvases.map(canvas=>{const texture=new THREE.CanvasTexture(canvas);texture.encoding=THREE.sRGBEncoding;return texture;});
@@ -547,7 +588,7 @@ function createOrbitBowling(canvas){
     renderer.setSize(w,h);
     camera.aspect=w/h;camera.updateProjectionMatrix();
   }
-  function draw({pins,ball,position,aim,live,reaction,shotResult,time,kind,events,world,guide,drift,gravityX,dialogue,frameNumber,scoreNow,shot}){
+  function draw({pins,ball,position,aim,live,reaction,shotResult,time,kind,events,world,guide,drift,gravityX,dialogue,frameNumber,scoreNow,shot,streak}){
     if(contextLost)throw new Error("WebGL context lost");
     for(const [pin,model] of pinModels)if(!pins.includes(pin)){
       scene.remove(model.group,model.shadow);pinModels.delete(pin);
@@ -648,12 +689,12 @@ function createOrbitBowling(canvas){
         screenGroup.visible=true;
         lastFeed=time;
       }
-      screenMaterial.map=pinFeed.texture;
     }else{
       lastFeed=-Infinity;
-      screenMaterial.map=signArt;
       showCaption("","");
     }
+    const screenMap=streak?(drawStreakCard(streak,time),streakTexture):live?pinFeed.texture:signArt;
+    if(screenMaterial.map!==screenMap){screenMaterial.map=screenMap;screenMaterial.needsUpdate=true;}
     renderer.render(scene,camera);
   }
   return {resize,draw,project,setBall:color=>ballMat.color.set(color)};

@@ -36,8 +36,8 @@ The Alien Arcade app now includes a **launch-time update checker** that silently
 
 1. **Bump the version** in `AndroidApp/app/build.gradle.kts`:
    ```kotlin
-   versionCode = 100  // start at 100; increment for every release (101, 102, ...)
-   versionName = "0.1.6"  // MAJOR.MINOR.PATCH; bump PATCH for routine updates
+   versionCode = 101  // start at 100; increment for every release (102, 103, ...)
+   versionName = "0.1.7"  // MAJOR.MINOR.PATCH; bump PATCH for routine updates
    ```
    Keep `versionName` in three-part `MAJOR.MINOR.PATCH` form. `versionCode` must
    still increase monotonically because Android and the update checker compare it.
@@ -53,7 +53,7 @@ The Alien Arcade app now includes a **launch-time update checker** that silently
    - Replace the existing `AlienArcade.apk` with the new one
    - **Update the release notes** to include the new version code:
      ```
-     versionCode: 3
+   versionCode: 101
      
      The newest Alien Arcade Android app (27 games in one app, offline, no ads).
      ...
@@ -124,8 +124,8 @@ To reset, set the release notes back to the installed app's `versionCode` (for e
 
 ## Current Version
 
-- Android source version: `0.1.6` (`versionCode = 100`)
-- The GitHub `latest` release must use `versionCode: 100` in its notes and attach the matching APK when this build is published.
+- Android source version: `0.1.7` (`versionCode = 101`)
+- The GitHub `latest` release must use `versionCode: 101` in its notes and attach the matching APK when this build is published.
 - The update checker is implemented, and `BuildConfig` generation is enabled.
 
 ## Future Enhancements (Optional)

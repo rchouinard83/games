@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="game-version" content="v1.0.2">
+<meta name="game-version" content="v1.0.3">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#070915">
 <title>Alien Pool</title>
@@ -2476,8 +2476,9 @@ function placeCue(t) {
     const hit = along - Math.sqrt(reach2);
     if (hit < clearLength) clearLength = Math.max(0, hit - 0.012);
   }
-  cueMesh.scale.z = clearLength / fullLength;
-  if (clearLength < 0.08) cueMesh.visible = false;
+  // Nearby balls may shorten the cue, but never cull it completely while aiming.
+  // Keep a useful visible section so a tight rack/rail position cannot hide the cue.
+  cueMesh.scale.z = Math.max(clearLength, 0.45) / fullLength;
 }
 function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now; tAll += dt;
