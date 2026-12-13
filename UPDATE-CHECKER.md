@@ -36,8 +36,8 @@ The Alien Arcade app now includes a **launch-time update checker** that silently
 
 1. **Bump the version** in `AndroidApp/app/build.gradle.kts`:
    ```kotlin
-   versionCode = 6  // increment this for every release; Android requires an integer
-   versionName = "0.1.5"  // MAJOR.MINOR.PATCH; bump PATCH for routine updates
+   versionCode = 100  // start at 100; increment for every release (101, 102, ...)
+   versionName = "0.1.6"  // MAJOR.MINOR.PATCH; bump PATCH for routine updates
    ```
    Keep `versionName` in three-part `MAJOR.MINOR.PATCH` form. `versionCode` must
    still increase monotonically because Android and the update checker compare it.
@@ -116,16 +116,16 @@ AGP 8 no longer generates `BuildConfig` by default — this must be explicitly e
 To test the update checker:
 
 1. Edit the `latest` release on GitHub
-2. Set the release notes to a `versionCode` higher than the installed app's code (for example, `7` for an installed build at `6`)
+2. Set the release notes to a `versionCode` higher than the installed app's code (for example, `101` for an installed build at `100`)
 3. Relaunch the app on your phone
 4. The update dialog should appear after a few seconds
 
-To reset, set the release notes back to the installed app's `versionCode` (for example, `6`).
+To reset, set the release notes back to the installed app's `versionCode` (for example, `100`).
 
 ## Current Version
 
-- Android source version: `0.1.5` (`versionCode = 6`)
-- The GitHub `latest` release must use `versionCode: 6` in its notes when this APK is published.
+- Android source version: `0.1.6` (`versionCode = 100`)
+- The GitHub `latest` release must use `versionCode: 100` in its notes and attach the matching APK when this build is published.
 - The update checker is implemented, and `BuildConfig` generation is enabled.
 
 ## Future Enhancements (Optional)
