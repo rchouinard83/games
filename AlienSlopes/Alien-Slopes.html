@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="game-version" content="v1.0.2">
+<meta name="game-version" content="v1.0.3">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#0a1226">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -417,8 +417,13 @@ function crash(msg) {
 function land() {
   const ch = STATS[SAVE.char], left = p.spin, air = p.airT;
   p.z = 0; p.vz = 0;
-  if (left > 1.1 && !ch.stick) { p.spin = 0; p.spinA = 0; crash("Wipeout!"); return; }
-  const spins = Math.round((p.spinA + left) / TAU); p.spin = 0; p.spinA = 0;
+  // Score by whole 360s actually rotated (spinA), not by rounding the queued
+  // remainder in: the spin counter only ever steps in whole TAU ticks.
+  const spins = Math.floor((p.spinA + 0.001) / TAU);
+  // A queued spin still more than half turned past your last completed 360 is a Wipeout unless you can stick it.
+  // (Rounding the whole queued rotation up made a 1.5-turn landing score a full 720 it never spun.)
+  if (left > TAU / 2 + 0.05 - (p.spinA % TAU) && !ch.stick) { p.spin = 0; p.spinA = 0; crash("Wipeout!"); return; }
+  p.spin = 0; p.spinA = 0;
   if (spins > 0) { const pts = SCORE.spin * spins * spins; score += pts; tricks += spins; say(p.x, p.y - 34, `${spins * 360}! +${pts}`, "#ffd25d", true); tone(520, 0.1, "triangle", 0.07); tone(780, 0.14, "triangle", 0.07, 1, 0.08); }
   else if (air > 0.75) { score += SCORE.air; say(p.x, p.y - 30, `Big air +${SCORE.air}`, "#7fe8ff"); }
   puff(p.x, p.y, "#ffffff", 8); tone(140, 0.08, "sine", 0.06); hud();
@@ -520,17 +525,21 @@ function hits(ch, top) {
         if (o.smash && ch.smash) { o.gone = true; score += SCORE.smash; p.s *= 0.85; say(o.x, o.y - 26, "SMASH!", "#ff8f5d"); puff(o.x, o.y, o.kind === "snowman" ? "#ffffff" : "#3f8a5a", 18); boomSound(0.12); hud(); }
         else {
           hit = o;
-          // Separate the rider from the obstacle along the full contact normal.
-          // A zero-distance overlap gets a stable fallback so it cannot remain embedded.
+          // Separate the rider from the obstacle along the full contact normal,
+          // then keep the result on the snow: an obstacle near an edge must not
+          // shove the rider past the forest line or back uphill of where it hit.
           const nx = dd > 0.001 ? dx / dd : Math.sin(p.d);
           const ny = dd > 0.001 ? dy / dd : -Math.cos(p.d);
           const push = o.r + PR + 1;
-          p.x = o.x + nx * push; p.y = o.y + ny * push;
+          p.x = clamp(o.x + nx * push, -HALF + PR, HALF - PR);
+          p.y = Math.min(o.y + ny * push, p.y + push);
         } } });
-    if (hit) crash({ pine: S.twist === "craters" ? "Crystal!" : S.twist === "ice" ? "Icicle!" : S.twist === "lava" ? "Ouch!" : "Tree!", sapling: "Bonk!", rock: "Rock!", snowman: "Snowman!", ufo: "Saucer!" }[hit.kind]);
-    if (p.tumble <= 0) each(sleds, p.y - 30, p.y + 30, q => { if (p.tumble > 0) return; if (Math.hypot(p.x - q.x, p.y - q.y) < q.r + PR && p.z < 18) { p.x += Math.sign(p.x - q.x || 1) * 6; crash("Sled!"); } });
-    if (grounded && p.tumble <= 0) each(lavas, p.y - 80, p.y + 80, lv => { if (p.tumble > 0) return;
-      if (Math.abs(p.y - lv.y) < lv.h / 2 && Math.abs(p.x - lv.bridge.x) > lv.bridge.w / 2) { crash("Hot hot hot!"); puff(p.x, p.y, "#ff8f3d", 18); if (state === "ride") launch(330); } });
+    if (hit) crash({ pine: S.twist === "craters" ? "Crystal!" : S.twist === "ice" ? "Icicle!" : S.twist === "lava" ? "Ouch!" : "Tree!", sapling: "Bonk!", rock: "Rock!", snowman: "Snowman!", ufo: "Saucer!" }[hit.kind] || "Bonk!");
+    // One hit per frame at most: the run-ending hit must not also trigger a sled or lava crash.
+    let hitSled = false, hitLava = false;
+    if (state === "ride" && p.tumble <= 0) each(sleds, p.y - 30, p.y + 30, q => { if (hitSled || p.tumble > 0) return; if (Math.hypot(p.x - q.x, p.y - q.y) < q.r + PR && p.z < 18) { p.x = clamp(p.x + Math.sign(p.x - q.x || 1) * 6, -HALF + PR, HALF - PR); hitSled = true; crash("Sled!"); } });
+    if (state === "ride" && grounded && !hitSled && !hit && p.tumble <= 0) each(lavas, p.y - 80, p.y + 80, lv => { if (hitLava || p.tumble > 0) return;
+      if (Math.abs(p.y - lv.y) < lv.h / 2 && Math.abs(p.x - lv.bridge.x) > lv.bridge.w / 2) { hitLava = true; crash("Hot hot hot!"); puff(p.x, p.y, "#ff8f3d", 18); if (state === "ride") launch(330); } });
   }
   if (state !== "ride") return;
   if (grounded) {
@@ -902,7 +911,7 @@ function stageIcon(cvs, s) {
   if (s === 0) { c.fillStyle = "#9a9eb8"; c.beginPath(); c.ellipse(36, 40, 10, 6, 0, 0, TAU); c.fill(); }
   if (s === 1) { c.fillStyle = "rgba(150,222,255,0.7)"; c.beginPath(); c.ellipse(32, 40, 20, 8, 0, 0, TAU); c.fill(); }
   if (s === 2) { c.fillStyle = "#ff7a22"; c.fillRect(0, 34, m, 9); c.fillStyle = "#5a4a48"; c.fillRect(8, 33, 10, 11); }
-  stamp(c, set.pine, 10, 22); stamp(c, set.pine, 47, 18); stamp(c, set.sapling, 22, 52);
+  stamp(c, set.pine, 10, 22); stamp(c, set.pine, 37, 18); stamp(c, set.sapling, 22, 52); // 37, not 47: the 34-wide pine hangs off the 56x56 icon at 47
   c.save(); c.translate(0, 0); drawPole(c, 18, 28, "#ff3d5e", -1); drawPole(c, 38, 28, "#ff3d5e", 1); c.restore();
   if (s === 3) { c.save(); c.translate(44, 50); c.scale(0.7, 0.7); drawSled(c, { x: 0, y: 0, vx: -1, col: "#ff5d7a" }, 0, false); c.restore(); }
   drawRider(c, ["blip", "runner", "jelly", "goo"][s], 28, 40, 0, 0.4, 0, 1, 0.75);
