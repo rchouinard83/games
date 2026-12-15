@@ -171,7 +171,7 @@ const ROCK_R = 15;                                  // asteroids
 const MOON = { r: 10, orbit: 24, spin: 1.8 };       // orbiting moons: size, orbit radius, speed
 const SAUCER = { r: 14, range: 60, speed: 1.2 };    // patrol saucers: size, how far each way, speed
 // Earth's classic mini-golf pieces
-const CASTLE = { gap: 28, open: 2.2, shut: 1.3 };   // castle: arch width; the drawbridge stays down (open) / up (shut) this many seconds
+const CASTLE = { gap: 30, open: 2.4, shut: 1.1 };   // castle: arch width; the drawbridge stays down (open) / up (shut) this many seconds
 const LOOP = { min: 330, time: 0.55, keep: 0.8 };   // loop-the-loop: speed needed to get round, seconds to go round, speed kept after
 const TOWER_R = 13;                                 // lighthouse
 
@@ -303,22 +303,22 @@ const WORLDS = [
       { name: "Dogleg Right", par: 2, tip: "<b>Bank it</b> off the wall round the corner.", map: [
         ".........", ".....ggg.", ".....gCg.", ".....ggg.", ".....ggg.", ".....ggg.", ".ggggggg.", ".ggggggg.",
         ".ggg.....", ".ggg.....", ".ggg.....", ".ggg.....", ".ggg.....", ".gTg.....", ".ggg.....", "........."] },
-      { name: "Ice Rink", par: 3, tip: "Pale <b>ice</b> barely slows the ball. The cup is tucked in the corner!", map: [
+      { name: "Ice Rink", par: 2, tip: "Pale <b>ice</b> barely slows the ball. The cup is tucked in the corner!", map: [
         ".........", ".Cgggggg.", ".ggggggg.", ".ggggggg.", ".g.....g.", ".g.....g.", ".giiiiig.", ".giiiiig.",
         ".giiiiig.", ".giiiiig.", ".ggggggg.", ".ggggggg.", ".ggggggg.", ".gggTggg.", ".ggggggg.", "........."] },
-      { name: "Bumper Alley", par: 3, tip: "Purple <b>bumpers</b> kick the ball back hard.", map: [
+      { name: "Bumper Alley", par: 4, tip: "Purple <b>bumpers</b> kick the ball back hard.", map: [
         ".........", ".ggggCgg.", ".ggggggg.", ".ggo.....", ".ggg.....", ".ggggggg.", ".ggggogg.", ".....ggg.",
         ".....ggg.", ".ggggggg.", ".ggoggg..", ".ggg.....", ".ggg.....", ".gTg.....", ".ggg.....", "........."] },
-      { name: "Space Crack", par: 3, tip: "Fall in a <b>crack</b> and it costs a stroke! Use the bridge.", map: [
+      { name: "Space Crack", par: 4, tip: "Fall in a <b>crack</b> and it costs a stroke! Use the bridge.", map: [
         ".........", "..ggggg..", "..gggCg..", "..ggggg..", "..ggggg..", "..g~~~~..", "..g~~~~..", "..ggggg..",
         "..ggggg..", "..ggxgg..", "..ggggg..", "..ggggg..", "..ggggg..", "..ggTgg..", "..ggggg..", "........."] },
-      { name: "Asteroid Belt", par: 2, tip: "No straight line here: <b>bank around</b> the rocks.", map: [
+      { name: "Asteroid Belt", par: 3, tip: "No straight line here: <b>bank around</b> the rocks.", map: [
         ".........", "...ggg...", "..ggCgg..", ".gxgggxg.", ".gggxggg.", ".xggggxg.", ".ggggggg.", ".ggxgxgg.",
         ".ggggggg.", ".gxgggxg.", ".ggggggg.", ".gggxggg.", "..ggggg..", "...gTg...", "...ggg...", "........."] },
       { name: "First Jump", par: 2, tip: "Hit the <b>launch pad</b> hard enough to clear the gap!", map: [
         ".........", "..ggggg..", "..Cgggg..", "..ggggg..", "..gxggg..", ".........", ".........", "..ggggg..",
         "..ggJgg..", "..ggggg..", "..ggggg..", "..ggggg..", "..ggggg..", "..gTggg..", "..ggggg..", "........."] },
-      { name: "Moon Lane", par: 2, tip: "Zig, zag, and mind the <b>moons</b>.", map: [
+      { name: "Moon Lane", par: 3, tip: "Zig, zag, and mind the <b>moons</b>.", map: [
         ".........", ".ggg.....", ".gCg.....", ".ggg.....", ".gaggggg.", ".ggggggg.", ".....ggg.", ".....gag.",
         ".....ggg.", ".ggggggg.", ".ggggagg.", ".ggg.....", ".ggg.....", ".gTg.....", ".ggg.....", "........."] },
       { name: "Ice Bridge", par: 3, map: [
@@ -330,19 +330,19 @@ const WORLDS = [
       { name: "Switchback", par: 4, map: [
         ".........", ".ggggggC.", ".ggggggg.", ".gg......", ".gggzggg.", ".ggggggg.", "......gg.", ".ggggggg.",
         ".ggggggg.", ".gg......", ".ggzgggg.", ".ggggggg.", "......gg.", ".gTggggg.", ".ggggggg.", "........."] },
-      { name: "Space Station", par: 3, tip: "Start up on the deck. Find the <b>drop hole</b>!", map: [
+      { name: "Space Station", par: 4, tip: "Start up on the deck. Find the <b>drop hole</b>!", map: [
         ".........", ".ggggggg.", ".ggCgggg.", ".ggggggg.", ".ggxgggg.", ".gggggXg.", ".ggggggg.", ".........",
         ".uuuuuuu.", ".uuuuuuu.", ".uHuuuuu.", ".uuuxuuu.", ".uuuuuuu.", ".uuuuuQu.", ".uuuuuuu.", "........."] },
       { name: "Comet Jump", par: 3, map: [
         ".........", ".....ggg.", ".....gCg.", ".....ggg.", ".....ggg.", ".....~~~.", ".....ggg.", ".....gJg.",
         ".ggggggg.", ".ggggggg.", ".ggg.....", ".ggg.....", ".ggg.....", ".gTg.....", ".ggg.....", "........."] },
-      { name: "Crack in the Ice", par: 2, map: [
+      { name: "Crack in the Ice", par: 3, map: [
         ".........", ".ggggggg.", ".ggggCgg.", ".ggggggg.", ".gg~~~~g.", ".gg~~~~g.", ".gg~~~~g.", ".gg~~~~g.",
         ".gg~~~~g.", ".gg~~~~g.", ".ggggggg.", ".ggggggg.", ".ggggggg.", ".gggTggg.", ".ggggggg.", "........."] },
-      { name: "Upper Deck", par: 3, tip: "Climb the <b>ramp</b> to the cup on the deck.", map: [
+      { name: "Upper Deck", par: 4, tip: "Climb the <b>ramp</b> to the cup on the deck.", map: [
         ".........", ".uuuuuuu.", ".uuKuuuu.", ".uuuuuuu.", ".uuuuxuu.", ".uuuuuuu.", ".uuuuuru.", ".ggggggg.",
         ".ggggggg.", ".ggxgggg.", ".ggggggg.", ".ggggggg.", ".ggggggg.", ".gTggggg.", ".ggggggg.", "........."] },
-      { name: "Bumper Gate", par: 2, map: [
+      { name: "Bumper Gate", par: 3, map: [
         ".........", ".ggggggg.", ".gggCggg.", ".ggggggg.", ".ggggggg.", ".ogogogo.", ".ggggggg.", ".gggzggg.",
         ".ggggggg.", ".gogogog.", ".ggggggg.", ".ggggggg.", ".ggggggg.", ".gggTggg.", ".ggggggg.", "........."] },
       { name: "Oort Finale", par: 4, tip: "Down the ramp, up the side, <b>jump</b>, then tuck it in behind the rocks.", map: [
@@ -353,45 +353,45 @@ const WORLDS = [
     look: { sky: ["#4a2a18", "#1a0c06"], green: ["#b07a48", "#7a4a26"], wall: "#ffb84d", hz: "radiation" },
     intro: "Storm winds push the ball, and <b>gravity wells</b> bend it off course.",
     holes: [
-      { name: "Gravity Well", par: 3, tip: "A <b>gravity well</b> pulls the ball. Let it swing you round the corner.", map: [
+      { name: "Gravity Well", par: 2, tip: "A <b>gravity well</b> pulls the ball. Let it swing you round the corner.", map: [
         ".........", ".gggggg..", ".Cgggggg.", ".ggggggg.", ".gg...gg.", ".gg...gg.", ".gg...gg.", ".gg...@g.",
         ".gg...gg.", ".gg...gg.", ".ggggggg.", ".ggggggg.", "......gg.", ".....gTg.", ".....ggg.", "........."] },
-      { name: "Tailwind", par: 3, tip: "<b>Wind streams</b> push the ball the way they blow. Ride them!", map: [
+      { name: "Tailwind", par: 2, tip: "<b>Wind streams</b> push the ball the way they blow. Ride them!", map: [
         ".........", ".ggggggg.", ".gC<<<<g.", ".ggggggg.", ".....g^g.", ".....g^g.", ".....g^g.", ".....ggg.",
         ".....ggg.", ".ggggggg.", ".ggggggg.", ".ggg.....", ".ggg.....", ".gTg.....", ".ggg.....", "........."] },
       { name: "Crosswind", par: 3, tip: "The wind blows <b>away</b> from the cup. Hug the calm edge.", map: [
         ".........", ".ggggggg.", ".gCggggg.", ".ggggggg.", ".g>>>>>>.", ".g>>>>>>.", ".ggggggg.", "......gg.",
         "......gg.", ".ggggggg.", ".ggggggg.", ".ggg.....", ".ggg.....", ".gTg.....", ".ggg.....", "........."] },
-      { name: "Twin Wells", par: 3, map: [
-        ".........", "..ggggg..", ".ggggCgg.", ".ggggggg.", ".g@ggg@g.", ".ggggggg.", ".ggg.ggg.", ".ggg.ggg.",
-        ".ggg.ggg.", ".ggggggg.", ".ggg@ggg.", ".ggggggg.", ".ggggggg.", "..ggTgg..", "..ggggg..", "........."] },
-      { name: "Radiation Belt", par: 3, tip: "Purple <b>radiation</b> costs a stroke. Find the gaps.", map: [
-        ".........", ".ggggggg.", ".ggCgggg.", ".ggggggg.", ".~~~~~gg.", ".ggggggg.", ".ggggggg.", ".gg~~~~~.",
-        ".gggzggg.", ".ggggggg.", ".~~~~~gg.", ".ggggggg.", ".ggggggg.", ".gggggTg.", ".ggggggg.", "........."] },
-      { name: "Black Hole Jump", par: 2, tip: "The well <b>bends</b> your run-up to the launch pad.", map: [
+      { name: "Twin Wells", par: 3, tip: "Weave left, then right, past <b>both wells</b>.", map: [
+        ".........", ".ggggggg.", ".gCggggg.", ".ggggggg.", ".gggg@gg.", ".ggggggg.", "......gg.", ".ggggggg.",
+        ".gg@gggg.", ".ggggggg.", ".gg......", ".ggggggg.", ".ggggggg.", ".ggggTgg.", ".ggggggg.", "........."] },
+      { name: "Radiation Belt", par: 4, tip: "Purple <b>radiation</b> costs a stroke. Find the gaps.", map: [
+        ".........", ".ggggggg.", ".ggCgggg.", ".ggggggg.", ".~~~~ggg.", ".ggggggg.", ".ggggggg.", ".ggg~~~~.",
+        ".gggzggg.", ".ggggggg.", ".~~~~ggg.", ".ggggggg.", ".ggggggg.", ".gggggTg.", ".ggggggg.", "........."] },
+      { name: "Black Hole Jump", par: 3, tip: "The well <b>bends</b> your run-up to the launch pad.", map: [
         ".........", ".ggggggg.", ".ggggCgg.", ".ggggggg.", ".ggggggg.", ".........", ".........", ".gggJggg.", // well moved off the pad (2026-12-13): it bent the jump itself
         ".ggggggg.", ".g@ggggg.", ".ggxgggg.", ".ggggggg.", ".ggggggg.", ".ggggTgg.", ".ggggggg.", "........."] },
-      { name: "Slingshot", par: 2, map: [
+      { name: "Slingshot", par: 3, map: [
         ".........", ".....ggg.", ".....gCg.", ".....ggg.", ".....ggg.", ".ggggggg.", ".gg@gggg.", ".ggggggg.",
         ".ggg.....", ".ggg.....", ".ggg.....", ".ggg.....", ".ggg.....", ".gTg.....", ".ggg.....", "........."] },
       { name: "Jet Stream", par: 2, map: [
         ".........", ".....ggg.", ".....gCg.", ".....g^g.", ".....gxg.", ".....g^g.", ".g>>>>^g.", ".g>>>>^g.",
         ".ggg.....", ".ggg.....", ".ggg.....", ".ggg.....", ".ggg.....", ".Tgg.....", ".ggg.....", "........."] },
-      { name: "Eye of the Storm", par: 2, map: [
+      { name: "Eye of the Storm", par: 3, map: [
         ".........", ".ggggggg.", ".ggggggg.", ".ggg@Cgg.", ".ggggggg.", ".ggggggg.", ".~~ggg~~.", ".~~ggg~~.",
         ".ggg.ggg.", ".ggg.ggg.", ".ggagagg.", ".ggggggg.", ".ggggggg.", ".gggTggg.", ".ggggggg.", "........."] },
       { name: "Storm Station", par: 3, map: [
         ".........", ".ggggggg.", ".gggggCg.", ".ggggggg.", ".g@ggggg.", ".ggggggg.", ".gXggggg.", ".........",
         ".uuuuuuu.", ".uuuuuuu.", ".uuxuuuu.", ".uuuuxuu.", ".uHuuuuu.", ".uuuuuuQ.", ".uuuuuuu.", "........."] },
-      { name: "Pinwheel", par: 2, map: [
+      { name: "Pinwheel", par: 3, map: [
         ".........", ".ggggggg.", ".gggCggg.", ".ggggggg.", ".gogogog.", ".ggggggg.", ".ggg@ggg.", ".ggggggg.",
         ".gogggog.", ".ggxxggg.", ".ggggggg.", ".ggggggg.", ".ggggggg.", ".gggTggg.", ".ggggggg.", "........."] },
-      { name: "Downdraft", par: 2, map: [
-        ".........", ".ggggggg.", ".ggggggg.", ".gggCggg.", ".vgvvvvv.", ".vvvvvgv.", ".ggggggg.", ".ggggggg.",
-        ".gxgggxg.", ".ggggggg.", ".gggxggg.", ".ggggggg.", ".ggggggg.", ".gggTggg.", ".ggggggg.", "........."] },
-      { name: "Belt Hopper", par: 4, tip: "Zig-zag through the gaps: <b>left</b>, <b>right</b>, <b>left</b>.", map: [
-        ".........", ".ggggggg.", ".gggggCg.", ".ggggggg.", ".gg~~~...", ".ggggggg.", ".ggggggg.", "...~~~gg.",
-        ".ggggggg.", ".ggggggg.", ".gg~~~...", ".ggggggg.", ".ggggggg.", ".gggggTg.", ".ggggggg.", "........."] },
+      { name: "Downdraft", par: 3, tip: "Climb <b>into the downdraft</b>: right side first, then left.", map: [
+        ".........", ".ggggggg.", ".ggggCgg.", ".ggggggg.", ".vvv.....", ".vvv.....", ".ggggggg.", ".ggggggg.",
+        ".....vvv.", ".....vvv.", ".ggggggg.", ".gxgggxg.", ".ggggggg.", ".ggTgggg.", ".ggggggg.", "........."] },
+      { name: "Belt Hopper", par: 3, tip: "Zig-zag through the gaps: <b>left</b>, <b>right</b>, <b>left</b>.", map: [
+        ".........", ".ggggggg.", ".gggggCg.", ".ggggggg.", ".ggg~~...", ".ggggggg.", ".ggggggg.", "...~~ggg.",
+        ".ggggggg.", ".ggggggg.", ".ggg~~...", ".ggggggg.", ".ggggggg.", ".gggggTg.", ".ggggggg.", "........."] },
       { name: "Gravity Jump", par: 2, map: [
         ".........", ".ggggggg.", ".gCggggg.", ".ggggggg.", ".~~~~~~~.", ".~~~~~~~.", ".ggggggg.", ".ggggJgg.",
         ".gggggg@.", ".ggggggg.", ".ggxgggg.", ".ggggggg.", ".ggggggg.", ".ggggTgg.", ".ggggggg.", "........."] },
@@ -404,33 +404,33 @@ const WORLDS = [
       { name: "Storm Gates", par: 3, map: [
         ".........", ".ggggggg.", ".gggCggg.", ".ggggggg.", ".~~ggg~~.", ".gggoggg.", ".ggggggg.", ".ggggggg.",
         ".ggg~ggg.", ".ggg~ggg.", ".ggggggg.", ".@ggggg@.", ".ggggggg.", ".gggTggg.", ".ggggggg.", "........."] },
-      { name: "Great Red Spot", par: 4, tip: "Ride the storm all the way round: <b>right</b>, <b>up</b>, then <b>left</b> into the cup's pocket.", map: [
-        ".........", ".ggg<<<<.", ".ggg<<<<.", ".gCg..^g.", ".ggg..^g.", ".~g~..^g.", "......gg.", "......ag.",
-        "......gg.", "......gg.", ".gggg@gg.", ".g>>>>>g.", ".g>>>>>g.", ".gTggggg.", ".ggggggg.", "........."] },
+      { name: "Great Red Spot", par: 4, tip: "All the way round the storm, then <b>putt into the wind</b> to reach the cup's pocket.", map: [
+        ".........", ".ggg>>>>.", ".ggg>>>>.", ".gCg..^g.", ".ggg..^g.", ".~g~..gg.", "......gg.", "......ag.",
+        "......gg.", "......~g.", ".gggg@gg.", ".g>>>>>g.", ".ggggggg.", ".gTggggg.", ".ggggggg.", "........."] },
     ] },
   { name: "Mars, the Red Wall", short: "Mars", hazard: "crystal field", roll: { drag: 0.55, rolling: 55 },
     look: { sky: ["#4a1c14", "#1a0806"], green: ["#a04a32", "#6a2a1a"], wall: "#ff8f5d", hz: "crystal" },
     intro: "Red dust, deep <b>sand traps</b> and <b>slopes</b> that roll you downhill.",
     holes: [
-      { name: "Sand Trap", par: 3, tip: "<b>Sand</b> slows the ball right down. Go round the rock.", map: [
+      { name: "Sand Trap", par: 2, tip: "<b>Sand</b> slows the ball right down. Go round the rock.", map: [
         ".........", "..ggggg..", "..gCggg..", "..ggggg..", "..ssssg..", "..ssssg..", "..ggggg..", "..ggxgg..",
         "..ggggg..", "...ggg...", "...ggg...", "..ggggg..", "..ggggg..", "..gggTg..", "..ggggg..", "........."] },
-      { name: "Downhill", par: 3, tip: "The arrows are <b>slopes</b>: the ball rolls that way. All downhill!", map: [
+      { name: "Downhill", par: 2, tip: "The arrows are <b>slopes</b>: the ball rolls that way. All downhill!", map: [
         ".........", ".ggggggg.", ".gTggggg.", ".ggggggg.", ".....vvv.", ".....vvv.", ".....ggg.", ".ggggggg.",
         ".g<<<<<g.", ".ggggggg.", ".vvv.....", ".vvv.....", ".ggg.....", ".ggggggg.", ".ggggggC.", "........."] },
-      { name: "The Bowl", par: 3, tip: "Up a side lane, then let the bowl <b>roll you in</b>.", map: [
+      { name: "The Bowl", par: 2, tip: "Up a side lane, then let the bowl <b>roll you in</b>.", map: [
         ".........", ".ggggggg.", ".gvvvvvg.", ".g>ggg<g.", ".g>gCg<g.", ".g>ggg<g.", ".g.....g.", ".g.....g.",
         ".ggggggg.", ".ggggggg.", ".gggxggg.", ".ggggggg.", ".ggggggg.", ".ggggTgg.", ".ggggggg.", "........."] },
-      { name: "Red Canyon", par: 3, map: [
+      { name: "Red Canyon", par: 2, map: [
         ".........", ".ggg.....", ".gCg.....", ".ggg.....", ".ggg.....", ".gggsggg.", ".ggsssgg.", ".....ggg.",
         ".....ggg.", ".....ggg.", ".....ggg.", ".....ggg.", ".....ggg.", ".....gTg.", ".....ggg.", "........."] },
-      { name: "Crystal Garden", par: 2, tip: "Red <b>crystals</b> cost a stroke. Steer between them.", map: [
+      { name: "Crystal Garden", par: 3, tip: "Red <b>crystals</b> cost a stroke. Steer between them.", map: [
         ".........", ".ggggggg.", ".ggggCgg.", ".ggggggg.", ".g~ggg~g.", ".ggg~ggg.", ".ggggggg.", ".~ggggg~.",
         ".ggg~ggg.", ".ggggggg.", ".g~g~g~g.", ".ggggggg.", ".ggggggg.", ".gggTggg.", ".ggggggg.", "........."] },
       { name: "Uphill Climb", par: 2, tip: "Uphill! Putt <b>harder</b> or it rolls back.", map: [
         ".........", ".....ggg.", ".....gCg.", ".....vvv.", ".....vvv.", ".ggggvvv.", ".ggggggg.", ".ggg.....",
         ".ggg.....", ".ggg.....", ".ggg.....", ".ggg.....", ".ggg.....", ".gTg.....", ".ggg.....", "........."] },
-      { name: "Dune Sea", par: 3, map: [
+      { name: "Dune Sea", par: 2, map: [
         ".........", ".sssssss.", ".sssCsss.", ".sssgsss.", ".ssgggss.", ".sgggggs.", ".ggsssgg.", ".ggsssgg.",
         ".ggsssgg.", ".sggxggs.", ".ssgggss.", ".sssgsss.", ".sssgsss.", ".sssTsss.", ".sssssss.", "........."] },
       { name: "Canyon Jump", par: 2, tip: "A wide canyon. <b>Big putt</b> onto the launch pad!", map: [
@@ -439,7 +439,7 @@ const WORLDS = [
       { name: "Mesa Top", par: 3, map: [
         ".........", ".uuuuuuu.", ".uuuKuuu.", ".uuuuuuu.", ".uuxuxuu.", ".uuuuuuu.", ".uruuuuu.", ".ggggggg.",
         ".g>>>>>g.", ".ggggggg.", ".ggggggg.", ".gsssggg.", ".ggggggg.", ".ggggggT.", ".ggggggg.", "........."] },
-      { name: "Crystal Maze", par: 3, map: [
+      { name: "Crystal Maze", par: 4, map: [
         ".........", ".ggggggg.", ".gggggCg.", ".ggggggg.", ".~~~~ggg.", ".ggggggg.", ".ggggggg.", ".ggg~~~~.",
         ".ggggggg.", ".ggggggg.", ".~~~~ggg.", ".ggggggg.", ".ggggggg.", ".gTggggg.", ".ggggggg.", "........."] },
       { name: "Sand Moat", par: 2, map: [
@@ -448,22 +448,22 @@ const WORLDS = [
       { name: "Rolling Hills", par: 2, map: [
         ".........", ".ggggggg.", ".gggCggg.", ".ggggggg.", ".>>>>>>>.", ".ggggggg.", ".<<<<<<<.", ".ggggggg.",
         ".>>>>>>>.", ".gxgggxg.", ".<<<<<<<.", ".gggxggg.", ".ggggggg.", ".gggTggg.", ".ggggggg.", "........."] },
-      { name: "Olympus", par: 3, tip: "The tallest climb on Mars. <b>Full power!</b>", map: [
+      { name: "Olympus", par: 2, tip: "The tallest climb on Mars. <b>Full power!</b>", map: [
         ".........", "...ggg...", "...gCg...", "...sss...", "..ggggg..", "..vvvvv..", "..vvvvv..", "..ggggg..",
         "..vvvvv..", "..ggxgg..", "..ggggg..", "..~ggg~..", "..ggggg..", "..ggTgg..", "..ggggg..", "........."] },
-      { name: "Bumper Canyon", par: 3, map: [
+      { name: "Bumper Canyon", par: 4, map: [
         ".........", ".ggg.....", ".gCg.....", ".ggg.....", ".gggggg..", ".gggoggg.", ".....ggg.", ".....gag.",
         ".ggggggg.", ".ggogggg.", ".ggg.....", ".ggg.....", ".ggg.....", ".gTg.....", ".ggg.....", "........."] },
       { name: "Dust Devil", par: 2, map: [
         ".........", ".ggggggg.", ".ggggggg.", ".g<^^^>g.", ".g<gCg>g.", ".g<vvv>g.", ".gvvvvvg.", ".ggggggg.",
         ".gggxggg.", ".ggggggg.", ".ggggggg.", ".ggggggg.", ".ggggggg.", ".gggTggg.", ".ggggggg.", "........."] },
-      { name: "The Red Wall", par: 4, map: [
+      { name: "The Red Wall", par: 5, map: [
         ".........", ".ggggggC.", ".ggggggg.", ".~~~~ggg.", ".ggggggg.", ".ggggggg.", ".ggg~~~~.", ".ggggggg.",
         ".ggggggg.", ".~~~~ggg.", ".ggggggg.", ".ggggggg.", ".ggg~~~~.", ".ggggggg.", ".gTggggg.", "........."] }, // gaps 3 wide (2026-12-13: 2-wide needed pixel-perfect aim)
       { name: "Lava Tube", par: 3, tip: "Drop through the deck, then dodge the crystals.", map: [
         ".........", ".ggggggg.", ".ggggggC.", ".gg~~ggg.", ".ggggggg.", ".gXggggg.", ".ggggggg.", ".........",
         ".uuuuuuu.", ".uuuuuuu.", ".uxuuuxu.", ".uuuHuuu.", ".uuuxuuu.", ".uuuuuuu.", ".uuuQuuu.", "........."] },
-      { name: "Mars Finale", par: 4, tip: "Up the crystal lane, then let the <b>slope</b> feed you onto the sandy green.", map: [
+      { name: "Mars Finale", par: 3, tip: "Up the crystal lane, then let the <b>slope</b> feed you onto the sandy green.", map: [
         ".........", ".sssss...", ".sgCgs...", ".sgggg<<.", ".sssssgg.", ".....ggg.", ".....g~g.", ".....ggg.",
         ".....gxg.", ".....ggg.", ".ggggggg.", ".gx~gggg.", ".ggggggg.", ".gTggggg.", ".ggggggg.", "........."] },
     ] },
@@ -471,16 +471,16 @@ const WORLDS = [
     look: { sky: ["#123a32", "#081a16"], green: ["#4aa860", "#2a7040"], wall: "#c9d6e2", hz: "water" },
     intro: "Home turf: city <b>portals</b>, spinning <b>windmills</b> and ponds.",
     holes: [
-      { name: "Castle Gate", par: 3, tip: "Through the castle arch while the <b>drawbridge is down</b>.", map: [
+      { name: "Castle Gate", par: 4, tip: "Through the castle arch while the <b>drawbridge is down</b>.", map: [
         ".........", ".ggggggg.", ".gCggggg.", ".ggggggg.", "......c..", ".....ggg.", ".....ggg.", ".ggggggg.",
         ".ggggggg.", ".ggg.....", ".ggg.....", ".ggg.....", ".ggg.....", ".gTg.....", ".ggg.....", "........."] },
       { name: "Windmill", par: 3, tip: "Time your putt through the <b>windmill</b>, then turn the corner.", map: [
         ".........", ".ggggg...", ".gCggg...", ".ggggg...", "...ggg...", "..ggggg..", "..ggWgg..", "..ggggg..",
         "...ggg...", "...ggg...", "...ggg...", "...ggg...", "...ggg...", "...gTg...", "...ggg...", "........."] },
-      { name: "City Block", par: 3, map: [
+      { name: "City Block", par: 2, map: [
         ".........", ".ggggggg.", ".gCggggg.", ".ggggggg.", ".g....gg.", ".g....gg.", ".g....gg.", ".g....gg.",
         ".g....gg.", ".ggggggg.", ".ggggggg.", ".ggggggg.", ".ggggggg.", ".gggTggg.", ".ggggggg.", "........."] },
-      { name: "The Pond", par: 3, tip: "Line up the <b>bridge</b>: the rails keep you dry once you're on it.", map: [
+      { name: "The Pond", par: 4, tip: "Line up the <b>bridge</b>: the rails keep you dry once you're on it.", map: [
         ".........", ".ggggggg.", ".ggCgggg.", ".ggggggg.", ".~~~~~b~.", ".~~~~~b~.", ".~~~~~b~.", ".~~~~~b~.",
         ".ggggggg.", ".ggggggg.", ".ggggggg.", ".ggggggg.", ".ggggggg.", ".gTggggg.", ".ggggggg.", "........."] },
       { name: "Two Portals", par: 3, tip: "Purple is <b>fast</b> but lands by a bumper. Orange is <b>safe</b>: then cross the bridge.", map: [
@@ -489,7 +489,7 @@ const WORLDS = [
       { name: "Traffic", par: 2, tip: "A <b>saucer</b> patrols in front of the cup. Wait for your gap.", map: [
         ".........", ".ggggggg.", ".gggCggg.", ".gggzggg.", ".ggggggg.", ".gWgggWg.", ".ggggggg.", ".gggzggg.",
         ".ggggggg.", ".gggWggg.", ".ggggggg.", ".ggg.ggg.", ".ggggggg.", ".gggTggg.", ".ggggggg.", "........."] },
-      { name: "Lighthouse Point", par: 3, tip: "Round the <b>lighthouse</b> to the cup.", map: [
+      { name: "Lighthouse Point", par: 2, tip: "Round the <b>lighthouse</b> to the cup.", map: [
         ".........", ".ggggggg.", ".ggggCgg.", ".ggggggg.", ".ggggggg.", ".ggggLgg.", ".~~~ggg~.", ".~~~ggg~.",
         ".ggggggg.", ".ggggggg.", ".ggLgggg.", ".ggggggg.", ".ggggggg.", ".gggggTg.", ".ggggggg.", "........."] },
       { name: "Subway", par: 2, tip: "Portal to portal to portal...", map: [
@@ -501,13 +501,13 @@ const WORLDS = [
       { name: "Loop-the-Loop", par: 3, tip: "Hit the <b>loop</b> hard, or take the slow sandy way round.", map: [
         ".........", ".ggggggg.", ".gCggggg.", ".ggggggg.", ".g...ggg.", ".s....l..", ".s...ggg.", ".g...ggg.",
         ".ggggggg.", ".ggggggg.", ".ggg~ggg.", ".ggg~ggg.", ".ggggggg.", ".ggggTgg.", ".ggggggg.", "........."] },
-      { name: "Harbor", par: 2, tip: "Portal across the harbor, then <b>bank off the dock</b>.", map: [
+      { name: "Harbor", par: 4, tip: "Portal across the harbor, then <b>bank off the dock</b>.", map: [
         ".........", ".ggggggg.", ".Lg..gCg.", ".gg..ggg.", ".gBggggg.", ".~~~~~~~.", ".~~~~~~~.", ".~~~~~~~.",
         ".~~~~~~~.", ".ggggggg.", ".ggggAgg.", ".ggggggg.", ".ggggggg.", ".gTggggg.", ".ggggggg.", "........."] },
       { name: "Main Street", par: 4, map: [
         ".........", ".ggggggC.", ".ggggggg.", ".ggggggg.", ".ggggggg.", ".ggggWgg.", ".....ggg.", ".ggggggg.",
         ".gggWggg.", ".ggg.....", ".ggggggg.", ".ggggggg.", ".....ggg.", ".gTggggg.", ".ggggggg.", "........."] },
-      { name: "Bridges", par: 3, tip: "Two rows of <b>bridges</b>, and a saucer between them.", map: [
+      { name: "Bridges", par: 4, tip: "Two rows of <b>bridges</b>, and a saucer between them.", map: [
         ".........", ".ggggggg.", ".ggCgggg.", ".ggggggg.", ".~b~~~b~.", ".~b~~~b~.", ".ggggggg.", ".gggzggg.",
         ".~~~b~~~.", ".~~~b~~~.", ".ggggggg.", ".ggggggg.", ".ggggggg.", ".ggggTgg.", ".ggggggg.", "........."] },
       { name: "Castle Hill", par: 3, tip: "Putt <b>up the hill</b> and through the castle. Too soft and it rolls back down.", map: [
@@ -522,7 +522,7 @@ const WORLDS = [
       { name: "Pond Jump", par: 3, tip: "Jump the pond, between the moons.", map: [
         ".........", ".ggggggg.", ".gggggCg.", ".gggxggg.", ".~~~~~~~.", ".~~~~~~~.", ".~~~~~~~.", ".ggggggg.",
         ".gagJgag.", ".ggggggg.", ".ggggggg.", ".gxgggxg.", ".ggggggg.", ".gggTggg.", ".ggggggg.", "........."] },
-      { name: "Final Stand", par: 3, tip: "Portal into the pocket, <b>time the windmill</b> out of it, then bank home round the rock.", map: [
+      { name: "Final Stand", par: 4, tip: "Portal into the pocket, <b>time the windmill</b> out of it, then bank home round the rock.", map: [
         ".........", ".ggggggg.", ".gCggggg.", ".ggxgggg.", ".~~~gggg.", ".~~~gggg.", ".gggggWg.", ".gggg.gg.",
         ".gggg.gB.", ".........", ".ggggggg.", ".ggsgAgg.", ".gxggggg.", ".gTggggg.", ".ggggggg.", "........."] },
     ] },

@@ -56,6 +56,14 @@ File: `AlienSlopes/Alien-Slopes.html`
 - Fixed Mother Blob's magnet pickup logic: it moves crystals, which changes their sort order, so the game now snapshots nearby crystals and restores their y-order after each pull. This keeps later pickup searches reliable.
 - Fixed obstacle separation so a collision pushes the rider away along the full contact direction, including direct-center overlaps.
 
+### Bug-review fixes (v1.0.3)
+
+- Fixed edge teleport: an obstacle hit near the slope edges could push the rider past `±(HALF − PR)` until the next frame's clamp yanked it back, and the full push could even shove the rider uphill past the obstacle. The push-out is now clamped to the playable width and never moves the rider back uphill.
+- Fixed double crash penalties on the run-ending hit: a tree hit that emptied the last heart no longer also charges the sled and lava penalties in the same frame. Obstacle, sled, and lava hits are now mutually exclusive per frame (obstacle > sled > lava), and the sled bump is clamped on the slope too.
+- Fixed spin-landing math: spins are scored from the rotation actually completed (`spinA`) instead of rounding the queued remainder up, so a 1.5-turn landing scores one 360 rather than a phantom 720. The wipeout check now compares the leftover spin to the distance past the last completed 360, so a big half-spin (e.g. one tap plus a half turn done) lands cleanly instead of wiping out, while landing well past a completed turn still wipes out. Goo still sticks any landing.
+- Fixed a wrong crash message: an obstacle kind missing from the message table (or a future kind) showed `undefined`; it now falls back to "Bonk!".
+- Fixed the stage picker icon: the right-hand pine sprite was centered past the 56-unit icon and clipped off the edge; it is now drawn fully inside.
+
 ### Art and presentation
 
 - Added faint carved route grooves, wind-shaped snow bands, edge shading, and reflective course markers.
@@ -64,7 +72,7 @@ File: `AlienSlopes/Alien-Slopes.html`
 
 ## Checks recorded
 
-- Alien Slopes: both inline JavaScript blocks passed `node --check`.
+- Alien Slopes (v1.0.3 bug fixes): both inline JavaScript blocks passed `node --check`. Verified in a headless browser: edge obstacle push stays within ±241, a last-heart tree hit over a sled and lava pool charges exactly one heart, spin landings score 150/600 for 1/2 completed turns, the half-spin-past-360 landing survives, and Goo still sticks.
 - Generated all 32 Slopes runs across four stages. Checked that course object lists stayed sorted, hazards stayed clear of the intended racing line, and every lava section had an approach ramp.
 - `git diff --check` passed for the Slopes change.
 - This changelog does not claim a full browser playthrough for all four games.
