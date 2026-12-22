@@ -243,8 +243,8 @@
   #overlay.splash #splashCv { display: block; }
   #gameVersion { display: none; position: absolute; right: 12px; bottom: max(12px, env(safe-area-inset-bottom)); color: #d5ddef; font-size: 12px; pointer-events: none; }
   #overlay.splash #gameVersion { display: block; }
-  /* the shared feedback flag and version badge sit over the Arc tower card during play: show them only with a menu open */
-  body:not(:has(#overlay[style*="flex"])) .panther-fab, body:not(:has(#overlay[style*="flex"])) .panther-version { display: none !important; }
+  /* the shared version badge sits over the Arc tower card during play: show it only with a menu open */
+  body:not(:has(#overlay[style*="flex"])) .panther-version { display: none !important; }
   #ovBox .splashLinks { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-top: 8px; }
   #ovBox .splashLinks button { min-width: 0; font-size: 14px; }
   #ovBox .splashLinks .new-player-help {
