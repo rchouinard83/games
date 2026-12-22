@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="game-version" content="v1.1.0">
+<meta name="game-version" content="v1.1.1">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#101229">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -228,7 +228,7 @@ body.splashBehind .overlay,body.splashBehind .arcade-menu{z-index:70;background:
 @media(max-width:360px) { #panel .face-list { gap:6px; } #panel .face-card { padding:5px 3px 7px; } #panel .face-card canvas { height:70px; } #panel .face-card small { font-size:9px; } }
 /* Cohesive, higher-contrast play HUD */
 body { background:radial-gradient(ellipse at 50% 2%,#382949 0%,#17182d 44%,#090d1b 100%); }
-main { max-width:620px; gap:7px; }
+main { max-width:1180px; gap:7px; } /* the lane fills whatever screen it gets, unfolded phones included */
 .top { padding:9px 12px; border:1px solid #ffffff18; border-radius:15px; background:linear-gradient(120deg,#20213bcc,#17182dc9); box-shadow:0 8px 22px #0003,inset 0 1px #ffffff0c; }
 .kicker { color:#c6bedf; }
 button,a.button { border-color:#ffffff26; border-radius:12px; background:linear-gradient(145deg,#343650,#23253d); box-shadow:0 4px 12px #0003,inset 0 1px #ffffff12; transition:transform .14s ease,filter .14s ease,border-color .14s ease; }
@@ -316,6 +316,17 @@ button.primary { background:linear-gradient(120deg,#efff9a,#c7f367);border-color
   #panel .match-options { display: grid; grid-template-columns: 3fr 2fr; gap: 12px; }
   #panel .lane-options { grid-template-columns: repeat(3, minmax(0, 1fr)); margin-bottom: 0; }
   #panel #laneDetails { font-size: 12px; }
+}
+/* phone turned sideways: lane on the left, scorecard and controls stacked on the right */
+@media (max-height: 500px) and (orientation: landscape) {
+  main { max-width: none; display: grid; grid-template-columns: minmax(0, 1fr) clamp(210px, 32vw, 290px); grid-template-rows: repeat(5, auto); align-content: center; gap: 6px 10px; }
+  main > .arena { grid-column: 1; grid-row: 1 / -1; height: calc(100dvh - 16px); }
+  main > :is(.top, .score, .status, .controls, .actions) { grid-column: 2; margin: 0; min-width: 0; }
+  main > .top { padding: 6px 10px; } main > .top :is(.kicker, h1) { display: none; } main > .top .stage { text-align: left; }
+  main > .score { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 3px; }
+  main > .score .frame { padding: 2px; min-height: 0; }
+  main > .actions:not([hidden]) { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
+  main > :is(.controls, .actions) button { min-height: 40px; padding: 4px 6px; font-size: 13px; }
 }
 </style>
 </head>
@@ -1317,14 +1328,15 @@ function draw(){
     ctx.fillStyle="#f2ff92";ctx.fillText(text,width*.5,y);
   }
 }
-// The lane is always drawn at the same shape (LANE_ASPECT = width / height) so it looks right on every screen:
+// The view fills all the space it gets. LANE_ASPECT is the shape the lane itself was framed for: wider screens
+// show more of the hall on both sides, narrower ones zoom out a touch so the lane never gets cropped.
 // the canvas is made as big as fits in the space left over, and centred.
 const LANE_ASPECT=.72;
 function resize(){
   const box=cv.parentElement.getBoundingClientRect();
   let w=box.width,h=box.height;
   if(w<=0||h<=0)return;
-  if(w/h>LANE_ASPECT)w=h*LANE_ASPECT;else h=w/LANE_ASPECT;
+  w=Math.min(w,h*2.3);h=Math.min(h,w/.5);
   width=Math.floor(w);height=Math.floor(h);ratio=Math.min(2,window.devicePixelRatio||1);
   cv.style.width=width+"px";cv.style.height=height+"px";
   cv.width=Math.round(width*ratio);cv.height=Math.round(height*ratio);
@@ -1379,7 +1391,7 @@ cv.addEventListener("pointermove",e=>{
   }else{
     gesture.preview=null;
     if(Math.abs(dx)>6&&Math.abs(dx)>=Math.abs(dy)*.65){
-      position=clamp(gesture.position+dx/(width*.38),-.72,.72);
+      position=clamp(gesture.position+dx/(Math.min(width,height*LANE_ASPECT)*.38),-.72,.72);
     }
   }
 });

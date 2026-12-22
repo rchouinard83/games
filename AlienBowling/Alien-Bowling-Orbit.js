@@ -17,7 +17,7 @@ function createOrbitBowling(canvas){
   scene.fog=new THREE.Fog(0x171c27,20,39);
   const camera=new THREE.PerspectiveCamera(42,0.72,.1,65);
   // aiming view, and the closer view the camera glides to while the ball rolls
-  const AIM_VIEW={y:2.2,z:3.65,lookY:.25,lookZ:-5.7}, PIN_VIEW={y:1.95,z:-9.1,lookY:.98,lookZ:-16};
+  const AIM_VIEW={y:2.2,z:3.65,lookY:.25,lookZ:-5.7}, PIN_VIEW={y:2.0,z:-7.9,lookY:1.44,lookZ:-16};
   const view={...AIM_VIEW};let viewTime=null,shake=0;
   camera.position.set(0,view.y,view.z);
   camera.lookAt(0,view.lookY,view.lookZ);
@@ -727,7 +727,9 @@ function createOrbitBowling(canvas){
     renderer.setPixelRatio(slowest>1?Math.min(1.25,ratio):ratio);
     renderer.setSize(w,h);
     mirror.setSize(Math.max(64,Math.round(w*.75)),Math.max(64,Math.round(h*.75)));
-    camera.aspect=w/h;camera.updateProjectionMatrix();
+    camera.aspect=w/h;
+    const half=Math.tan(21*Math.PI/180)*Math.max(1,.72/camera.aspect); // 42 degrees tall, more on narrow screens
+    camera.fov=Math.atan(half)*360/Math.PI;camera.updateProjectionMatrix();
   }
   function draw({pins,ball,position,aim,live,reaction,shotResult,time,kind,events,world,guide,drift,gravityX,dialogue,frameNumber,scoreNow,shot,streak}){
     if(contextLost)throw new Error("WebGL context lost");
