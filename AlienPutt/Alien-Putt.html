@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="game-version" content="v1.1.0">
+<meta name="game-version" content="v1.2.0">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#060c1c">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -18,6 +18,8 @@
   .chip small { display: block; font-size: 9.5px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--dim); font-weight: 700; }
   .spacer { flex: 1; }
   .hudBtn { background: rgba(14,26,48,0.9); color: var(--ink); border: 1px solid var(--line); border-radius: 12px; font: inherit; font-weight: 900; font-size: 15px; padding: 0 11px; }
+  @media (max-width: 440px) { #hud { gap: 4px; } .chip { padding: 4px 7px 5px; font-size: 14px; } .chip small { font-size: 9px; letter-spacing: .04em; } .hudBtn { padding: 0 8px; font-size: 14px; min-width: 34px; } }
+  @media (max-width: 370px) { .chip { font-size: 12.5px; padding: 4px 5px; } .chip small { font-size: 8px; letter-spacing: 0; } .hudBtn { padding: 0 6px; font-size: 13px; min-width: 28px; } }
   #stage { flex: 1; min-height: 0; width: 100%; display: flex; align-items: center; justify-content: center; position: relative; }
   #cv3 { position: absolute; inset: 0; width: 100%; height: 100%; display: none; border-radius: 16px; touch-action: none; }
   body.v3 #cv { display: none; } body.v3 #cv3 { display: block; }
@@ -720,7 +722,7 @@ function collideSeg(ax, ay, bx, by, ox, oy, w, e) {
   const nx = dx / d, ny = dy / d, sx = -w * (py - oy), sy = w * (px - ox); // the surface's own speed at the contact point
   const vn = (ball.vx - sx) * nx + (ball.vy - sy) * ny;
   ball.x = px + nx * r; ball.y = py + ny * r;
-  if (vn < 0) { ball.vx -= (1 + e) * vn * nx; ball.vy -= (1 + e) * vn * ny; if (-vn > 60) tone(180, 0.06, "triangle", Math.min(0.08, -vn / 6000)); return true; }
+  if (vn < 0) { ball.vx -= (1 + e) * vn * nx; ball.vy -= (1 + e) * vn * ny; if (-vn > 60) { tone(180, 0.06, "triangle", Math.min(0.08, -vn / 6000)); knock(620, 0.07, Math.min(0.7, -vn / 700)); } return true; }
   return false;
 }
 function movingHits() { // windmills, moons and saucers (they can also knock a resting ball)
@@ -744,6 +746,7 @@ function hazard(msg) {
 function sink() {
   state = "sunk"; sinkT = 0; ball.vx = ball.vy = 0;
   const one = strokes === 1; burst(cup[0], cup[1], one ? "#ffd25d" : "#5dff9b", one ? 40 : 18);
+  for (const [f, d] of [[900, 0], [700, 0.07], [540, 0.13], [430, 0.18]]) knock(f, 0.05, 0.5, 4, d); // the rattle into the cup
   (one ? [523, 659, 784, 1047, 1319] : [523, 659, 784]).forEach((f, i) => tone(f, 0.2, "triangle", 0.09, 0, i * 0.09));
   const ch = CHARS.byId(SAVE.char).name;
   say(one ? `<b>HOLE IN ONE!</b> ${ch} is amazed!` : `<b>${scoreName(strokes - H.par)}!</b>`, 2.5);
@@ -787,7 +790,7 @@ el.addEventListener("pointerup", e => { if (view3D && el.id === "cv3" && G3.touc
   const v = PUTT.maxPower * (a.p * a.p * 0.6 + a.p * 0.4); // a gentle curve, so short putts are easy to control
   ball.vx = a.nx * v; ball.vy = a.ny * v; ball.last = [ball.x, ball.y]; ball.rollT = 0; ball.still = 0;
   strokes++; $("hStrokes").textContent = strokes; state = "roll";
-  tone(220 + a.p * 260, 0.08, "triangle", 0.09); $("bubble").classList.remove("on"); if (G3) G3.shot();
+  tone(220 + a.p * 260, 0.08, "triangle", 0.09); knock(1500, 0.05, 0.35 + a.p * 0.5); knock(300, 0.07, 0.3 + a.p * 0.3); $("bubble").classList.remove("on"); if (G3) G3.shot();
 });
 el.addEventListener("pointercancel", e => { aim = null; if (view3D && el.id === "cv3") G3.touch.up(e); });
 }
@@ -1138,6 +1141,15 @@ let bubbleT = 0;
 function say(html, secs = 3) { $("bubble").innerHTML = html; $("bubble").classList.add("on"); bubbleT = secs; }
 let AC = null;
 function audio() { if (!AC) try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} if (AC && AC.state === "suspended") AC.resume(); }
+// a short filtered-noise hit: wood, glass or metal depending on the pitch
+let hitNoise = null;
+function knock(freq, dur, vol, q = 2.5, delay = 0) {
+  if (!AC || !true) return;
+  if (!hitNoise || hitNoise.sampleRate !== AC.sampleRate) { hitNoise = AC.createBuffer(1, AC.sampleRate * 0.4, AC.sampleRate); const d = hitNoise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.sin(i * 12.9898 + (i % 173) * 78.233) * 43758.5453 % 1; }
+  const s = AC.currentTime + delay, n = AC.createBufferSource(), f = AC.createBiquadFilter(), g = AC.createGain();
+  n.buffer = hitNoise; f.type = "bandpass"; f.frequency.value = freq; f.Q.value = q; g.gain.setValueAtTime(vol, s); g.gain.exponentialRampToValueAtTime(0.0001, s + dur);
+  n.connect(f).connect(g).connect(AC.destination); n.start(s); n.stop(s + dur + 0.02);
+}
 function tone(f, dur, type = "sine", vol = 0.08, slideTo = 0, delay = 0) { if (!AC) return; const s = AC.currentTime + delay, o = AC.createOscillator(), g = AC.createGain();
   o.type = type; o.frequency.setValueAtTime(f, s); if (slideTo) o.frequency.exponentialRampToValueAtTime(f * slideTo, s + dur);
   g.gain.setValueAtTime(0.0001, s); g.gain.exponentialRampToValueAtTime(vol, s + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, s + dur); o.connect(g).connect(AC.destination); o.start(s); o.stop(s + dur + 0.05); }
@@ -1441,6 +1453,26 @@ $("camL").onclick = () => { audio(); G3.turn(-PI / 4); $("camO").classList.remov
 $("camR").onclick = () => { audio(); G3.turn(PI / 4); $("camO").classList.remove("on"); };
 $("camO").onclick = () => { audio(); G3.overview(); $("camO").classList.toggle("on"); };
 
+// Hex colors are sRGB, but lighting works in linear light. Without this everything looks chalky.
+function linearize(root) {
+  root.traverse(o => {
+    if (o.isLight && !o.userData.lin) { o.userData.lin = true; o.color.convertSRGBToLinear(); if (o.groundColor) o.groundColor.convertSRGBToLinear(); }
+    for (const m of [].concat(o.material || [])) if (!m.userData.lin) { m.userData.lin = true; if (m.color) m.color.convertSRGBToLinear(); if (m.emissive) m.emissive.convertSRGBToLinear(); }
+    const a = o.geometry && o.geometry.attributes.color;
+    if (a && !o.geometry.userData.lin && !o.isPoints) { o.geometry.userData.lin = true; const c = new THREE.Color(); for (let i = 0; i < a.count; i++) { c.setRGB(a.getX(i), a.getY(i), a.getZ(i)).convertSRGBToLinear(); a.setXYZ(i, c.r, c.g, c.b); } a.needsUpdate = true; }
+  });
+}
+// A small lit "room" baked for reflections, tinted by the world's sky.
+let envRT = null;
+function bakeEnvironment(renderer, sky, ground, strength = 1) {
+  const pm = new THREE.PMREMGenerator(renderer), env = new THREE.Scene(), junk = [];
+  const wall = (w, h, col, k, x, y, z, rx = 0, ry = 0) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, color: new THREE.Color(col).convertSRGBToLinear().multiplyScalar(k * strength) })); m.position.set(x, y, z); m.rotation.set(rx, ry, 0); env.add(m); junk.push(m); };
+  env.background = new THREE.Color(sky).convertSRGBToLinear().multiplyScalar(0.8 * strength);
+  wall(30, 30, ground, 0.5, 0, -6, 0, Math.PI / 2); wall(5, 5, "#fff2dc", 7, -5, 8, 4, Math.PI / 2); wall(9, 2, "#dcebff", 2.4, 0, 5, -9); wall(2, 9, "#dcebff", 1.6, 9, 3, 0, 0, Math.PI / 2);
+  if (envRT) envRT.dispose(); envRT = pm.fromScene(env, 0.03); pm.dispose(); junk.forEach(m => { m.geometry.dispose(); m.material.dispose(); });
+  return envRT.texture;
+}
+
 // ============================================================
 //  3D VIEW (three.js). The game itself (maps, physics, aiming) is the same flat 2D course in both
 //  views; this only draws it in 3D: x -> X, y -> Z, heights -> Y, 1 world unit = 1 three.js unit.
@@ -1508,15 +1540,16 @@ const G3 = (() => {
   // ---------- one-time setup ----------
   function init() {
     R = new T.WebGLRenderer({ canvas, antialias: true });
+    R.toneMapping = T.ACESFilmicToneMapping; R.toneMappingExposure = 1.05;
     R.outputEncoding = T.sRGBEncoding; R.shadowMap.enabled = true; R.shadowMap.type = T.PCFSoftShadowMap;
     scene = new T.Scene();
     camera = new T.PerspectiveCamera(55, 1, 2, 5000);
     // the player: the same alien drawing as the 2D view, on a sprite that always faces the camera
     ballCv = document.createElement("canvas"); ballCv.width = ballCv.height = 160;
     ballTex = new T.CanvasTexture(ballCv); ballTex.encoding = T.sRGBEncoding;
-    ballSpr = new T.Sprite(new T.SpriteMaterial({ map: ballTex, transparent: true, depthWrite: false }));
+    ballSpr = new T.Sprite(new T.SpriteMaterial({ map: ballTex, transparent: true, depthWrite: false, toneMapped: false }));
     ballSpr.scale.set(40, 40, 1); ballSpr.center.set(0.5, 0.12); ballSpr.renderOrder = 5;
-    ballMesh = new T.Mesh(new T.SphereGeometry(BALL_R, 32, 20), new T.MeshStandardMaterial({ roughness: 0.45, metalness: 0.05 }));
+    ballMesh = new T.Mesh(new T.SphereGeometry(BALL_R, 32, 20), new T.MeshPhysicalMaterial({ roughness: 0.4, clearcoat: 1, clearcoatRoughness: 0.08 }));
     ballMesh.castShadow = true;
     blob = new T.Mesh(new T.CircleGeometry(BALL_R, 24), new T.MeshBasicMaterial({ color: 0, transparent: true, opacity: 0.35, depthWrite: false }));
     blob.rotation.x = -PI / 2;
@@ -1559,6 +1592,37 @@ const G3 = (() => {
     const tx = new T.CanvasTexture(c); tx.encoding = T.sRGBEncoding; return tx; }
   const col = s => new T.Color(s);
 
+  // The green: the painted map plus fine fibres, so it reads as felt, sand or frost up close.
+  function turfMaterial(map, grain, rough) {
+    const m = new T.MeshStandardMaterial({ map, roughness: rough, envMapIntensity: 0.5 });
+    m.onBeforeCompile = s => {
+      s.uniforms.grain = { value: grain };
+      s.vertexShader = "varying vec3 vAt;\n" + s.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\nvAt = (modelMatrix * vec4(position, 1.)).xyz;");
+      s.fragmentShader = `varying vec3 vAt; uniform float grain;
+        float gh(vec2 p) { p = fract(p * vec2(.1031, .1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
+        float gn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(gh(i), gh(i + vec2(1., 0.)), f.x), mix(gh(i + vec2(0., 1.)), gh(i + vec2(1., 1.)), f.x), f.y); }
+        ` + s.fragmentShader.replace("#include <map_fragment>", `#include <map_fragment>
+        { vec2 q = vAt.xz; float fine = gn(vec2(q.x * 2.6 + q.y * .5, q.y * .9)), mid = gn(q * .33), wide = gn(q * .05 + 7.);
+          diffuseColor.rgb *= 1. + grain * ((fine - .5) * .42 + (mid - .5) * .16 + (wide - .5) * .22); }`);
+    };
+    return m;
+  }
+  const clock = { value: 0 };
+  function rippling(m) { // moving water: the surface normal wobbles, so reflections slide over it
+    m.onBeforeCompile = s => {
+      s.uniforms.clock = clock; s.vertexShader = "varying vec3 vAt;\n" + s.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\nvAt = (modelMatrix * vec4(position, 1.)).xyz;");
+      s.fragmentShader = "varying vec3 vAt; uniform float clock;\n" + s.fragmentShader.replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>
+        { vec2 q = vAt.xz; vec2 w = vec2(cos(q.x * .21 + clock * 1.7) + .7 * cos(q.x * .13 - q.y * .27 + clock * 2.3), sin(q.y * .24 + clock * 1.4) + .7 * cos(q.x * .31 + q.y * .17 - clock * 1.9));
+          normal = normalize(normal + (viewMatrix * vec4(w.x, 0., w.y, 0.)).xyz * .13); }`);
+    };
+    return m;
+  }
+  function holeTex() { return canvasTex(128, 128, c => { const g = c.createRadialGradient(64, 74, 12, 64, 64, 64); g.addColorStop(0, "#000206"); g.addColorStop(0.72, "#07101e"); g.addColorStop(0.9, "#26364f"); g.addColorStop(1, "#8fa6c4"); c.fillStyle = g; c.fillRect(0, 0, 128, 128); }); }
+  let slow = 0, slowSum = 0, slowN = 0, sunLight = null;
+  function watchSpeed(ms) { // slow phones: less sharpness first, then lighter shadows
+    if (ms <= 0 || ms > 250 || slow > 1) return; slowSum += ms; if (++slowN < 90) return; const avg = slowSum / slowN; slowSum = slowN = 0; if (avg < 25) return;
+    if (++slow === 2 && sunLight) { sunLight.shadow.mapSize.set(1024, 1024); if (sunLight.shadow.map) { sunLight.shadow.map.dispose(); sunLight.shadow.map = null; } }
+  }
   function build() {
     if (!R) init();
     if (course) { course.remove(ballSpr, ballMesh, blob, idleRing, landRing, fxPts, ...aimDots); scene.remove(course); disposeAll(course); }
@@ -1567,7 +1631,17 @@ const G3 = (() => {
     BOT = Math.min(0, ...(hField || [0])) - SLAB;
     const L = W.look;
     // sky: the world's gradient, with stars all around
-    scene.background = canvasTex(4, 256, (c, w, h) => { const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, L.sky[1]); g.addColorStop(0.55, L.sky[0]); g.addColorStop(1, L.sky[1]); c.fillStyle = g; c.fillRect(0, 0, w, h); });
+    scene.environment = bakeEnvironment(R, L.sky[0], L.green[1], 0.42);
+    scene.background = canvasTex(256, 512, (c, w, h) => { const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, L.sky[1]); g.addColorStop(0.55, L.sky[0]); g.addColorStop(1, L.sky[1]); c.fillStyle = g; c.fillRect(0, 0, w, h);
+      c.globalCompositeOperation = "lighter"; let q = 11 + wi * 7; const rn = () => (q = (q * 16807) % 2147483647) / 2147483647; // clouds of gas behind the course
+      for (let i = 0; i < 26; i++) { const x = rn() * w, y = rn() * h, rad = 25 + rn() * 80, n = c.createRadialGradient(x, y, 0, x, y, rad); n.addColorStop(0, i % 3 ? L.wall : "#6a4cff"); n.addColorStop(1, "rgba(0,0,0,0)"); c.globalAlpha = 0.035 + rn() * 0.06; c.fillStyle = n; c.fillRect(x - rad, y - rad, rad * 2, rad * 2); } });
+    if (wi < 3) { // a planet drifting far below, and loose rocks around the course
+      const skin = canvasTex(512, 256, (c, w, h) => { c.fillStyle = shadeHex(L.wall, -0.3); c.fillRect(0, 0, w, h); let q = 5 + wi; const rn = () => (q = (q * 16807) % 2147483647) / 2147483647;
+        if (wi === 1) for (let y = 0; y < h; y += 9) { c.fillStyle = `rgba(${rn() < 0.5 ? "255,230,190" : "90,34,14"},${0.1 + rn() * 0.35})`; c.fillRect(0, y, w, 4 + rn() * 9); }
+        else for (let i = 0; i < 90; i++) { const x = rn() * w, y = rn() * h, d = 3 + rn() * 17; c.fillStyle = `rgba(0,0,0,${0.08 + rn() * 0.2})`; c.beginPath(); c.arc(x, y, d, 0, TAU); c.fill(); c.fillStyle = "rgba(255,255,255,0.09)"; c.beginPath(); c.arc(x + 1.5, y + 2, d * 0.8, 0, TAU); c.fill(); } });
+      const planet = new T.Mesh(new T.SphereGeometry(190, 48, 32), new T.MeshStandardMaterial({ map: skin, roughness: 0.95, envMapIntensity: 0.2 })); planet.position.set(LW / 2 + 250, -560, LH * 0.42); planet.rotation.z = 0.3; course.add(planet); live.push({ kind: "planet", mesh: planet });
+      const rockG = new T.IcosahedronGeometry(1, 1), rockM = new T.MeshStandardMaterial({ color: col(shadeHex(L.green[1], -0.15)), roughness: 0.95, flatShading: true });
+      for (let k = 0; k < 22; k++) { const m = new T.Mesh(rockG, rockM), s = 4 + hashN(k, 1, wi) * 13, a = hashN(k, 2, wi) * TAU, d = 1.15 + hashN(k, 3, wi) * 0.9; m.scale.set(s, s * 0.7, s * 0.85); m.position.set(LW / 2 + Math.cos(a) * LW * 0.62 * d, -50 - hashN(k, 4, wi) * 160, LH / 2 + Math.sin(a) * LH * 0.58 * d); m.rotation.set(k, k * 2, k * 3); course.add(m); live.push({ kind: "drift", mesh: m, y: m.position.y, k }); } }
     { const n = 700, p = new Float32Array(n * 3); let s = 7 + wi;
       const rr = () => (s = (s * 16807) % 2147483647) / 2147483647;
       for (let i = 0; i < n; i++) { const a = rr() * TAU, z = rr() * 1.6 - 0.4, r = Math.sqrt(1 - Math.min(1, z * z)) * 2200;
@@ -1575,11 +1649,12 @@ const G3 = (() => {
       const g = new T.BufferGeometry(); g.setAttribute("position", new T.BufferAttribute(p, 3));
       course.add(new T.Points(g, new T.PointsMaterial({ color: 0xffffff, size: 2.2, sizeAttenuation: false, transparent: true, opacity: 0.8 }))); }
     // lights
-    course.add(new T.HemisphereLight(0xdfeaff, 0x30304a, 0.6));
-    const sun = new T.DirectionalLight(0xffffff, 0.5); sun.position.set(LW / 2 - 220, 520, LH / 2 + 260); sun.target.position.set(LW / 2, 0, LH / 2);
-    sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0008;
+    course.add(new T.HemisphereLight(0xdfeaff, 0x30304a, 0.34));
+    const sun = new T.DirectionalLight([0xe4f1ff, 0xffe6c0, 0xffd9c0, 0xfff3da][wi], 1.05); sun.position.set(LW / 2 - 300, 470, LH / 2 + 210); sun.target.position.set(LW / 2, 0, LH / 2);
+    sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.9; sun.shadow.radius = 2.5;
     Object.assign(sun.shadow.camera, { left: -420, right: 420, top: 420, bottom: -420, near: 50, far: 1400 }); sun.shadow.camera.updateProjectionMatrix();
-    course.add(sun, sun.target);
+    if (slow > 1) sun.shadow.mapSize.set(1024, 1024);
+    course.add(sun, sun.target); sunLight = sun;
 
     // course texture: every tile painted by the same drawTile the 2D view uses
     const texCv = document.createElement("canvas"); texCv.width = LW * TEXS; texCv.height = LH * TEXS;
@@ -1587,6 +1662,10 @@ const G3 = (() => {
     tc.fillStyle = L.green[1]; tc.fillRect(0, 0, LW, LH);
     for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) { const ch = grid[y][x]; if (ch !== ".") drawTile(tc, ch, x * TILE, y * TILE, x, y); }
     drawTerrain(tc, false); TEX3D = false;
+    { // soft shade where the green meets a wall
+      const band = (x, y, w, h, x2, y2, x3, y3) => { const g = tc.createLinearGradient(x2, y2, x3, y3); g.addColorStop(0, "rgba(0,0,0,0.42)"); g.addColorStop(0.45, "rgba(0,0,0,0.13)"); g.addColorStop(1, "rgba(0,0,0,0)"); tc.fillStyle = g; tc.fillRect(x, y, w, h); }, B = 15;
+      for (let y = 0; y <= ROWS; y++) for (let x = 0; x < COLS; x++) if (wallBetween(x, y - 1, x, y)) { const X = x * TILE, Y = y * TILE; band(X, Y, TILE, B, 0, Y, 0, Y + B); band(X, Y - B, TILE, B, 0, Y, 0, Y - B); }
+      for (let x = 0; x <= COLS; x++) for (let y = 0; y < ROWS; y++) if (wallBetween(x - 1, y, x, y)) { const X = x * TILE, Y = y * TILE; band(X, Y, B, TILE, X, 0, X + B, 0); band(X - B, Y, B, TILE, X, 0, X - B, 0); } }
     const ctex = new T.CanvasTexture(texCv); ctex.encoding = T.sRGBEncoding; ctex.anisotropy = R.capabilities.getMaxAnisotropy();
     // tile tops (ramps tilt) and the side faces where the surface steps down
     const top = [], tuv = [], side = [], sideCol = [];
@@ -1610,22 +1689,23 @@ const G3 = (() => {
     }
     const mk = (pos, extra) => { const g = new T.BufferGeometry(); g.setAttribute("position", new T.Float32BufferAttribute(pos, 3)); extra && extra(g); g.computeVertexNormals(); return g; };
     const topMesh = new T.Mesh(mk(top, g => g.setAttribute("uv", new T.Float32BufferAttribute(tuv, 2))),
-      new T.MeshLambertMaterial({ map: ctex, emissive: 0xffffff, emissiveMap: ctex, emissiveIntensity: 0.12 }));
+      turfMaterial(ctex, [0.35, 0.8, 0.9, 1][wi], [0.34, 0.8, 0.88, 0.92][wi]));
     topMesh.receiveShadow = true; course.add(topMesh);
-    const sideMesh = new T.Mesh(mk(side, g => g.setAttribute("color", new T.Float32BufferAttribute(sideCol, 3))), new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide }));
+    const sideMesh = new T.Mesh(mk(side, g => g.setAttribute("color", new T.Float32BufferAttribute(sideCol, 3))), new T.MeshStandardMaterial({ vertexColors: true, side: T.DoubleSide, roughness: 0.9, envMapIntensity: 0.4 }));
     sideMesh.receiveShadow = true; sideMesh.castShadow = true; course.add(sideMesh);
     // glow under the course, like the 2D view's halo
     const glow = new T.Mesh(new T.PlaneGeometry(LW + 120, LH + 120), new T.MeshBasicMaterial({ map: canvasTex(128, 128, (c, w, h) => { const g = c.createRadialGradient(w / 2, h / 2, 10, w / 2, h / 2, w / 2); g.addColorStop(0, L.wall); g.addColorStop(1, "rgba(0,0,0,0)"); c.globalAlpha = 0.35; c.fillStyle = g; c.fillRect(0, 0, w, h); }), transparent: true, depthWrite: false }));
     glow.rotation.x = -PI / 2; glow.position.set(LW / 2, BOT - 2, LH / 2); course.add(glow);
 
     // walls: every tile edge the physics treats as a wall, standing on the lower side and rising a rail above the higher side
-    const wpos = [];
+    const wpos = [], wcol = [], wc = col(L.wall).lerp(col("#ffffff"), wi === 3 ? 0.35 : 0.1);
     const prism = (x1, z1, x2, z2, b1, b2, t1, t2) => { // a wall along an edge, thickness WALL_T, bottom/top heights at each end
       const dx = x2 - x1, dz = z2 - z1, l = Math.hypot(dx, dz), nx = -dz / l * WALL_T / 2, nz = dx / l * WALL_T / 2;
       const ex = dx / l * WALL_T / 2, ez = dz / l * WALL_T / 2; x1 -= ex; z1 -= ez; x2 += ex; z2 += ez;
       const v = (x, z, y) => [x, y, z];
       const A0 = v(x1 + nx, z1 + nz, b1), B0 = v(x2 + nx, z2 + nz, b2), C0 = v(x2 - nx, z2 - nz, b2), D0 = v(x1 - nx, z1 - nz, b1);
       const A1 = v(x1 + nx, z1 + nz, t1), B1 = v(x2 + nx, z2 + nz, t2), C1 = v(x2 - nx, z2 - nz, t2), D1 = v(x1 - nx, z1 - nz, t1);
+      for (const k of [1, 1, 1, 1, 1, 1, ...Array(4).fill([0.3, 0.72, 0.72, 0.3, 0.72, 0.3]).flat()]) wcol.push(wc.r * k, wc.g * k, wc.b * k); // bright top edge, sides falling into shade
       quad(wpos, A1, B1, C1, D1); quad(wpos, A0, A1, D1, D0); quad(wpos, C0, C1, B1, B0); quad(wpos, D0, D1, C1, C0); quad(wpos, B0, B1, A1, A0);
     };
     const hAt = (cx, cy, corner) => cell(cx, cy) === "." ? null : cornersH(cx, cy)[corner];
@@ -1637,7 +1717,7 @@ const G3 = (() => {
       const lf = [hAt(x - 1, y, 1), hAt(x - 1, y, 2)], rt = [hAt(x, y, 0), hAt(x, y, 3)];
       const hs = k => [lf[k], rt[k]].filter(v => v !== null), b = k => Math.min(...hs(k)), t = k => Math.max(...hs(k)) + RAIL;
       prism(x * TILE, y * TILE, x * TILE, (y + 1) * TILE, hs(0).length < 2 ? BOT : b(0), hs(1).length < 2 ? BOT : b(1), t(0), t(1)); }
-    if (wpos.length) { const wm = new T.Mesh(mk(wpos), new T.MeshLambertMaterial({ color: col(L.wall), emissive: col(L.wall), emissiveIntensity: 0.35, side: T.DoubleSide }));
+    if (wpos.length) { const wm = new T.Mesh(mk(wpos, g => g.setAttribute("color", new T.Float32BufferAttribute(wcol, 3))), new T.MeshStandardMaterial({ vertexColors: true, emissive: col(L.wall), emissiveIntensity: wi === 3 ? 0.02 : 0.1, roughness: 0.38, side: T.DoubleSide, envMapIntensity: 0.7 }));
       wm.castShadow = wm.receiveShadow = true; course.add(wm); }
 
     const add = (m, x, z, y) => { m.position.set(x, y, z); m.castShadow = true; m.receiveShadow = true; course.add(m); return m; };
@@ -1649,14 +1729,14 @@ const G3 = (() => {
       if (!pos.length) return null; const m = new T.Mesh(mk(pos), mat); m.receiveShadow = true; course.add(m); return m; };
     overlay(ch => ch === "i", 0.3, new T.MeshStandardMaterial({ color: 0xeaf8ff, transparent: true, opacity: 0.3, roughness: 0.06, metalness: 0.35, depthWrite: false }));
     const hz = L.hz;
-    if (hz === "water") { const m = overlay(ch => ch === "~", PIT - 1.8, new T.MeshStandardMaterial({ color: col("#3d9fe6"), transparent: true, opacity: 0.62, roughness: 0.12, metalness: 0.2, emissive: col("#0a3a66"), emissiveIntensity: 0.35, depthWrite: false }));
+    if (hz === "water") { const m = overlay(ch => ch === "~", PIT - 1.8, rippling(new T.MeshStandardMaterial({ color: col("#1f78c4"), transparent: true, opacity: 0.8, roughness: 0.07, metalness: 0.1, emissive: col("#0a3a66"), emissiveIntensity: 0.25, envMapIntensity: 1.6, depthWrite: false })));
       if (m) live.push({ kind: "water", mesh: m }); }
     if (hz === "radiation") { const m = overlay(ch => ch === "~", PIT - 2.5, new T.MeshBasicMaterial({ color: col("#c77dff"), transparent: true, opacity: 0.35, depthWrite: false }));
       if (m) live.push({ kind: "glow", mesh: m }); }
     if (!["water", "crack", "radiation"].includes(hz)) // Mars crystal pits: real crystals growing out of the pit, like the 2D ones
       for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) if (grid[y][x] === "~") for (let k = 0; k < 3; k++) {
         const ht = 18 + hashN(x, y, k) * 14, px = x * TILE + 7 + k * 13, pz = y * TILE + 14 + hashN(y, x, k) * 14, base = groundH(px, pz) - PIT;
-        const cr = new T.Mesh(new T.ConeGeometry(5, ht, 6), new T.MeshStandardMaterial({ color: col("#ff8aa0"), emissive: col("#a01a3a"), emissiveIntensity: 0.45, roughness: 0.25, metalness: 0.2, flatShading: true }));
+        const cr = new T.Mesh(new T.ConeGeometry(5, ht, 6), new T.MeshStandardMaterial({ color: col("#ff8aa0"), emissive: col("#c01a48"), emissiveIntensity: 0.5, roughness: 0.12, metalness: 0.1, envMapIntensity: 1.5, flatShading: true }));
         cr.rotation.z = (hashN(x, k, y) - 0.5) * 0.35; add(cr, px, pz, base + ht / 2); }
     // launch pads: booster rings that pulse
     for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) if (grid[y][x] === "J") { const [px, pz] = ctr(x, y), h0 = surfH(px, pz);
@@ -1680,7 +1760,7 @@ const G3 = (() => {
         c.save(); c.translate(M, M); TEX3D = true; drawLawn(c, R2); TEX3D = false;
         for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) if (grid[y][x] !== ".") c.clearRect(x * TILE - 1, y * TILE - 1, TILE + 2, TILE + 2);
         c.restore(); });
-      const lp = new T.Mesh(new T.PlaneGeometry(LW + 2 * M, LH + 2 * M), new T.MeshLambertMaterial({ map: lawn, transparent: true, alphaTest: 0.5 }));
+      const lp = new T.Mesh(new T.PlaneGeometry(LW + 2 * M, LH + 2 * M), Object.assign(turfMaterial(lawn, 1, 0.95), { transparent: true, alphaTest: 0.5 }));
       lp.rotation.x = -PI / 2; lp.position.set(LW / 2, -3, LH / 2); lp.receiveShadow = true; course.add(lp); glow.visible = false;
       const tree = (x, z, s) => { const g = new T.Group(); const tr = new T.Mesh(new T.CylinderGeometry(2.5 * s, 3.5 * s, 18 * s, 8), std("#6a4422", { roughness: 0.9 })); tr.position.y = 9 * s; g.add(tr);
         for (const [dy, r] of [[22, 13], [32, 10], [40, 6]]) { const cn = new T.Mesh(new T.IcosahedronGeometry(r * s, 0), std(dy > 30 ? "#4caa52" : "#2f7a3a", { flatShading: true, roughness: 0.9 })); cn.position.y = dy * s; cn.castShadow = true; g.add(cn); }
@@ -1777,16 +1857,16 @@ const G3 = (() => {
     // the cup and its flag
     { const [cx, cy] = cup, h0 = surfH(cx, cy);
       const lip = new T.Mesh(new T.RingGeometry(CUP_R, CUP_R + 5, 40), new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.25, depthWrite: false })); lip.rotation.x = -PI / 2; lip.position.set(cx, h0 + 0.4, cy); course.add(lip);
-      const hole = new T.Mesh(new T.CircleGeometry(CUP_R, 40), new T.MeshBasicMaterial({ color: col("#050a14") })); hole.rotation.x = -PI / 2; hole.position.set(cx, h0 + 0.5, cy); course.add(hole);
-      const rim = new T.Mesh(new T.RingGeometry(CUP_R - 1, CUP_R + 0.5, 40), new T.MeshBasicMaterial({ color: col("#a8d8ff") })); rim.rotation.x = -PI / 2; rim.position.set(cx, h0 + 0.55, cy); course.add(rim);
+      const hole = new T.Mesh(new T.CircleGeometry(CUP_R, 40), new T.MeshBasicMaterial({ map: holeTex() })); hole.rotation.x = -PI / 2; hole.position.set(cx, h0 + 0.5, cy); course.add(hole);
+      const rim = new T.Mesh(new T.RingGeometry(CUP_R - 1, CUP_R + 0.5, 40), new T.MeshStandardMaterial({ color: col("#f4f8ff"), roughness: 0.25, emissive: col("#a8d8ff"), emissiveIntensity: 0.35 })); rim.rotation.x = -PI / 2; rim.position.set(cx, h0 + 0.55, cy); course.add(rim);
       flagGrp = new T.Group(); flagGrp.position.set(cx + 2, h0, cy);
       const pole = new T.Mesh(new T.CylinderGeometry(1, 1, 50, 8), std("#e6f0ff")); pole.position.y = 25; pole.castShadow = true; flagGrp.add(pole);
       const fc = flagCv.getContext("2d"); fc.clearRect(0, 0, 128, 64); fc.fillStyle = "#ff5d7a"; fc.beginPath(); fc.moveTo(0, 0); fc.lineTo(128, 18); fc.lineTo(0, 64); fc.closePath(); fc.fill();
       fc.fillStyle = "#fff"; fc.font = "900 30px system-ui"; fc.textAlign = "center"; fc.textBaseline = "middle"; fc.fillText(String(hi + 1), 40, 30); flagTex.needsUpdate = true;
-      cupFlag = new T.Mesh(new T.PlaneGeometry(26, 13, 8, 1), new T.MeshLambertMaterial({ map: flagTex, transparent: true, side: T.DoubleSide, alphaTest: 0.2 }));
+      cupFlag = new T.Mesh(new T.PlaneGeometry(26, 13, 8, 1), new T.MeshStandardMaterial({ map: flagTex, transparent: true, side: T.DoubleSide, alphaTest: 0.2, roughness: 0.7 }));
       cupFlag.geometry.translate(13, 0, 0); cupFlag.position.y = 43; cupFlag.castShadow = true; flagGrp.add(cupFlag); course.add(flagGrp); }
     course.add(ballSpr, ballMesh, blob, idleRing, landRing, fxPts); for (const d of aimDots) course.add(d);
-    D = pathDist(); dirty = false;
+    linearize(course); D = pathDist(); dirty = false;
   }
 
   // tile distance to the cup through the course (the camera looks along it)
@@ -1841,8 +1921,9 @@ const G3 = (() => {
   // ---------- per-frame ----------
   function render(tt) {
     if (dirty || !course) build();
-    const d = Math.min(2, devicePixelRatio || 1), st = $("stage"), w = st.clientWidth, h = st.clientHeight;
+    const d = Math.min(slow ? 1.25 : 2, devicePixelRatio || 1), st = $("stage"), w = st.clientWidth, h = st.clientHeight;
     if (canvas.width !== Math.round(w * d) || canvas.height !== Math.round(h * d)) { R.setPixelRatio(d); R.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
+    watchSpeed((tt - (render.last || tt)) * 1000); clock.value = tt;
     const dt = Math.min(0.1, tt - (render.last || tt)); render.last = tt;
     placeCamera(dt);
     for (const o of live) {
@@ -1851,6 +1932,8 @@ const G3 = (() => {
       else if (o.kind === "moon") { const [x, y, a] = moonPos(o.o); o.mesh.position.set(x, o.h0 + MOON.r, y); o.mesh.rotation.y = -a * 2; }
       else if (o.kind === "saucer") { const [x, y] = saucerPos(o.o); o.g.position.x = x; o.g.position.z = y; o.lights.forEach((l, k) => l.material.color.set((Math.floor(tt * 6) + k) % 2 ? "#ff5d7a" : "#ffd25d")); }
       else if (o.kind === "spin") o.mesh.rotation.z = tt * o.speed;
+      else if (o.kind === "planet") o.mesh.rotation.y = tt * 0.03;
+      else if (o.kind === "drift") { o.mesh.position.y = o.y + Math.sin(tt * 0.5 + o.k) * 7; o.mesh.rotation.y = tt * 0.12 + o.k; }
       else if (o.kind === "wind") o.tx.offset.x = -(tt * 1.5 + o.k);
       else if (o.kind === "water") o.mesh.position.y = Math.sin(tt * 1.8) * 0.5;
       else if (o.kind === "glow") o.mesh.material.opacity = 0.28 + 0.14 * Math.sin(tt * 3);

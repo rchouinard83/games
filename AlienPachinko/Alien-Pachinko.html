@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="game-version" content="v1.0.0">
+<meta name="game-version" content="v1.1.0">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#0a0618">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -153,10 +153,10 @@ const TAU = Math.PI * 2, PI = Math.PI;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const BH = 640, LEVELS = 8, W0 = 360; // boards are designed 360 wide, then stretched sideways to fill wider screens
 let BW = 360;                          // the board's actual width: wider on wide screens (up to 640), so there's no dead space at the sides
-const GUN = { x: 180, y: 42 }, BALL_R = 6, PEG_R = 7, SHOT_SPEED = 470, GRAVITY = 560;
+const GUN = { x: 180, y: 42 }, BALL_R = 8.5, PEG_R = 10, SHOT_SPEED = 470, GRAVITY = 560;
 const BOUNCE_PEG = 0.78, BOUNCE_WALL = 0.85, BUMPER_KICK = 1.25;
-const PEG_GAP = 2 * PEG_R + 2 * BALL_R + 4; // 30: the closest two pegs may be, so the ball always fits between them
-const START_BALLS = 10, BUCKET = { w: 58, y: 616, speed: 0.55 };
+const PEG_GAP = 2 * PEG_R + 2 * BALL_R + 4; // 41: the closest two pegs may be, so the ball always fits between them
+const START_BALLS = 10, BUCKET = { w: 74, y: 616, speed: 0.55 };
 const SCORE = { blue: 10, orange: 100, green: 10, purple: 500 };
 
 // ============================================================
@@ -301,38 +301,38 @@ const starsFor = left => left >= 4 ? 3 : left >= 2 ? 2 : 1; // balls left when t
 //  BUILDING A BOARD
 // ============================================================
 function seeded(seed) { let s = seed % 2147483647; if (s <= 0) s += 2147483646; return () => (s = (s * 16807) % 2147483647) / 2147483647; }
+const EDGE = PEG_R + 2 * BALL_R + 2;
 function genBoard(s, l) {
   const R = seeded(s * 733 + l * 151 + 9), pegs = [], bumpers = [], mirror = s % 2 === 1, st = STAGES[s];
   const add = (x, y, motion = null) => { if (mirror) x = W0 - x;
-    if (x < 20 || x > W0 - 20 || y < 128 || y > 585) return; // only inside the board's walls, below the cannon
+    if (x < EDGE || x > W0 - EDGE || y < 132 || y > 585) return; // below the cannon, and far enough from the walls for the ball to pass
     if (motion && motion.kind === "spin" && !motion.local && motion.r > 150) motion = null; // big circles would swing pegs off the board, so those stay put
-    // the ball (12 wide) fits between two pegs (14 wide each) only if their centres are more than 26 apart.
+    // the ball (17 wide) fits between two pegs (20 wide each) only if their centres are more than 37 apart.
     // No peg is ever placed closer than PEG_GAP to another, so no board can have walls or sealed-off pockets.
     if (pegs.some(p => Math.hypot(p.x - x, p.y - y) < PEG_GAP)) return; pegs.push({ x, y, bx: x, by: y, type: "blue", lit: false, gone: false, motion, pop: 0 }); };
   const moving = st.twist === "moving";
   const ring = (cx, cy, r, n, spin = 0) => { for (let k = 0; k < n; k++) { const a = k / n * TAU; add(cx + Math.cos(a) * r, cy + Math.sin(a) * r, moving && spin ? { kind: "spin", cx: mirror ? W0 - cx : cx, cy, r, a0: a, w: spin } : null); } };
   switch (l) {
-    case 0: for (let j = 0; j < 10; j++) for (let x = 30 + (j % 2) * 20; x <= 330; x += 40) add(x, 165 + j * 42, moving && j % 3 === 1 ? { kind: "slide", amp: 18, w: 1.2, ph: j } : null); break;
-    case 1: // rows of little arches, top to bottom, staggered like bricks
-      // (pegs at least ~30 apart, so the ball can always squeeze between them: no sealed-off areas)
-      for (let j = 0; j < 5; j++) { const y0 = 215 + j * 80, off = j % 2 ? 45 : 0;
-        for (let cx = 45 + off - 90; cx <= W0 + 45; cx += 90) for (let a = PI; a <= TAU + 0.01; a += PI / 3) add(cx + Math.cos(a) * 44, y0 + Math.sin(a) * 36, moving && j % 2 ? { kind: "slide", amp: 14, w: 0.9, ph: j } : null); }
+    case 0: for (let j = 0; j < 8; j++) for (let x = 32 + (j % 2) * 25; x <= 330; x += 49.3) add(x, 170 + j * 53, moving && j % 3 === 1 ? { kind: "slide", amp: 18, w: 1.2, ph: j } : null); break;
+    case 1: // rows of arches, top to bottom, staggered like bricks
+      for (let j = 0; j < 4; j++) { const y0 = 232 + j * 100, off = j % 2 ? 60 : 0;
+        for (let cx = 60 + off - 120; cx <= W0 + 60; cx += 120) for (let a = PI; a <= TAU + 0.01; a += PI / 3) add(cx + Math.cos(a) * 59, y0 + Math.sin(a) * 48, moving && j % 2 ? { kind: "slide", amp: 14, w: 0.9, ph: j } : null); }
       break;
-    case 2: ring(95, 270, 58, 10, 0.6); ring(265, 270, 58, 10, -0.6); ring(180, 455, 70, 12, 0.5); add(95, 270); add(265, 270); add(180, 455); // ~36 between ring pegs: the ball can get inside
-      for (let x = 40; x <= 320; x += 40) add(x, 560); for (let x = 60; x <= 300; x += 40) add(x, 165); break;
-    case 3: for (let k = 0; k < 6; k++) { const y0 = 165 + k * 70; for (let i = 0; i <= 8; i++) { const x = 20 + i * 40, y = y0 + Math.abs(i - 4) * 12; add(x, y, moving && k % 2 ? { kind: "slide", amp: 16, w: 1, ph: k } : null); } } break;
-    case 4: // a spiral with evenly spaced pegs along the arm, and 46 between the turns
-      for (let a = 0, r = 26; r < 215; a += 32 / r, r = 26 + a * 7.3) add(180 + Math.cos(a) * r, 370 + Math.sin(a) * r * 0.95, moving ? { kind: "spin", cx: 180, cy: 370, r, a0: a, w: 0.35 } : null);
+    case 2: ring(100, 285, 62, 8, 0.6); ring(260, 285, 62, 8, -0.6); ring(180, 462, 72, 10, 0.5); add(100, 285); add(260, 285); add(180, 462); // wide enough for the ball to get inside
+      for (let x = 40; x <= 320; x += 56) add(x, 581); for (let x = 68; x <= 300; x += 56) add(x, 168); break;
+    case 3: for (let k = 0; k < 5; k++) { const y0 = 168 + k * 86; for (let i = 0; i <= 6; i++) add(31 + i * 49.6, y0 + Math.abs(i - 3) * 16, moving && k % 2 ? { kind: "slide", amp: 16, w: 1, ph: k } : null); } break;
+    case 4: // a spiral with evenly spaced pegs along the arm, and 60 between the turns
+      for (let a = 0, r = 30; r < 215; a += 45 / r, r = 30 + a * 9.6) add(180 + Math.cos(a) * r, 365 + Math.sin(a) * r * 0.95, moving ? { kind: "spin", cx: 180, cy: 365, r, a0: a, w: 0.35 } : null);
       break;
-    case 5: for (const [cx, cy] of [[90, 210], [270, 210], [180, 330], [90, 450], [270, 450], [180, 545]]) { for (let k = 0; k < 4; k++) for (let i = 0; i < 4; i++) {
-        const corners = [[0, -46], [46, 0], [0, 46], [-46, 0]], [ax, ay] = corners[k], [bx, by] = corners[(k + 1) % 4]; add(cx + ax + (bx - ax) * i / 4, cy + ay + (by - ay) * i / 4, moving ? { kind: "spin", cx, cy, r: 0, a0: 0, w: 0.5, local: [ax + (bx - ax) * i / 4, ay + (by - ay) * i / 4] } : null); } } break;
-    case 6: for (let x = 28; x <= 332; x += 38) for (let j = 0; j < 10; j++) add(x, 160 + j * 42 + Math.sin(x * 0.035 + j * 0.8) * 16, moving && j % 3 === 0 ? { kind: "slide", amp: 12, w: 1.4, ph: x } : null); break;
+    case 5: for (const [cx, cy] of [[92, 215], [268, 215], [180, 350], [92, 485], [268, 485]]) { add(cx, cy); for (let k = 0; k < 4; k++) for (let i = 0; i < 2; i++) {
+        const corners = [[0, -59], [59, 0], [0, 59], [-59, 0]], [ax, ay] = corners[k], [bx, by] = corners[(k + 1) % 4]; add(cx + ax + (bx - ax) * i / 2, cy + ay + (by - ay) * i / 2, moving ? { kind: "spin", cx, cy, r: 0, a0: 0, w: 0.5, local: [ax + (bx - ax) * i / 2, ay + (by - ay) * i / 2] } : null); } } break;
+    case 6: for (let x = 32; x <= 330; x += 49.3) for (let j = 0; j < 8; j++) add(x, 168 + j * 53 + Math.sin(x * 0.035 + j * 0.8) * 16, moving && j % 3 === 0 ? { kind: "slide", amp: 12, w: 1.4, ph: x } : null); break;
     default: { // the boss board: a giant alien face made of pegs
       // (rings use few enough pegs that the ball can get inside them)
-      ring(180, 320, 92, 18, 0.25); ring(180, 320, 40, 7, -0.7);
-      for (let a = 0.35; a <= PI - 0.35; a += 0.28) add(180 + Math.cos(a) * 110, 430 + Math.sin(a) * 46);
-      for (const sd of [-1, 1]) for (let k = 0; k < 4; k++) add(180 + sd * (60 + k * 20), 210 - k * 24);
-      for (let x = 40; x <= 320; x += 35) add(x, 560); for (const x of [40, 320]) for (let y = 230; y <= 520; y += 36) add(x, y);
+      ring(180, 325, 100, 13, 0.25); ring(180, 325, 46, 6, -0.7);
+      for (let a = 0.35; a <= PI - 0.35; a += 0.4) add(180 + Math.cos(a) * 116, 442 + Math.sin(a) * 56);
+      for (const sd of [-1, 1]) for (let k = 0; k < 3; k++) add(180 + sd * (78 + k * 27), 205 - k * 33);
+      for (let x = 40; x <= 320; x += 46.6) add(x, 577); for (const x of [31, 329]) for (let y = 245; y <= 530; y += 47) add(x, y);
     }
   }
   // which pegs are alien pods (orange), which are power pegs (green)
@@ -341,8 +341,8 @@ function genBoard(s, l) {
   const pods = CHARS.list.map(c => c.id);
   idx.slice(0, want).forEach((i, k) => { pegs[i].type = "orange"; pegs[i].alien = pods[k % pods.length]; });
   idx.slice(want, want + 2).forEach(i => pegs[i].type = "green");
-  if (st.twist === "bumpers") { let tries = 0; while (bumpers.length < 3 && tries++ < 200) { const x = 50 + R() * 260, y = 200 + R() * 330;
-    if (!pegs.some(p => Math.hypot(p.x - x, p.y - y) < 15 + PEG_R + 2 * BALL_R + 10) && !bumpers.some(b => Math.hypot(b.x - x, b.y - y) < 80)) bumpers.push({ x, y, r: 15, flash: 0 }); } } // bumpers keep a ball-sized gap from every peg
+  if (st.twist === "bumpers") { let tries = 0; while (bumpers.length < 3 && tries++ < 600) { const x = 50 + R() * 260, y = 200 + R() * 330;
+    if (!pegs.some(p => Math.hypot(p.x - x, p.y - y) < 19 + PEG_R + 2 * BALL_R + 3) && !bumpers.some(b => Math.hypot(b.x - x, b.y - y) < 80)) bumpers.push({ x, y, r: 19, flash: 0 }); } } // bumpers keep a ball-sized gap from every peg
   stretchBoard(pegs, bumpers, BW / W0);
   return { pegs, bumpers };
 }
@@ -384,11 +384,11 @@ function fire() {
   ballsLeft--; state = "shot"; shotHits = 0; shotScore = 0; stuckT = 0;
   balls = [{ x: GUN.x + Math.cos(aimA) * 26, y: GUN.y + Math.sin(aimA) * 26, vx: Math.cos(aimA) * SHOT_SPEED, vy: Math.sin(aimA) * SHOT_SPEED, float: 0, smash: 0, r: BALL_R, trail: [] }];
   if (farSight > 0) farSight--; if (wideCatch > 0) wideCatch--;
-  tone(300, 0.15, "square", 0.05, 2); shake = 0.08; hud(true);
+  tone(300, 0.15, "square", 0.05, 2); knock(180, 0.18, 0.8, 1); recoil = 1; shake = 0.08; hud(true);
 }
 function pegPos(p) { // where a (possibly moving) peg is right now
   const m = p.motion; if (!m) return;
-  if (m.kind === "slide") { p.x = clamp(p.bx + Math.sin(t * m.w + m.ph) * m.amp, 16, BW - 16); p.y = p.by; }
+  if (m.kind === "slide") { p.x = clamp(p.bx + Math.sin(t * m.w + m.ph) * m.amp, EDGE, BW - EDGE); p.y = p.by; }
   else if (m.local) { const a = t * m.w; p.x = m.cx + m.local[0] * Math.cos(a) - m.local[1] * Math.sin(a); p.y = m.cy + m.local[0] * Math.sin(a) + m.local[1] * Math.cos(a); }
   else { const a = m.a0 + t * m.w; p.x = m.cx + Math.cos(a) * m.r; p.y = m.cy + Math.sin(a) * m.r; }
 }
@@ -397,7 +397,8 @@ function hitPeg(p, b) {
   p.lit = true; p.pop = 0.25; shotHits++;
   const base = SCORE[p.type === "purple" ? "purple" : p.type], pts = Math.round(base * (1 + shotHits * 0.1)); score += pts; shotScore += pts;
   pops.push({ x: p.x, y: p.y - 12, text: String(pts), col: p.type === "orange" ? "#ff9a3c" : p.type === "purple" ? "#c77dff" : p.type === "green" ? "#5dff9b" : "#9fe8ff", t: 0 });
-  const note = 440 * Math.pow(2, Math.min(shotHits, 24) / 12); tone(note, 0.09, "triangle", 0.05); // each hit in a shot climbs the scale
+  sparks(p.x, p.y, pegColor(p), 7); glows.push({ x: p.x, y: p.y, t: 0, col: pegColor(p) }); knock(3200, 0.03, 0.28, 1.2);
+  const note = 440 * Math.pow(2, Math.min(shotHits, 24) / 12); tone(note, 0.13, "triangle", 0.055); tone(note * 2.76, 0.07, "sine", 0.018); // metal ping: // each hit in a shot climbs the scale
   if (p.type === "orange") { freed++; floaters.push({ x: p.x, y: p.y, id: p.alien, t: 0, dir: Math.random() < 0.5 ? -1 : 1 });
     if (freed === podsTotal) { lastPodHit = true; slowmo = 1.4; banner = { text: "ALL ALIENS FREE!", t: 2.2 }; [523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, 0.25, "triangle", 0.08, 0, i * 0.09)); } }
   if (p.type === "green") usePower(b);
@@ -409,7 +410,7 @@ function usePower(b) {
   else if (SAVE.char === "runner") wideCatch = 3;
   else if (SAVE.char === "goo") balls.push({ x: b.x, y: b.y, vx: -b.vx * 0.8 + 40, vy: b.vy * 0.6 - 60, float: b.float, smash: 0, r: BALL_R, trail: [] });
   else if (SAVE.char === "jelly") for (const q of balls) q.float = 5;
-  else if (SAVE.char === "chonk") for (const q of balls) { q.smash = 3; q.r = BALL_R * 2; }
+  else if (SAVE.char === "chonk") for (const q of balls) { q.smash = 3; q.r = BALL_R * 1.7; }
   else { const left = pegs.filter(p => p.type === "orange" && !p.lit && !p.gone); for (let k = 0; k < 3 && left.length; k++) { const p = left.splice(Math.floor(Math.random() * left.length), 1)[0]; hitPeg(p, b); } }
 }
 function rings(x, y, col) { for (let k = 0; k < 18; k++) { const a = k / 18 * TAU; fx.push({ x, y, vx: Math.cos(a) * 160, vy: Math.sin(a) * 160, life: 0.5, max: 0.5, col, r: 2.4 }); } }
@@ -418,6 +419,7 @@ function stepBall(b, dt) {
   b.vy += gravityNow(b) * dt; b.vx += wind * dt;
   b.x += b.vx * dt; b.y += b.vy * dt;
   if (b.x < b.r) { b.x = b.r; b.vx = Math.abs(b.vx) * BOUNCE_WALL; } if (b.x > BW - b.r) { b.x = BW - b.r; b.vx = -Math.abs(b.vx) * BOUNCE_WALL; }
+  if (!b.sim && (b.x === b.r || b.x === BW - b.r) && Math.abs(b.vx) > 40) knock(700, 0.04, Math.min(0.3, Math.abs(b.vx) / 900));
   if (b.y < b.r) { b.y = b.r; b.vy = Math.abs(b.vy) * BOUNCE_WALL; }
   for (const p of pegs) { if (p.gone) continue; const dx = b.x - p.x, dy = b.y - p.y, d = Math.hypot(dx, dy), m = b.r + PEG_R;
     if (d < m && d > 0.01) {
@@ -428,16 +430,17 @@ function stepBall(b, dt) {
         if (Math.abs(b.vx) < 4) b.vx += b.x < p.x ? -4 : 4; } } } // no randomness (so the guide tells the truth); just never balance dead-centre on a peg
   for (const q of bumpers) { const dx = b.x - q.x, dy = b.y - q.y, d = Math.hypot(dx, dy), m = b.r + q.r;
     if (d < m && d > 0.01) { const nx = dx / d, ny = dy / d, vn = b.vx * nx + b.vy * ny; b.x = q.x + nx * m; b.y = q.y + ny * m;
-      if (vn < 0) { b.vx -= (1 + BUMPER_KICK) * vn * nx; b.vy -= (1 + BUMPER_KICK) * vn * ny; if (!b.sim) { q.flash = 0.25; score += 5; tone(220, 0.1, "square", 0.05, 1.4); } } } }
+      if (vn < 0) { b.vx -= (1 + BUMPER_KICK) * vn * nx; b.vy -= (1 + BUMPER_KICK) * vn * ny; if (!b.sim) { q.flash = 0.25; score += 5; tone(220, 0.1, "square", 0.05, 1.4); knock(260, 0.12, 0.6); sparks(b.x, b.y, "#ffd25d", 10); } } } }
   const sp = Math.hypot(b.vx, b.vy); if (sp > 900) { b.vx *= 900 / sp; b.vy *= 900 / sp; }
   if (b.sim) return;
   // the catcher saucer: land in it for a free ball
   const bw = BUCKET.w * (wideCatch > 0 ? 1.8 : 1);
   if (!b.caught && b.vy > 0 && b.y > BUCKET.y - 4 && b.y < BUCKET.y + 10 && Math.abs(b.x - bucketX) < bw / 2 - 2) { b.caught = true; b.y = BH + 40;
-    ballsLeft++; banner = { text: "FREE BALL!", t: 1.2, small: true }; [700, 1050].forEach((f, i) => tone(f, 0.12, "triangle", 0.07, 0, i * 0.08)); rings(bucketX, BUCKET.y, "#4fd1ff"); hud(true); }
+    knock(420, 0.16, 0.6); ballsLeft++; banner = { text: "CAUGHT IT! +1 BALL", t: 1.5, small: true }; pops.push({ x: clamp(bucketX, 52, BW - 52), y: BUCKET.y - 30, text: "+1 BALL", col: "#ffd25d", t: 0, big: true }); sparks(bucketX, BUCKET.y - 4, "#ffd25d", 26); $("hBalls").animate?.([{ transform: "scale(1.6)", color: "#ffd25d" }, { transform: "scale(1)" }], 700); [700, 1050].forEach((f, i) => tone(f, 0.12, "triangle", 0.07, 0, i * 0.08)); rings(bucketX, BUCKET.y, "#4fd1ff"); hud(true); }
 }
 function update(dt) {
-  t += dt; shake = Math.max(0, shake - dt);
+  t += dt; shake = Math.max(0, shake - dt); recoil = Math.max(0, recoil - dt * 6);
+  for (let i = glows.length - 1; i >= 0; i--) { glows[i].t += dt; if (glows[i].t > 0.45) glows.splice(i, 1); }
   for (let i = fx.length - 1; i >= 0; i--) { const p = fx[i]; p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= 1 - 2 * dt; p.vy *= 1 - 2 * dt; p.life -= dt; if (p.life <= 0) fx.splice(i, 1); }
   for (let i = pops.length - 1; i >= 0; i--) { pops[i].t += dt; if (pops[i].t > 0.9) pops.splice(i, 1); }
   for (let i = floaters.length - 1; i >= 0; i--) { floaters[i].t += dt; if (floaters[i].t > 2.2) floaters.splice(i, 1); }
@@ -456,7 +459,7 @@ function update(dt) {
     for (const b of balls) { b.trail.push([b.x, b.y]); if (b.trail.length > 10) b.trail.shift(); }
     // a ball that gets stuck on pegs: clear the lit pegs around it
     const slow = balls.every(b => Math.hypot(b.vx, b.vy) < 40); stuckT = slow ? stuckT + dt : 0;
-    if (stuckT > 1.6) { for (const b of balls) for (const p of pegs) if (p.lit && !p.gone && Math.hypot(p.x - b.x, p.y - b.y) < 40) { p.gone = true; burst(p); } stuckT = 0; }
+    if (stuckT > 1.6) { for (const b of balls) for (const p of pegs) if (p.lit && !p.gone && Math.hypot(p.x - b.x, p.y - b.y) < 52) { p.gone = true; burst(p); } stuckT = 0; }
     balls = balls.filter(b => b.y < BH + 30);
     if (!balls.length) { state = "clearing"; popQueue = pegs.filter(p => p.lit && !p.gone); popT = 0; if (shotHits >= 10) pops.push({ x: BW / 2, y: 300, text: `${shotHits} HITS! +${shotScore}`, col: "#ffd25d", t: -0.4, big: true }); }
   } else if (state === "clearing") { // lit pegs pop one after another
@@ -512,70 +515,138 @@ function hud(force) {
 // ============================================================
 //  DRAWING
 // ============================================================
-let bgCv = null;
+let bgCv = null, recoil = 0;
+const glows = []; // rings that flash out from a peg when it's hit
+let vs = 5; const vr = () => (vs = (vs * 16807) % 2147483647) / 2147483647; // dice for looks only, so they never touch the game's own
+const pegColor = p => p.type === "orange" ? "#ff9a3c" : p.type === "green" ? "#5dff9b" : p.type === "purple" ? "#c77dff" : S.peg;
+function sparks(x, y, col, n) { for (let k = 0; k < n; k++) { const a = vr() * TAU, v = 50 + vr() * 130, l = 0.22 + vr() * 0.25; fx.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: l, max: l, col: k % 3 ? col : "#ffffff", r: 0.8 + vr() * 1.1 }); } }
+const disc = (c, x, y, r, fill) => { c.fillStyle = fill; c.beginPath(); c.arc(x, y, r, 0, TAU); c.fill(); };
+const radial = (c, x, y, r0, x2, y2, r1, ...stops) => { const g = c.createRadialGradient(x, y, r0, x2, y2, r1); stops.forEach(([k, col]) => g.addColorStop(k, col)); return g; };
+const linear = (c, x, y, x2, y2, ...stops) => { const g = c.createLinearGradient(x, y, x2, y2); stops.forEach(([k, col]) => g.addColorStop(k, col)); return g; };
+// Pegs, balls and bumpers are painted once in detail, then stamped.
+const stamps = new Map(); let stampScale = 0;
+function stamp(key, size, paint) {
+  let s = stamps.get(key); if (s) return s;
+  s = document.createElement("canvas"); s.width = s.height = Math.max(8, Math.ceil(size * stampScale)); s.size = size;
+  const c = s.getContext("2d"); c.scale(s.width / size, s.width / size); c.translate(size / 2, size / 2); paint(c); stamps.set(key, s); return s;
+}
+const put = (c, s, x, y, k = 1) => c.drawImage(s, x - s.size * k / 2, y - s.size * k / 2, s.size * k, s.size * k);
+const PU = PEG_R / 7, BU = BALL_R / 6; // the art below is drawn for a 7-wide peg and a 6-wide ball, then scaled
+const CHROME = [[0, "#ffffff"], [0.28, "#aeb9d2"], [0.5, "#4a5470"], [0.62, "#8b97b4"], [0.85, "#eef3ff"], [1, "#6c7693"]];
 function buildBg() {
   const d = Math.min(2, devicePixelRatio || 1); bgCv = document.createElement("canvas"); bgCv.width = BW * d; bgCv.height = BH * d; const c = bgCv.getContext("2d"); c.scale(d, d);
-  const g = c.createLinearGradient(0, 0, 0, BH); g.addColorStop(0, S.sky[0]); g.addColorStop(1, S.sky[1]); c.fillStyle = g; c.fillRect(0, 0, BW, BH);
+  c.fillStyle = linear(c, 0, 0, 0, BH, [0, S.sky[0]], [1, S.sky[1]]); c.fillRect(0, 0, BW, BH);
   let sd = 3 + si * 17; const R = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
-  for (let k = 0; k < 120; k++) { c.fillStyle = `rgba(255,255,255,${0.1 + R() * 0.45})`; c.fillRect(R() * BW, R() * BH, 1.3, 1.3); }
-  const px = 270, py = 520, pr = 120, pg = c.createRadialGradient(px - 40, py - 40, 10, px, py, pr); pg.addColorStop(0, S.color); pg.addColorStop(1, "rgba(0,0,0,0)"); // a big faint planet behind the board
-  c.globalAlpha = 0.22; c.fillStyle = pg; c.beginPath(); c.arc(px, py, pr, 0, TAU); c.fill(); c.globalAlpha = 1;
-  c.strokeStyle = "rgba(255,255,255,0.08)"; c.lineWidth = 2; c.strokeRect(1, 1, BW - 2, BH - 2);
+  c.globalCompositeOperation = "lighter"; // drifting gas
+  for (let k = 0; k < 16; k++) { const x = R() * BW, y = R() * BH, q = 60 + R() * 130; c.globalAlpha = 0.05 + R() * 0.07; c.fillStyle = radial(c, x, y, 0, x, y, q, [0, k % 3 ? S.color : "#7a5cff"], [1, "rgba(0,0,0,0)"]); c.fillRect(x - q, y - q, q * 2, q * 2); }
+  c.globalAlpha = 1;
+  for (let k = 0; k < 170; k++) { const b = R(); disc(c, R() * BW, R() * BH, 0.35 + b * b * 0.9, `rgba(255,255,255,${0.12 + R() * 0.5})`); }
+  c.globalCompositeOperation = "source-over";
+  // the world itself, lit from the upper left
+  const px = BW * 0.78, py = 500, pr = 128; c.save(); c.globalAlpha = 0.6; c.beginPath(); c.arc(px, py, pr, 0, TAU); c.clip();
+  disc(c, px, py, pr, CHARS.shade(S.color, -0.35));
+  if (si === 1) for (let k = 0; k < 15; k++) { c.fillStyle = `rgba(${k % 2 ? "255,226,180" : "110,46,18"},${0.14 + R() * 0.22})`; c.beginPath(); c.ellipse(px, py - pr + k * 18, pr * 1.2, 5 + R() * 8, -0.12, 0, TAU); c.fill(); }
+  else for (let k = 0; k < 24; k++) { const x = px + (R() - 0.5) * pr * 2, y = py + (R() - 0.5) * pr * 2, q = 5 + R() * 22; if (si === 3) { c.fillStyle = "rgba(24,120,190,0.45)"; c.beginPath(); c.ellipse(x, y, q * 1.8, q, R() * 3, 0, TAU); c.fill(); } else { disc(c, x, y, q, "rgba(0,0,0,0.2)"); disc(c, x + q * 0.14, y + q * 0.16, q * 0.84, "rgba(255,255,255,0.08)"); } }
+  if (si === 1) { c.fillStyle = "rgba(170,50,22,0.6)"; c.beginPath(); c.ellipse(px - 34, py + 34, 30, 15, -0.12, 0, TAU); c.fill(); }
+  c.fillStyle = radial(c, px - pr * 0.5, py - pr * 0.55, pr * 0.2, px - pr * 0.2, py - pr * 0.25, pr * 1.35, [0, "rgba(255,255,255,0.2)"], [0.42, "rgba(0,0,0,0.1)"], [1, "rgba(0,0,0,0.94)"]); c.fillRect(px - pr, py - pr, pr * 2, pr * 2); c.restore();
+  c.globalAlpha = 0.5; c.strokeStyle = S.color; c.lineWidth = 1.6; c.beginPath(); c.arc(px, py, pr, PI * 0.86, PI * 1.62); c.stroke(); c.globalAlpha = 1;
+  // lacquered board: soft sheen, darkened corners, brushed metal frame
+  c.fillStyle = linear(c, 0, 0, BW, BH * 0.7, [0, "rgba(255,255,255,0.075)"], [0.36, "rgba(255,255,255,0.015)"], [0.37, "rgba(255,255,255,0.05)"], [0.52, "rgba(255,255,255,0)"], [1, "rgba(255,255,255,0)"]); c.fillRect(0, 0, BW, BH);
+  c.fillStyle = radial(c, BW / 2, BH * 0.46, BH * 0.28, BW / 2, BH * 0.5, BH * 0.72, [0, "rgba(0,0,0,0)"], [1, "rgba(0,0,0,0.62)"]); c.fillRect(0, 0, BW, BH);
+  c.strokeStyle = linear(c, 0, 0, BW, BH, ...CHROME); c.lineWidth = 5; c.strokeRect(1, 1, BW - 2, BH - 2); c.strokeStyle = "rgba(0,0,0,0.55)"; c.lineWidth = 1; c.strokeRect(4, 4, BW - 8, BH - 8);
   bgCv.key = si;
 }
+function pegStamp(col, lit) {
+  return stamp(`peg${col}${lit}`, 44 * PU, c => {
+    c.scale(PU, PU); const r = 7;
+    if (lit) disc(c, 0, 0, 21, radial(c, 0, 0, 3, 0, 0, 21, [0, col], [0.35, col + "88"], [1, col + "00"]));
+    else { c.fillStyle = radial(c, 3, 5, 1, 3, 5, 12, [0, "rgba(0,0,0,0.65)"], [1, "rgba(0,0,0,0)"]); c.fillRect(-12, -10, 30, 30); }
+    disc(c, 0, 0, r, linear(c, -r, -r, r, r, ...CHROME)); // steel collar
+    disc(c, 0, 0, r - 1.3, "rgba(8,10,26,0.8)");
+    disc(c, 0, 0, r - 1.7, radial(c, -1.8, -2.2, 0.4, 0, 0, r - 1.2, ...(lit ? [[0, "#ffffff"], [0.45, CHARS.shade(col, 0.6)], [1, col]] : [[0, CHARS.shade(col, 0.65)], [0.45, col], [1, CHARS.shade(col, -0.62)]])));
+    c.strokeStyle = "rgba(255,255,255,0.45)"; c.lineWidth = 0.7; c.beginPath(); c.arc(0, 0, r - 2.6, PI * 0.12, PI * 0.5); c.stroke();
+    c.fillStyle = "rgba(255,255,255,0.95)"; c.beginPath(); c.ellipse(-1.9, -2.3, 1.7, 1, -0.7, 0, TAU); c.fill();
+  });
+}
+const podGlass = () => stamp("glass", 24 * PU, c => { // glass over a trapped alien
+  c.scale(PU, PU); const r = 7; c.strokeStyle = linear(c, -r, -r, r, r, [0, "#fff3dc"], [0.45, "#ffa94f"], [1, "#8a3f0c"]); c.lineWidth = 1.5; c.beginPath(); c.arc(0, 0, r - 0.5, 0, TAU); c.stroke();
+  disc(c, 0, 0, r - 1, radial(c, 0, 0, r * 0.35, 0, 0, r, [0, "rgba(255,170,80,0)"], [1, "rgba(255,130,40,0.55)"])); c.fillStyle = "rgba(255,255,255,0.8)"; c.beginPath(); c.ellipse(-2.2, -3.4, 2.4, 1.1, -0.6, 0, TAU); c.fill(); });
 function drawPeg(c, p, tt) {
   if (p.gone) return;
-  const col = p.type === "orange" ? "#ff9a3c" : p.type === "green" ? "#5dff9b" : p.type === "purple" ? "#c77dff" : S.peg, r = PEG_R * (1 + p.pop * 1.2);
-  if (p.lit) { c.fillStyle = col; c.globalAlpha = 0.35; c.beginPath(); c.arc(p.x, p.y, r + 6, 0, TAU); c.fill(); c.globalAlpha = 1; }
-  const g = c.createRadialGradient(p.x - 2, p.y - 3, 1, p.x, p.y, r); g.addColorStop(0, p.lit ? "#ffffff" : CHARS.shade(col, 0.55)); g.addColorStop(1, p.lit ? col : CHARS.shade(col, -0.35));
-  c.fillStyle = g; c.beginPath(); c.arc(p.x, p.y, r, 0, TAU); c.fill();
-  if (p.type === "orange" && !p.lit) { c.save(); c.beginPath(); c.arc(p.x, p.y, r - 1.2, 0, TAU); c.clip(); CHARS.draw(c, p.alien, p.x, p.y + 1, 3.6, tt + p.bx); c.restore(); // the trapped alien inside its pod
-    c.strokeStyle = "rgba(255,240,220,0.7)"; c.lineWidth = 1; c.beginPath(); c.arc(p.x, p.y, r, 0, TAU); c.stroke(); }
-  if (p.type === "purple" && !p.lit) { c.strokeStyle = `rgba(230,200,255,${0.5 + 0.4 * Math.sin(tt * 8)})`; c.lineWidth = 1.5; c.beginPath(); c.arc(p.x, p.y, r + 3, 0, TAU); c.stroke(); }
-  if (p.type === "green" && !p.lit) { c.fillStyle = "#0a2a18"; c.font = "900 8px system-ui"; c.textAlign = "center"; c.fillText("⚡", p.x, p.y + 3); }
+  const col = pegColor(p), k = 1 + p.pop * 1.2;
+  put(c, pegStamp(col, p.lit), p.x, p.y, k);
+  if (p.type === "orange" && !p.lit) { const r = PEG_R - 1.4; disc(c, p.x, p.y, r, "#3a1c0a"); c.save(); c.beginPath(); c.arc(p.x, p.y, r, 0, TAU); c.clip(); CHARS.draw(c, p.alien, p.x, p.y + 1.4, 3.6 * PU, tt + p.bx); c.restore(); put(c, podGlass(), p.x, p.y, k); } // the trapped alien inside its pod
+  if (p.type === "purple" && !p.lit) { c.strokeStyle = `rgba(230,200,255,${0.5 + 0.4 * Math.sin(tt * 8)})`; c.lineWidth = 1.5; c.beginPath(); c.arc(p.x, p.y, PEG_R + 3 + Math.sin(tt * 8) * 0.6, 0, TAU); c.stroke(); }
+  if (p.type === "green" && !p.lit) { c.fillStyle = "#06301a"; c.font = "900 12px system-ui"; c.textAlign = "center"; c.fillText("⚡", p.x, p.y + 4.2); }
+}
+function drawBumper(c, q) {
+  const s = stamp(`bump${q.r}`, q.r * 2 + 30, c => { const r = q.r;
+    c.fillStyle = radial(c, 4, 7, r * 0.5, 4, 7, r + 9, [0, "rgba(0,0,0,0.7)"], [1, "rgba(0,0,0,0)"]); c.fillRect(-r - 15, -r - 15, r * 2 + 30, r * 2 + 30);
+    disc(c, 0, 0, r, linear(c, -r, -r, r, r, ...CHROME)); disc(c, 0, 0, r * 0.84, "#4a1606");
+    disc(c, 0, 0, r * 0.78, radial(c, -r * 0.25, -r * 0.3, 1, 0, 0, r * 0.8, [0, "#fff0b8"], [0.4, "#ffb43c"], [1, "#b04a08"]));
+    c.fillStyle = "rgba(110,34,4,0.85)"; c.beginPath(); for (let k = 0; k < 10; k++) { const a = k * PI / 5 - PI / 2, z = r * (k % 2 ? 0.2 : 0.46); c.lineTo(Math.cos(a) * z, Math.sin(a) * z); } c.fill();
+    c.fillStyle = "rgba(255,255,255,0.6)"; c.beginPath(); c.ellipse(-r * 0.3, -r * 0.44, r * 0.3, r * 0.13, -0.5, 0, TAU); c.fill(); });
+  if (q.flash > 0) { c.globalCompositeOperation = "lighter"; const z = q.r + 14 + q.flash * 60; disc(c, q.x, q.y, z, radial(c, q.x, q.y, q.r * 0.6, q.x, q.y, z, [0, `rgba(255,200,90,${q.flash * 3})`], [1, "rgba(255,160,40,0)"])); c.globalCompositeOperation = "source-over"; }
+  put(c, s, q.x, q.y, 1 + q.flash * 0.6);
+}
+function drawPachinkoBall(c, b) {
+  if (b.trail.length > 1) { c.save(); c.globalCompositeOperation = "lighter"; c.lineCap = "round"; const col = b.smash > 0 ? "255,120,60" : b.float > 0 ? "110,180,255" : "170,200,255";
+    for (let i = 1; i < b.trail.length; i++) { const k = i / b.trail.length; c.strokeStyle = `rgba(${col},${k * 0.55})`; c.lineWidth = b.r * 1.8 * k; c.beginPath(); c.moveTo(...b.trail[i - 1]); c.lineTo(...b.trail[i]); c.stroke(); } c.restore(); }
+  const tint = b.smash > 0 ? "#ff7a45" : b.float > 0 ? "#6fb4ff" : "";
+  const s = stamp(`ball${tint}`, 26 * BU, c => { c.scale(BU, BU); const r = 6; c.fillStyle = radial(c, 2, 4, 1, 2, 4, 10, [0, "rgba(0,0,0,0.6)"], [1, "rgba(0,0,0,0)"]); c.fillRect(-13, -13, 26, 26);
+    disc(c, 0, 0, r, linear(c, 0, -r, 0, r, [0, "#ffffff"], [0.42, "#d3def5"], [0.52, "#6c7a9e"], [0.62, "#a9b7d6"], [1, "#ffffff"])); // polished steel: sky above, dark horizon, board below
+    disc(c, 0, 0, r, radial(c, 0, 0, r * 0.55, 0, 0, r, [0, "rgba(0,0,0,0)"], [1, "rgba(5,8,25,0.32)"])); if (tint) { c.globalAlpha = 0.55; disc(c, 0, 0, r, tint); c.globalAlpha = 1; }
+    c.fillStyle = "#ffffff"; c.beginPath(); c.ellipse(-1.9, -2.4, 1.9, 1.2, -0.6, 0, TAU); c.fill(); });
+  c.globalCompositeOperation = "lighter"; disc(c, b.x, b.y, b.r * 2.6, radial(c, b.x, b.y, b.r * 0.6, b.x, b.y, b.r * 2.6, [0, "rgba(190,215,255,0.38)"], [1, "rgba(190,215,255,0)"])); c.globalCompositeOperation = "source-over";
+  put(c, s, b.x, b.y, b.r / BALL_R);
 }
 function drawGun(c, tt) {
-  c.save(); c.translate(GUN.x, GUN.y);
-  c.save(); c.rotate(aimA); c.fillStyle = "#3a3a5a"; c.beginPath(); c.roundRect(4, -6, 28, 12, 4); c.fill(); c.fillStyle = "#ffd25d"; c.fillRect(26, -6, 5, 12); c.restore(); // the cannon
-  c.fillStyle = "rgba(190,235,255,0.35)"; c.beginPath(); c.ellipse(0, -8, 16, 14, 0, PI, TAU); c.fill();
-  c.save(); c.beginPath(); c.ellipse(0, -8, 16, 14, 0, PI, TAU); c.closePath(); c.clip(); CHARS.draw(c, SAVE.char, 0, -6, 8, tt); c.restore(); // your alien at the controls
-  const g = c.createLinearGradient(0, -8, 0, 8); g.addColorStop(0, "#e2e8f6"); g.addColorStop(1, "#6a7290"); c.fillStyle = g; c.beginPath(); c.ellipse(0, 0, 34, 10, 0, 0, TAU); c.fill();
-  for (let k = -3; k <= 3; k++) { c.fillStyle = (Math.floor(tt * 6) + k) % 2 ? "#ffd25d" : "#ff9a3c"; c.beginPath(); c.arc(k * 9, 2, 2, 0, TAU); c.fill(); }
+  c.save(); c.translate(GUN.x, GUN.y); const kick = recoil * recoil * 6; c.translate(-Math.cos(aimA) * kick * 0.4, -Math.sin(aimA) * kick * 0.4);
+  c.fillStyle = radial(c, 0, 14, 4, 0, 14, 40, [0, "rgba(0,0,0,0.5)"], [1, "rgba(0,0,0,0)"]); c.fillRect(-42, -20, 84, 64);
+  c.save(); c.rotate(aimA); c.translate(-kick, 0); c.fillStyle = linear(c, 0, -7, 0, 7, [0, "#9aa6c4"], [0.3, "#e9effc"], [0.55, "#6a7594"], [1, "#2b3350"]); c.beginPath(); c.roundRect(4, -6, 28, 12, 4); c.fill(); // the cannon
+  for (const x of [13, 19]) { c.fillStyle = "rgba(20,26,50,0.55)"; c.fillRect(x, -6, 1.6, 12); }
+  c.fillStyle = linear(c, 0, -7, 0, 7, [0, "#ffe9a0"], [0.4, "#ffc53d"], [1, "#a85e08"]); c.beginPath(); c.roundRect(26, -7, 6, 14, 2); c.fill();
+  if (recoil > 0.5) { c.globalCompositeOperation = "lighter"; disc(c, 36, 0, 15 * recoil, radial(c, 36, 0, 0, 36, 0, 15 * recoil, [0, "#fff6c8"], [0.4, "rgba(255,190,80,0.7)"], [1, "rgba(255,120,30,0)"])); }
+  c.restore();
+  c.save(); c.beginPath(); c.ellipse(0, -8, 16, 14, 0, PI, TAU); c.closePath(); c.fillStyle = "rgba(60,120,170,0.45)"; c.fill(); c.clip(); CHARS.draw(c, SAVE.char, 0, -6, 8, tt); // your alien at the controls
+  c.fillStyle = radial(c, -5, -17, 1, 0, -8, 17, [0, "rgba(255,255,255,0.75)"], [0.3, "rgba(200,240,255,0.16)"], [1, "rgba(150,220,255,0.32)"]); c.fillRect(-18, -24, 36, 20); c.restore();
+  c.fillStyle = linear(c, 0, -10, 0, 11, [0, "#ffffff"], [0.35, "#b4bfd8"], [0.52, "#525d7c"], [0.7, "#8894b2"], [1, "#2a3150"]); c.beginPath(); c.ellipse(0, 0, 34, 10, 0, 0, TAU); c.fill();
+  c.strokeStyle = "rgba(255,255,255,0.65)"; c.lineWidth = 0.9; c.beginPath(); c.ellipse(0, -0.8, 32.5, 8.6, 0, PI * 1.08, PI * 1.92); c.stroke();
+  for (let k = -3; k <= 3; k++) { const on = (Math.floor(tt * 6) + k) % 2; if (on) disc(c, k * 9, 3, 5, radial(c, k * 9, 3, 0, k * 9, 3, 5, [0, "rgba(255,210,93,0.7)"], [1, "rgba(255,210,93,0)"])); disc(c, k * 9, 3, 1.8, on ? "#fff0b0" : "#c8641a"); }
   c.restore();
 }
 function drawBucket(c, tt) { // the catcher saucer sliding along the bottom
   const w = BUCKET.w * (wideCatch > 0 ? 1.8 : 1), x = bucketX, y = BUCKET.y;
-  const bg = c.createLinearGradient(0, y - 40, 0, y); bg.addColorStop(0, "rgba(79,209,255,0)"); bg.addColorStop(1, "rgba(79,209,255,0.25)");
-  c.fillStyle = bg; c.beginPath(); c.moveTo(x - w / 2 + 6, y); c.lineTo(x - w / 2 - 6, y - 40); c.lineTo(x + w / 2 + 6, y - 40); c.lineTo(x + w / 2 - 6, y); c.fill();
-  c.fillStyle = "#1a2a4a"; c.beginPath(); c.ellipse(x, y + 3, w / 2, 9, 0, 0, TAU); c.fill(); c.strokeStyle = "#4fd1ff"; c.lineWidth = 2; c.stroke();
-  c.fillStyle = "#4fd1ff"; c.beginPath(); c.ellipse(x, y, w / 2 - 6, 4, 0, 0, TAU); c.fill();
-  for (let k = -2; k <= 2; k++) { c.fillStyle = (Math.floor(tt * 8) + k) % 2 ? "#ffd25d" : "#ffffff"; c.beginPath(); c.arc(x + k * w / 6, y + 7, 1.8, 0, TAU); c.fill(); }
+  c.globalCompositeOperation = "lighter"; c.fillStyle = linear(c, 0, y - 46, 0, y, [0, "rgba(79,209,255,0)"], [1, "rgba(79,209,255,0.34)"]); c.beginPath(); c.moveTo(x - w / 2 + 6, y); c.lineTo(x - w / 2 - 7, y - 46); c.lineTo(x + w / 2 + 7, y - 46); c.lineTo(x + w / 2 - 6, y); c.fill(); c.globalCompositeOperation = "source-over";
+  c.fillStyle = linear(c, 0, y - 6, 0, y + 13, [0, "#e8f2ff"], [0.4, "#7f90b4"], [0.58, "#2f3b5c"], [1, "#0e1530"]); c.beginPath(); c.ellipse(x, y + 3, w / 2, 9, 0, 0, TAU); c.fill();
+  c.fillStyle = "#06122a"; c.beginPath(); c.ellipse(x, y, w / 2 - 4, 5, 0, 0, TAU); c.fill(); c.fillStyle = linear(c, 0, y - 4, 0, y + 4, [0, "rgba(79,209,255,0.35)"], [1, "#7fe4ff"]); c.beginPath(); c.ellipse(x, y + 1, w / 2 - 7, 3.4, 0, 0, TAU); c.fill();
+  c.strokeStyle = "#a8ecff"; c.lineWidth = 1.2; c.beginPath(); c.ellipse(x, y, w / 2 - 3, 5.6, 0, 0, TAU); c.stroke();
+  for (let k = -2; k <= 2; k++) disc(c, x + k * w / 6, y + 8, 1.7, (Math.floor(tt * 8) + k) % 2 ? "#ffd25d" : "#ffffff");
 }
 function draw(tt) {
   const d = Math.min(3, devicePixelRatio || 1);
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = "#06030e"; ctx.fillRect(0, 0, cv.width, cv.height);
   if (!pegs.length) return;
   if (!bgCv || bgCv.key !== si) buildBg();
+  if (stampScale !== K * d) { stampScale = K * d; stamps.clear(); }
   const sh = shake > 0 ? shake * 16 : 0, sx = (Math.random() - 0.5) * sh, sy = (Math.random() - 0.5) * sh;
   ctx.setTransform(K * d, 0, 0, K * d, (OX + sx * K) * d, (OY + sy * K) * d);
   ctx.drawImage(bgCv, 0, 0, BW, BH);
   if (wind) { const dir = Math.sign(wind), n = Math.min(4, 1 + Math.floor(Math.abs(wind) / 25)); ctx.fillStyle = "rgba(255,220,170,0.55)"; ctx.font = "900 14px system-ui"; ctx.textAlign = "center";
     ctx.fillText((dir > 0 ? "»" : "«").repeat(n) + " WIND", dir > 0 ? BW - 52 : 52, 96);
     ctx.strokeStyle = "rgba(255,220,170,0.12)"; ctx.lineWidth = 1.5; for (let k = 0; k < 12; k++) { const y = 140 + k * 38, x = ((tt * 50 * dir + k * 77) % (BW + 40) + BW + 40) % (BW + 40) - 20; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - dir * 18, y); ctx.stroke(); } }
-  for (const q of bumpers) { const g = ctx.createRadialGradient(q.x - 4, q.y - 4, 2, q.x, q.y, q.r + q.flash * 10); g.addColorStop(0, "#fff0c8"); g.addColorStop(1, "#d8892a");
-    ctx.fillStyle = `rgba(255,200,90,${0.25 + q.flash * 2})`; ctx.beginPath(); ctx.arc(q.x, q.y, q.r + 7 + q.flash * 12, 0, TAU); ctx.fill(); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(q.x, q.y, q.r * (1 + q.flash), 0, TAU); ctx.fill();
-    ctx.strokeStyle = "#7a3a08"; ctx.lineWidth = 2; ctx.stroke(); }
-  for (const p of pegs) drawPeg(ctx, p, tt);
+  for (const q of bumpers) drawBumper(ctx, q);
+  for (const p of pegs) if (!p.lit) drawPeg(ctx, p, tt);
+  for (const p of pegs) if (p.lit) drawPeg(ctx, p, tt);
+  ctx.globalCompositeOperation = "lighter"; for (const q of glows) { const k = q.t / 0.45; ctx.globalAlpha = (1 - k) * 0.9; ctx.strokeStyle = q.col; ctx.lineWidth = 3 * (1 - k) + 0.5; ctx.beginPath(); ctx.arc(q.x, q.y, PEG_R + 4 + k * 22, 0, TAU); ctx.stroke(); } ctx.globalAlpha = 1; ctx.globalCompositeOperation = "source-over";
   if (state === "aim" && !paused) { const pts = guidePath(); ctx.fillStyle = farSight > 0 ? "#5dff9b" : "rgba(255,255,255,0.85)";
     pts.forEach(([x, y], i) => { ctx.globalAlpha = Math.max(0.15, 1 - i / pts.length); ctx.beginPath(); ctx.arc(x, y, 2.2, 0, TAU); ctx.fill(); }); ctx.globalAlpha = 1; }
   drawBucket(ctx, tt);
-  for (const b of balls) { b.trail.forEach(([x, y], i) => { ctx.globalAlpha = i / b.trail.length * 0.35; ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(x, y, b.r * 0.8, 0, TAU); ctx.fill(); }); ctx.globalAlpha = 1;
-    const g = ctx.createRadialGradient(b.x - 2, b.y - 2, 1, b.x, b.y, b.r); g.addColorStop(0, "#ffffff"); g.addColorStop(1, b.smash > 0 ? "#ff8f5d" : b.float > 0 ? "#7ab8ff" : "#b8c4e6");
-    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, TAU); ctx.fill(); }
+  for (const b of balls) drawPachinkoBall(ctx, b);
   drawGun(ctx, tt);
   for (const f of floaters) { const k = f.t / 2.2; ctx.globalAlpha = 1 - k; CHARS.draw(ctx, f.id, f.x + Math.sin(f.t * 4) * 8 * f.dir, f.y - f.t * 90, 8, tt * 2, 0, Math.sin(f.t * 6) * 0.3); } ctx.globalAlpha = 1; // freed aliens float away, waving
   ctx.globalCompositeOperation = "lighter"; for (const p of fx) { ctx.globalAlpha = clamp(p.life / p.max, 0, 1); ctx.fillStyle = p.col; ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, TAU); ctx.fill(); } ctx.globalAlpha = 1; ctx.globalCompositeOperation = "source-over";
-  for (const p of pops) { if (p.t < 0) continue; ctx.globalAlpha = 1 - p.t / 0.9; ctx.fillStyle = p.col; ctx.font = `900 ${p.big ? 20 : 10}px system-ui`; ctx.textAlign = "center"; ctx.fillText(p.text, p.x, p.y - p.t * 26); } ctx.globalAlpha = 1;
+  for (const p of pops) { if (p.t < 0) continue; ctx.globalAlpha = 1 - p.t / 0.9; ctx.fillStyle = p.col; ctx.font = `900 ${p.big ? 20 : 11}px system-ui`; ctx.textAlign = "center"; ctx.lineWidth = 3; ctx.lineJoin = "round"; ctx.strokeStyle = "rgba(4,6,18,0.75)"; ctx.strokeText(p.text, p.x, p.y - p.t * 26); ctx.fillText(p.text, p.x, p.y - p.t * 26); } ctx.globalAlpha = 1;
   if (state === "aim" && !paused) {
     ctx.fillStyle = shotClock <= 3 ? "#ff8b9d" : "#e5e9ff";
     ctx.font = "800 15px system-ui"; ctx.textAlign = "left";
@@ -585,7 +656,7 @@ function draw(tt) {
     ctx.fillStyle = "rgba(14,8,32,0.78)"; ctx.beginPath(); ctx.roundRect(BW / 2 - 160, y - 30, 320, banner.sub ? 64 : 44, 14); ctx.fill();
     ctx.font = `900 ${banner.small ? 20 : 24}px system-ui`; ctx.fillStyle = S.color; ctx.fillText(banner.text, BW / 2, y);
     if (banner.sub) { ctx.font = "700 12px system-ui"; ctx.fillStyle = "#ddd4f5"; wrapText(ctx, banner.sub, BW / 2, y + 20, 290, 14); } ctx.globalAlpha = 1; }
-  if (si === 0 && li === 0 && ballsLeft === START_BALLS && state === "aim" && !paused) { ctx.fillStyle = "rgba(240,234,255,0.8)"; ctx.font = "800 13px system-ui"; ctx.textAlign = "center"; ctx.fillText("touch to aim · let go to fire", BW / 2, BH - 40); }
+  if (si === 0 && li === 0 && ballsLeft >= START_BALLS - 1 && state === "aim" && !paused) { ctx.fillStyle = "rgba(240,234,255,0.9)"; ctx.font = "800 13px system-ui"; ctx.textAlign = "center"; ctx.fillText(ballsLeft === START_BALLS ? "touch to aim · let go to fire" : "land in the saucer for an extra ball", BW / 2, BH - 58); }
 }
 function wrapText(c, text, x, y, maxW, lh) { const words = text.split(" "); let line = "", yy = y; for (const w of words) { const test = line ? line + " " + w : w; if (c.measureText(test).width > maxW && line) { c.fillText(line, x, yy); line = w; yy += lh; } else line = test; } if (line) c.fillText(line, x, yy); }
 function resize() {
@@ -620,6 +691,15 @@ function audio() {
     if (keepAlive && keepAlive.paused) keepAlive.play().catch(() => {}); }
 }
 for (const ev of ["touchend", "click"]) document.addEventListener(ev, audio, { passive: true });
+// a short filtered-noise hit: wood, glass or metal depending on the pitch
+let hitNoise = null;
+function knock(freq, dur, vol, q = 2.5, delay = 0) {
+  if (!AC || !SAVE.sound) return;
+  if (!hitNoise || hitNoise.sampleRate !== AC.sampleRate) { hitNoise = AC.createBuffer(1, AC.sampleRate * 0.4, AC.sampleRate); const d = hitNoise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.sin(i * 12.9898 + (i % 173) * 78.233) * 43758.5453 % 1; }
+  const s = AC.currentTime + delay, n = AC.createBufferSource(), f = AC.createBiquadFilter(), g = AC.createGain();
+  n.buffer = hitNoise; f.type = "bandpass"; f.frequency.value = freq; f.Q.value = q; g.gain.setValueAtTime(vol, s); g.gain.exponentialRampToValueAtTime(0.0001, s + dur);
+  n.connect(f).connect(g).connect(AC.destination); n.start(s); n.stop(s + dur + 0.02);
+}
 function tone(f, dur, type = "sine", vol = 0.08, slideTo = 0, delay = 0) { if (!AC || !SAVE.sound) return; const s = AC.currentTime + delay, o = AC.createOscillator(), g = AC.createGain();
   o.type = type; o.frequency.setValueAtTime(f, s); if (slideTo) o.frequency.exponentialRampToValueAtTime(f * slideTo, s + dur);
   g.gain.setValueAtTime(0.0001, s); g.gain.exponentialRampToValueAtTime(vol, s + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, s + dur); o.connect(g).connect(AC.destination); o.start(s); o.stop(s + dur + 0.05); }
