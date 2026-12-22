@@ -7,23 +7,33 @@ function createOrbitBowling(canvas){
   let contextLost=false;
   canvas.addEventListener("webglcontextlost",e=>{e.preventDefault();contextLost=true;},false);
   renderer.outputEncoding=THREE.sRGBEncoding;
+  renderer.toneMapping=THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure=.92;
+  renderer.shadowMap.enabled=true;
+  renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+  const calmMotion=matchMedia("(prefers-reduced-motion: reduce)");
   const scene=new THREE.Scene();
   scene.background=new THREE.Color(0x171c27);
   scene.fog=new THREE.Fog(0x171c27,20,39);
   const camera=new THREE.PerspectiveCamera(42,0.72,.1,65);
-  camera.position.set(0,2.2,3.65);
-  camera.lookAt(0,.25,-5.7);
+  // aiming view, and the closer view the camera glides to while the ball rolls
+  const AIM_VIEW={y:2.2,z:3.65,lookY:.25,lookZ:-5.7}, PIN_VIEW={y:1.95,z:-9.1,lookY:.98,lookZ:-16};
+  const view={...AIM_VIEW};let viewTime=null,shake=0;
+  camera.position.set(0,view.y,view.z);
+  camera.lookAt(0,view.lookY,view.lookZ);
   camera.updateMatrixWorld();
 
+  // hex colors are sRGB; lighting needs linear values, otherwise everything looks chalky
+  const tone=color=>new THREE.Color(color).convertSRGBToLinear();
   const materials=new Map();
   const unit=new THREE.BoxGeometry(1,1,1);
-  const round=new THREE.SphereGeometry(1,22,16);
+  const round=new THREE.SphereGeometry(1,32,22);
   const capsule=new THREE.CylinderGeometry(1,1,1,12);
   function material(color,lit=false){
     const key=color+":"+lit;
     if(!materials.has(key)) materials.set(key,lit
-      ? new THREE.MeshBasicMaterial({color})
-      : new THREE.MeshStandardMaterial({color,roughness:.68}));
+      ? new THREE.MeshBasicMaterial({color:tone(color)})
+      : new THREE.MeshStandardMaterial({color:tone(color),roughness:.6,envMapIntensity:.55}));
     return materials.get(key);
   }
   function piece(parent,shape,color,x,y,z,sx,sy,sz,lit){
@@ -37,13 +47,30 @@ function createOrbitBowling(canvas){
   const oval=(parent,color,x,y,z,w,h,d,lit)=>piece(parent,round,color,x,y,z,w,h,d,lit);
   const rimLights=[];
   const laneAccents=[];
-  scene.add(new THREE.HemisphereLight(0xc5dbed,0x5a4a43,.83));
-  const key=new THREE.DirectionalLight(0xffe2ba,.98);
-  key.position.set(-3,7,4);
-  scene.add(key);
-  const fill=new THREE.DirectionalLight(0x76cadd,.29);
+  // soft studio surroundings, so the ball and the aliens have something to reflect
+  {
+    const studio=new THREE.Scene(), panel=(color,power,x,y,z,w,h,d)=>{
+      const m=new THREE.Mesh(unit,new THREE.MeshBasicMaterial({color:new THREE.Color(color).multiplyScalar(power)}));
+      m.position.set(x,y,z);m.scale.set(w,h,d);studio.add(m);
+    };
+    studio.background=new THREE.Color(0x141a24);
+    for(let i=0;i<4;i++)panel(0xfff3df,5,0,4.6,-7+i*4.4,5.5,.05,.7);
+    panel(0x9ae8fa,1.6,-6,1.4,0,.1,.5,12);panel(0xffc49a,1.6,6,1.4,0,.1,.5,12);
+    panel(0x6b5a4b,.8,0,-2,0,14,.1,18);
+    const pmrem=new THREE.PMREMGenerator(renderer);
+    scene.environment=pmrem.fromScene(studio,.03).texture;pmrem.dispose();
+  }
+  const everywhere=light=>{light.layers.enable(1);scene.add(light);return light;}; // layer 1 = what the lane mirrors
+  everywhere(new THREE.HemisphereLight(0xc5dbed,0x4a4046,.62));
+  const key=everywhere(new THREE.DirectionalLight(0xffe2ba,1.35));
+  key.position.set(-2.4,9,-4.6);key.target.position.set(0,0,-7.6);scene.add(key.target);
+  key.castShadow=true;key.shadow.mapSize.set(512,2048);key.shadow.bias=-.0006;key.shadow.normalBias=.012;key.shadow.radius=3;
+  Object.assign(key.shadow.camera,{left:-2.3,right:2.3,top:11.4,bottom:-11.4,near:1,far:20});
+  const fill=everywhere(new THREE.DirectionalLight(0x76cadd,.5));
   fill.position.set(3,2,-17);
-  scene.add(fill);
+  // a warm spot on the rack, like the lights over a real pin deck
+  const deckSpot=everywhere(new THREE.SpotLight(0xfff0d8,1.7,9,.62,.75,1.1));
+  deckSpot.position.set(0,3.9,-11.2);deckSpot.target.position.set(0,.1,-14.9);scene.add(deckSpot.target);
 
   const makeTexture=(width,height,draw)=>{
     const art=document.createElement("canvas");
@@ -51,6 +78,7 @@ function createOrbitBowling(canvas){
     draw(art.getContext("2d"));
     const map=new THREE.CanvasTexture(art);
     map.encoding=THREE.sRGBEncoding;
+    if(height===1024){map.wrapT=THREE.RepeatWrapping;map.repeat.set(1,2);} // lane skins: finer grain down the lane
     map.anisotropy=Math.min(renderer.capabilities.getMaxAnisotropy(),8);
     return map;
   };
@@ -124,8 +152,39 @@ function createOrbitBowling(canvas){
   }
   const deckGeometry=new THREE.PlaneGeometry(2.26,20.8);
   deckGeometry.rotateX(-Math.PI/2);
-  const deckMaterial=new THREE.MeshStandardMaterial({map:wood,roughness:.64});
-  const inlay=new THREE.MeshStandardMaterial({color:0xd8bc91,roughness:.61});
+  const deckMaterial=new THREE.MeshStandardMaterial({map:wood,roughness:.5,envMapIntensity:.35});
+  // The oiled lane mirrors what stands on it: the scene is drawn once more from under the floor,
+  // and the lane shader blends that picture in, blurrier with distance and stronger at low angles.
+  const mirror=new THREE.WebGLRenderTarget(256,356);
+  mirror.texture.encoding=renderer.outputEncoding;mirror.texture.generateMipmaps=false;
+  const mirrorCamera=new THREE.PerspectiveCamera();mirrorCamera.layers.set(1);
+  const mirrorUniforms={mirrorMap:{value:mirror.texture},mirrorMatrix:{value:new THREE.Matrix4()},mirrorMix:{value:1},mirrorTint:{value:new THREE.Color(1,1,1)}};
+  const mirrorBias=new THREE.Matrix4().set(.5,0,0,.5, 0,.5,0,.5, 0,0,.5,.5, 0,0,0,1);
+  deckMaterial.onBeforeCompile=shader=>{
+    Object.assign(shader.uniforms,mirrorUniforms);
+    shader.vertexShader="uniform mat4 mirrorMatrix;varying vec4 vMirror;\n"+shader.vertexShader
+      .replace("#include <project_vertex>","#include <project_vertex>\nvMirror=mirrorMatrix*modelMatrix*vec4(position,1.);");
+    shader.fragmentShader="uniform sampler2D mirrorMap;uniform float mirrorMix;uniform vec3 mirrorTint;varying vec4 vMirror;\n"+shader.fragmentShader
+      .replace("#include <tonemapping_fragment>",`
+        if(mirrorMix>0.){
+          vec2 at=vMirror.xy/vMirror.w;vec3 seen=vec3(0.);float total=0.;
+          for(int i=-5;i<=5;i++){float k=float(i)*.6,w=exp(-k*k*.18);
+            seen+=w*pow(texture2D(mirrorMap,at+vec2(k*.0011,k*.0062)).rgb,vec3(2.2));total+=w;}
+          float facing=clamp(dot(normalize(vViewPosition),normal),0.,1.);
+          float shine=mix(.13,.72,pow(1.-facing,2.6))*mirrorMix;
+          gl_FragColor.rgb=mix(gl_FragColor.rgb,seen/total*mirrorTint,shine);
+        }
+        #include <tonemapping_fragment>`);
+  };
+  function drawMirror(){
+    mirrorCamera.position.set(camera.position.x,-camera.position.y,camera.position.z);
+    mirrorCamera.up.set(0,1,0);mirrorCamera.lookAt(view.x||0,-view.lookY,view.lookZ);
+    mirrorCamera.projectionMatrix.copy(camera.projectionMatrix);mirrorCamera.projectionMatrixInverse.copy(camera.projectionMatrixInverse);
+    mirrorCamera.updateMatrixWorld();mirrorCamera.matrixWorldInverse.copy(mirrorCamera.matrixWorld).invert();
+    mirrorUniforms.mirrorMatrix.value.copy(mirrorBias).multiply(mirrorCamera.projectionMatrix).multiply(mirrorCamera.matrixWorldInverse);
+    renderer.setRenderTarget(mirror);renderer.render(scene,mirrorCamera);renderer.setRenderTarget(null);
+  }
+  const inlay=new THREE.MeshStandardMaterial({color:tone(0xd8bc91),roughness:.61});
   const alignmentMarks=[];
   const aimArrow=new THREE.ConeGeometry(.054,.13,3);
   aimArrow.rotateX(-Math.PI/2);
@@ -142,13 +201,17 @@ function createOrbitBowling(canvas){
     c.fillStyle="#ffd18c";c.fillRect(166,158,274,4);
     c.fillStyle="#e8f8ef";c.font="700 16px system-ui";c.fillText("TEN ALIENS · ONE PERFECT SHOT",452,161,168);
   });
-  box(scene,0x252831,0,-.34,-8,18,.4,24);
+  box(scene,0x252831,0,-.34,-8,18,.4,24).userData.floor=true;
+  const gutterShape=new THREE.CylinderGeometry(.155,.155,20.7,14,1,true,-Math.PI/2,Math.PI); // a real half-round channel
+  gutterShape.rotateX(Math.PI/2);gutterShape.scale(1,.82,1);
+  const gutterMaterial=new THREE.MeshStandardMaterial({color:tone(0x3b4659),roughness:.38,metalness:.35,side:THREE.DoubleSide});
   for(let i=-2;i<=2;i++){
     const x=i*3.02;
     const deck=new THREE.Mesh(deckGeometry,deckMaterial);
-    deck.position.set(x,.002,-7.4);scene.add(deck);
+    deck.position.set(x,.002,-7.4);deck.receiveShadow=i===0;deck.userData.floor=true;scene.add(deck);
     for(const side of [-1,1]){
-      box(scene,0x202737,x+side*1.29,-.104,-7.47,.32,.13,20.7);
+      const channel=new THREE.Mesh(gutterShape,gutterMaterial);channel.position.set(x+side*1.285,.0,-7.47);
+      channel.receiveShadow=i===0;channel.userData.floor=true;scene.add(channel);
       box(scene,0x43474b,x+side*1.47,-.015,-7.47,.07,.16,20.65);
       if(i===0){
         // own material: draw() recolors these per world, and the shared cache would leak that change
@@ -253,23 +316,25 @@ function createOrbitBowling(canvas){
       windowPanel.position.set(side*5.14,2.9,-18.83);room.add(windowPanel);
     }
   }
-  let activeTheme=null;
+  let activeTheme=null,mirrorOn=true;
   function applyTheme(world){
     if(activeTheme===world.name)return;
     activeTheme=world.name;
     const theme=themes[activeTheme]||themes.Earth;
     for(const room of interior.children)room.visible=room.name===activeTheme;
     deckMaterial.map=laneSkins[activeTheme]||wood;
-    deckMaterial.roughness=theme.style==="ice"?.56:theme.style==="stone"?.82:.64;
+    deckMaterial.roughness=theme.style==="ice"?.42:theme.style==="stone"?.66:.48;
+    mirrorUniforms.mirrorMix.value=mirrorOn?(theme.style==="stone"?.62:theme.style==="ice"?1:.88):0;
+    mirrorUniforms.mirrorTint.value.set(theme.style==="wood"?0xffe9cf:theme.style==="stone"?0xffd9c6:0xffffff);
     const onIce=theme.style==="ice";
-    inlay.color.setHex(onIce?0x17364d:0xd8bc91);
+    inlay.color.copy(tone(onIce?0x17364d:0x33180f));
     for(const mark of alignmentMarks)mark.scale.setScalar(onIce?1.24:1);
     deckMaterial.needsUpdate=true;
     for(const trace of laneAccents){trace.material.color.setHex(theme.trim);trace.material.opacity=theme.style==="ice"?.32:.2;}
     key.color.setHex(theme.key);
     fill.color.setHex(theme.trim);
-    scene.background.setHex(theme.shell);
-    scene.fog.color.setHex(theme.shell);
+    scene.background.copy(tone(theme.shell)).multiplyScalar(.6);
+    scene.fog.color.copy(scene.background);
   }
   const screenWidth=5.45, screenHeight=2.2;
   const screenGroup=new THREE.Group();
@@ -451,7 +516,7 @@ function createOrbitBowling(canvas){
   const driftShape=new THREE.PlaneGeometry(2.25,6);
   driftShape.rotateX(-Math.PI/2);
   const driftArea=new THREE.Mesh(driftShape,new THREE.MeshBasicMaterial({
-    color:0x8bedff,transparent:true,opacity:.26,depthWrite:false,
+    color:0x8bedff,transparent:true,opacity:.2,depthWrite:false,
   }));
   driftArea.position.set(0,.01,-8);
   scene.add(driftArea);
@@ -469,7 +534,7 @@ function createOrbitBowling(canvas){
 
   const shadowMap=makeTexture(64,64,c=>{
     const shade=c.createRadialGradient(32,32,1,32,32,31);
-    shade.addColorStop(0,"#20150dc2");shade.addColorStop(1,"#20150d00");
+    shade.addColorStop(0,"#0a0a10b0");shade.addColorStop(1,"#20150d00");
     c.fillStyle=shade;c.fillRect(0,0,64,64);
   });
   const shadowMat=new THREE.MeshBasicMaterial({map:shadowMap,transparent:true,depthWrite:false});
@@ -477,7 +542,7 @@ function createOrbitBowling(canvas){
   shadowGeo.rotateX(-Math.PI/2);
   function makeShadow(){
     const shadow=new THREE.Mesh(shadowGeo,shadowMat);
-    shadow.position.y=.016;scene.add(shadow);
+    shadow.position.y=.016;shadow.userData.floor=true;scene.add(shadow);
     return shadow;
   }
 
@@ -493,7 +558,7 @@ function createOrbitBowling(canvas){
     const body=new THREE.Group();group.add(body);
     body.scale.y=1.13;
     const belly=oval(body,color,0,.235*high,0,.157*width,.227*high,.145*width);
-    if(!shellMaterials.has(id))shellMaterials.set(id,new THREE.MeshStandardMaterial({color,roughness:.34,metalness:.035,emissive:color,emissiveIntensity:.045}));
+    if(!shellMaterials.has(id))shellMaterials.set(id,new THREE.MeshPhysicalMaterial({color:tone(color),roughness:.42,clearcoat:.75,clearcoatRoughness:.16,envMapIntensity:.85,emissive:tone(color),emissiveIntensity:.10}));
     belly.material=shellMaterials.get(id);
     const eye=(x,y,z,size)=>{
       oval(body,0xfff5de,x,y,z,size,size,size*.64);
@@ -532,11 +597,13 @@ function createOrbitBowling(canvas){
     }else{
       for(const side of [-1,1]) oval(body,color,side*.086*width,.034,.036,.067*width,.035,.078);
     }
-    return {group,shadow:makeShadow()};
+    group.traverse(part=>{part.layers.enable(1);if(part.isMesh&&!part.material.isMeshBasicMaterial)part.castShadow=true;});
+    return {group,body,shadow:makeShadow(),fell:null};
   }
 
-  const ballMat=new THREE.MeshStandardMaterial({color:0x487d72,roughness:.31,metalness:.24});
-  const rollingBall=new THREE.Mesh(round,ballMat);
+  const ballMat=new THREE.MeshPhysicalMaterial({color:0x487d72,roughness:.36,metalness:.12,clearcoat:1,clearcoatRoughness:.05,envMapIntensity:1.15});
+  const rollingBall=new THREE.Mesh(new THREE.SphereGeometry(1,56,40),ballMat);
+  rollingBall.castShadow=true;rollingBall.layers.enable(1);rollingBall.rotation.order="YXZ";
   rollingBall.scale.setScalar(.185);scene.add(rollingBall);
   const ballShade=makeShadow();
   // A short, soft trail makes the shot direction readable against every lane surface.
@@ -546,19 +613,19 @@ function createOrbitBowling(canvas){
     const spark=new THREE.Mesh(trailGeo,material);spark.visible=false;scene.add(spark);trailSparks.push(spark);
   }
   let lastTrailPoint=null;
-  const ballMap=makeTexture(256,128,c=>{
-    const image=c.createImageData(256,128);
-    for(let y=0;y<128;y++)for(let x=0;x<256;x++){
-      const t=x/256*Math.PI*2;
-      const vein=Math.pow(.5+.5*Math.sin(t*3+y*.095+1.8*Math.sin(t+y*.10)),3);
-      const index=(y*256+x)*4;
-      image.data[index]=image.data[index+1]=image.data[index+2]=140+vein*112;
-      image.data[index+3]=255;
+  const ballMap=makeTexture(512,256,c=>{ // swirled resin with three finger holes
+    const image=c.createImageData(512,256);
+    for(let y=0;y<256;y++)for(let x=0;x<512;x++){
+      const t=x/512*Math.PI*2,v=y/256*Math.PI,px=Math.sin(v)*Math.cos(t),py=Math.cos(v),pz=Math.sin(v)*Math.sin(t);
+      const warp=Math.sin(px*3.1+1.7*Math.sin(pz*2.7+py*2))+Math.sin(py*4.3+1.5*Math.sin(px*3.6-pz*2));
+      const vein=Math.pow(.5+.5*Math.sin(warp*3.2+pz*2.5),2.2),fleck=(Math.sin(x*12.9+y*78.2)*43758.5%1+1)%1>.992?70:0;
+      const index=(y*512+x)*4,value=Math.min(255,92+vein*150+fleck);
+      image.data[index]=image.data[index+1]=image.data[index+2]=value;image.data[index+3]=255;
     }
     c.putImageData(image,0,0);
-    c.fillStyle="#171c26";
-    for(const [x,y] of [[112,34],[129,35],[123,45]]){
-      c.beginPath();c.ellipse(x,y,5,3.7,0,0,Math.PI*2);c.fill();
+    for(const [x,y,size] of [[236,112,8],[262,113,8],[249,142,9.5]]){
+      const hole=c.createRadialGradient(x,y,size*.55,x,y,size);hole.addColorStop(0,"#05060a");hole.addColorStop(.85,"#0b0d14");hole.addColorStop(1,"#0b0d1400");
+      c.fillStyle=hole;c.beginPath();c.arc(x,y,size,0,Math.PI*2);c.fill();
     }
   });
   ballMat.map=ballMap;ballMat.needsUpdate=true;
@@ -578,37 +645,123 @@ function createOrbitBowling(canvas){
     obstacles.push({crystal,saucer});
   }
 
+  for(const {crystal,saucer} of obstacles)for(const group of [crystal,saucer])group.traverse(part=>{if(part.isMesh)part.castShadow=true;});
+  // sparks thrown up where the pins get hit
+  const SPARKS=90,sparkAt=new Float32Array(SPARKS*3),sparkMove=Array.from({length:SPARKS},()=>({x:0,y:0,z:0,life:0}));
+  sparkAt.fill(-99);
+  const sparkGeo=new THREE.BufferGeometry();sparkGeo.setAttribute("position",new THREE.BufferAttribute(sparkAt,3));
+  const sparkMat=new THREE.PointsMaterial({color:0xffe2a8,size:.045,transparent:true,opacity:.9,blending:THREE.AdditiveBlending,depthWrite:false});
+  const sparkCloud=new THREE.Points(sparkGeo,sparkMat);sparkCloud.frustumCulled=false;scene.add(sparkCloud);
+  let nextSpark=0;
+  function burst(x,y,z,count,power){
+    for(let i=0;i<count;i++){
+      const n=nextSpark=(nextSpark+1)%SPARKS,a=Math.random()*Math.PI*2,out=(.4+Math.random())*power;
+      sparkAt.set([x,y,z],n*3);
+      Object.assign(sparkMove[n],{x:Math.cos(a)*out,y:1.1+Math.random()*1.9,z:Math.sin(a)*out-.5,life:.45+Math.random()*.4});
+    }
+  }
+  function moveSparks(dt){
+    for(let n=0;n<SPARKS;n++){
+      const m=sparkMove[n];if(m.life<=0)continue;
+      m.life-=dt;m.y-=6.5*dt;
+      if(m.life<=0){sparkAt[n*3+1]=-99;continue;}
+      sparkAt[n*3]+=m.x*dt;sparkAt[n*3+2]+=m.z*dt;
+      sparkAt[n*3+1]+=m.y*dt;if(sparkAt[n*3+1]<.03){sparkAt[n*3+1]=.03;m.y*=-.4;}
+    }
+    sparkGeo.attributes.position.needsUpdate=true;
+  }
+  const isFloor=object=>{for(let o=object;o;o=o.parent)if(o.userData.floor)return true;return false;};
+  scene.traverse(object=>{if(!isFloor(object)&&!guideMarks.includes(object)&&!guideBorders.includes(object))object.layers.enable(1);});
+  // Slow phones: drop the reflection first, then sharpness, then real shadows.
+  let slowest=0,lastFrame=null,frameSum=0,frameCount=0,wantedRatio=1,viewSize=[1,1];
+  function watchSpeed(){
+    const now=performance.now(),gap=lastFrame===null?0:now-lastFrame;lastFrame=now;
+    if(gap<=0||gap>250||document.hidden)return;
+    frameSum+=gap;if(++frameCount<75)return;
+    const average=frameSum/frameCount;frameSum=frameCount=0;
+    if(average<25||slowest>2)return;
+    slowest++;
+    if(slowest===1){mirrorOn=false;mirrorUniforms.mirrorMix.value=0;}
+    else if(slowest===2){renderer.setPixelRatio(Math.min(1.25,wantedRatio));renderer.setSize(...viewSize);}
+    else key.castShadow=false;
+  }
+  const tipAxis=new THREE.Vector3(),tipTurn=new THREE.Quaternion(),yawTurn=new THREE.Quaternion(),upAxis=new THREE.Vector3(0,1,0);
+  // A hit alien tips the way it was shoved, hops, and flips right over if it was hit hard.
+  function topple(pin,model,time){
+    if(!model.fell){
+      const speed=Math.hypot(pin.vx,pin.vy);
+      let dx=pin.vx,dz=-pin.vy;if(speed<.05){dx=pin.homeX<0?-1:1;dz=-.6;}
+      const flat=Math.hypot(dx,dz)||1;
+      model.fell={at:time,x:dx/flat,z:dz/flat,high:Math.min(.62,.10+speed*.085),flip:speed>5.2?1:0,long:speed>5.2?.62:.42};
+      burst(pin.x,.28,-pin.y,Math.min(9,3+Math.round(speed)),.7+speed*.1);
+      shake=Math.min(1,shake+.16);
+    }
+    const f=model.fell,t=(time-f.at)/f.long,k=Math.min(1,t),hop=k<1?4*k*(1-k)*f.high:0;
+    const again=t>1&&t<1.5?4*(t-1)*2*(1-(t-1)*2)*f.high*.18:0; // one small bounce
+    const angle=(k*k*(3-2*k))*(1.5+f.flip*Math.PI*2);
+    tipAxis.set(f.z,0,-f.x);tipTurn.setFromAxisAngle(tipAxis,angle);yawTurn.setFromAxisAngle(upAxis,pin.angle*.55);
+    model.group.quaternion.copy(yawTurn).multiply(tipTurn);
+    model.group.position.set(pin.x,hop+again+.13*Math.min(1,k*1.4),-pin.y);
+    return hop+again;
+  }
+  function moveCamera(ball,live,time){
+    const dt=viewTime===null||time<viewTime?0:Math.min(.1,time-viewTime);viewTime=time;
+    let k=0;
+    if(live&&!calmMotion.matches){k=ball?Math.min(1,Math.max(0,(ball.y-1.6)/11.2)):1;k=k*k*(3-2*k);}
+    const follow=1-Math.exp(-dt*(live?7:4.2));
+    for(const axis in AIM_VIEW)view[axis]+=(AIM_VIEW[axis]+(PIN_VIEW[axis]-AIM_VIEW[axis])*k-view[axis])*follow;
+    shake*=Math.exp(-dt*6);
+    const jolt=calmMotion.matches?0:shake*.022;
+    camera.position.set(Math.sin(time*71)*jolt,view.y+Math.sin(time*93)*jolt,view.z);
+    camera.lookAt(0,view.lookY,view.lookZ);camera.updateMatrixWorld();
+    return dt;
+  }
+
   const clip=new THREE.Vector3();
   function project(x,y,width,height){
     clip.set(x,0,-y).project(camera);
     return {x:(clip.x+1)*width*.5,y:(1-clip.y)*height*.5,scale:3.7/(y+3.7)};
   }
   function resize(w,h,ratio){
-    renderer.setPixelRatio(ratio);
+    wantedRatio=ratio;viewSize=[w,h];
+    renderer.setPixelRatio(slowest>1?Math.min(1.25,ratio):ratio);
     renderer.setSize(w,h);
+    mirror.setSize(Math.max(64,Math.round(w*.75)),Math.max(64,Math.round(h*.75)));
     camera.aspect=w/h;camera.updateProjectionMatrix();
   }
   function draw({pins,ball,position,aim,live,reaction,shotResult,time,kind,events,world,guide,drift,gravityX,dialogue,frameNumber,scoreNow,shot,streak}){
     if(contextLost)throw new Error("WebGL context lost");
+    watchSpeed();
+    const dt=moveCamera(ball,live,time);
     for(const [pin,model] of pinModels)if(!pins.includes(pin)){
       scene.remove(model.group,model.shadow);pinModels.delete(pin);
     }
     for(const pin of pins){
       if(!pinModels.has(pin))pinModels.set(pin,pinModel(pin.id));
-      const {group,shadow}=pinModels.get(pin);
-      const bob=pin.down?0:Math.abs(Math.sin((time+pin.seed)*(pin.walk?12:3)))*(pin.walk?.045:pin.act==="hop"?.13:.016);
-      group.position.set(pin.x,pin.down?.06:bob,-pin.y);
-      group.rotation.set(pin.down?pin.fall*1.44:0,pin.angle*.26,pin.down?0:Math.sin(time*4+pin.seed)*.055);
+      const model=pinModels.get(pin),{group,shadow}=model;
+      let lift=0;
+      if(pin.down)lift=topple(pin,model,time);
+      else{
+        model.fell=null;
+        lift=Math.abs(Math.sin((time+pin.seed)*(pin.walk?12:3)))*(pin.walk?.045:pin.act==="hop"?.13:.016);
+        const lean=Math.min(.42,Math.hypot(pin.vx,pin.vy)*.12); // shoved but still up: it rocks
+        group.position.set(pin.x,lift,-pin.y);
+        group.rotation.set(Math.sin(time*19+pin.seed)*lean,pin.angle*.26,Math.sin(time*4+pin.seed)*.055+Math.sin(time*23+pin.seed)*lean);
+        const squash=1.13+Math.sin(time*3+pin.seed)*.012; // breathing
+        model.body.scale.set(1,squash,1);
+      }
+      const spread=1+lift*.9;
       shadow.position.set(pin.x,.017,-pin.y);
-      shadow.scale.set(.51,1,pin.down?.67:.38);
+      shadow.scale.set(.46*spread,1,(pin.down?.5:.36)*spread);
     }
+    moveSparks(dt);sparkMat.color.set(world.trim);
     const active=ball|| (aim ? {x:position,y:.52,spin:0,gutter:false} : null);
     rollingBall.visible=ballShade.visible=Boolean(active);
     if(active){
-      rollingBall.position.set(active.x,active.gutter?.092:.185,-active.y);
-      rollingBall.rotation.x=-active.spin;
-      ballShade.position.set(active.x,.018,-active.y);
-      ballShade.scale.set(.61,1,.52);
+      rollingBall.position.set(active.x,active.gutter?.06:.185,-active.y);
+      rollingBall.rotation.set(-active.spin,ball?-Math.atan2(ball.vx,ball.vy):0,.34);
+      ballShade.position.set(active.x,active.gutter?-.11:.018,-active.y);
+      ballShade.scale.set(.5,1,.46);
     }
     applyTheme(world);
     if(ball&&!ball.gutter){
@@ -618,14 +771,14 @@ function createOrbitBowling(canvas){
     }else{trailPoints.length=0;lastTrailPoint=null;}
     for(let i=0;i<trailPoints.length;i++){
       const spark=trailSparks[i];spark.visible=true;spark.position.set(trailPoints[i].x,.052,-trailPoints[i].y);
-      spark.material.color.set(world.trim);spark.material.opacity=.3*(1-i/9);
-      const size=.9-i*.065;spark.scale.setScalar(size);
+      spark.material.color.set(world.trim);spark.material.opacity=i<3?0:.22*(1-i/9);
+      const size=1.3-i*.09;spark.position.y=.02;spark.scale.set(size,.08,size);
     }
     for(let i=trailPoints.length;i<9;i++)trailSparks[i].visible=false;
     updatePinMonitors(pins,frameNumber,scoreNow,shot,world);
     const rails=kind==="rails";
     for(let i=0;i<rimLights.length;i++){
-      rimLights[i].material.color.set(world.trim);
+      rimLights[i].material.color.set(world.trim).convertSRGBToLinear();
       rimLights[i].position.x=(i===0?-1:1)*(rails?1.13:1.45);
       rimLights[i].scale.y=rails?.26:.016;
       rimLights[i].position.y=rails?.13:.071;
@@ -645,7 +798,7 @@ function createOrbitBowling(canvas){
       const point=guide[i];
       const border=guideBorders[i];
       dot.visible=Boolean(point);
-      border.visible=dot.visible&&onIce;
+      border.visible=dot.visible;
       if(point){
         dot.position.x=point.x;
         dot.position.z=-point.y;
@@ -695,7 +848,8 @@ function createOrbitBowling(canvas){
     }
     const screenMap=streak?(drawStreakCard(streak,time),streakTexture):live?pinFeed.texture:signArt;
     if(screenMaterial.map!==screenMap){screenMaterial.map=screenMap;screenMaterial.needsUpdate=true;}
+    if(mirrorOn)drawMirror();
     renderer.render(scene,camera);
   }
-  return {resize,draw,project,setBall:color=>ballMat.color.set(color)};
+  return {resize,draw,project,setBall:color=>ballMat.color.set(color).convertSRGBToLinear().multiplyScalar(1.5)};
 }

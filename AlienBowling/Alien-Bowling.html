@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="game-version" content="v1.0.2">
+<meta name="game-version" content="v1.1.0">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#101229">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -524,7 +524,7 @@ const soundLabel=()=>soundOn?"🔊 Sound: On":"🔇 Sound: Off";
 const soundButton=()=>`<button data-act="sound" aria-pressed="${soundOn}">${soundLabel()}</button>`; // goes in the main and pause menus
 function showSound(){for(const b of document.querySelectorAll("[data-act='sound']")){b.textContent=soundLabel();b.setAttribute("aria-pressed",String(soundOn));}}
 function toggleSound(){
-  soundOn=!soundOn;try{localStorage.setItem(SOUND_KEY,soundOn?"1":"0");}catch{}
+  soundOn=!soundOn;if(!soundOn)stopRumble(.05);try{localStorage.setItem(SOUND_KEY,soundOn?"1":"0");}catch{}
   showSound();if(soundOn){enableSound();playSound(520,.1,"triangle");}else if(iosKeepAlive)iosKeepAlive.pause();
 }
 function playSound(hz,seconds=.12,type="sine",end=hz*.65){
@@ -533,6 +533,37 @@ function playSound(hz,seconds=.12,type="sine",end=hz*.65){
   o.type=type;o.frequency.setValueAtTime(hz,t);o.frequency.exponentialRampToValueAtTime(end,t+seconds);
   g.gain.setValueAtTime(.12,t);g.gain.exponentialRampToValueAtTime(.001,t+seconds);
   o.connect(g).connect(audioCtx.destination);o.start();o.stop(t+seconds);
+}
+// ---------- lane sounds, made from filtered noise: the ball's rumble and the clatter of the pins ----------
+let noiseClip=null,rumble=null;
+function noise(){
+  if(!noiseClip){noiseClip=audioCtx.createBuffer(1,audioCtx.sampleRate*2,audioCtx.sampleRate);const d=noiseClip.getChannelData(0);let low=0;
+    for(let i=0;i<d.length;i++){const w=Math.random()*2-1;low+=(w-low)*.25;d[i]=w*.45+low*.9;}}
+  const src=audioCtx.createBufferSource();src.buffer=noiseClip;return src;
+}
+function knockSound(hz,level,seconds,delay=0){
+  if(!audioCtx||!soundOn)return;
+  const t=audioCtx.currentTime+delay,src=noise(),f=audioCtx.createBiquadFilter(),g=audioCtx.createGain();
+  f.type="bandpass";f.frequency.value=hz;f.Q.value=3.2;
+  g.gain.setValueAtTime(level,t);g.gain.exponentialRampToValueAtTime(.001,t+seconds);
+  src.connect(f).connect(g).connect(audioCtx.destination);src.start(t,Math.random()*1.5);src.stop(t+seconds);
+}
+function pinClack(n){ // hollow wood: a sharp click over a short ringing thunk
+  const wide=.85+Math.random()*.4,late=n>1?Math.random()*.03:0;
+  knockSound(1750*wide,.75,.06,late);knockSound(690*wide,.95,.13,late);
+  if(n===1){knockSound(130,1.5,.32);knockSound(2600,.4,.2,.02);try{navigator.vibrate?.(28);}catch{}}
+}
+function startRumble(){
+  stopRumble();if(!audioCtx||!soundOn)return;
+  const t=audioCtx.currentTime,src=noise(),f=audioCtx.createBiquadFilter(),g=audioCtx.createGain();
+  src.loop=true;f.type="lowpass";f.frequency.setValueAtTime(130,t);f.frequency.linearRampToValueAtTime(330,t+2);
+  g.gain.setValueAtTime(.001,t);g.gain.linearRampToValueAtTime(.34,t+.12);
+  knockSound(95,1.2,.2); // the ball lands on the boards
+  src.connect(f).connect(g).connect(audioCtx.destination);src.start();rumble={src,g};
+}
+function stopRumble(fade=.18){
+  if(!rumble||!audioCtx)return;const {src,g}=rumble,t=audioCtx.currentTime;rumble=null;
+  try{g.gain.cancelScheduledValues(t);g.gain.setValueAtTime(Math.max(.001,g.gain.value),t);g.gain.exponentialRampToValueAtTime(.001,t+fade);src.stop(t+fade);}catch{}
 }
 // Getting sound going, iPhone-proof:
 //  1. older iPhones only have webkitAudioContext;
@@ -993,18 +1024,18 @@ function launch(curve=hook){
   const target=aim(), B=myBall(), sp=BALL_SPEED*B.speed;
   ball={x:position,y:.52,vx:(target-position)*sp/13.6,vy:sp,spin:0,hook:curve*B.hook,hookVelocity:0,gutter:false,earlyGutter:false,touchedPin:false,scared:false,banked:false,dodged:slidingRack()||sidesteppingPins(),bumped:new Set()};
   state="roll";rollTime=0;hitMessage="";hitCount=0;downCount=0;bubbles=[];showControls(true);
-  setStatus("Ball on the lane…");playSound(190,.26,"triangle");
+  setStatus("Ball on the lane…");startRumble();
 }
 function knock(p){
   if(p.down)return;
   p.down=true;p.fall=0;p.act=null;p.spin=p.vx*2.2+(p.homeX<=0?-1:1)*3;downCount++;
   if(hitCount<=3&&Math.random()<.55)speak(p,nextLine(OUCH),1.4,"ouch");else if(hitCount<=6)voice(p.id,"ouch",1);
-  if(hitCount<6)playSound(185+hitCount*45,.08,"triangle");
+  pinClack(downCount);
 }
 function collide(a,b,ra,rb,ma,mb){
   const dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy), min=ra+rb;
   if(d>=min||d<1e-6)return;
-  if(a===ball)ball.touchedPin=true;
+  if(a===ball&&!ball.touchedPin){ball.touchedPin=true;stopRumble(.5);knockSound(210,1.3,.16);}
   const nx=dx/d,ny=dy/d, over=min-d;
   const invA=1/ma,invB=1/mb,invMass=invA+invB;
   a.x-=nx*over*invA/invMass;a.y-=ny*over*invA/invMass;b.x+=nx*over*invB/invMass;b.y+=ny*over*invB/invMass;
@@ -1106,6 +1137,7 @@ function strikeCallout(streak){
     7:"SEVEN-BAGGER!",8:"EIGHT-BAGGER!",9:"NINE-BAGGER!",10:"FRONT TEN!",11:"FRONT ELEVEN!",12:"PERFECT GAME!"})[streak]??`${streak}-BAGGER!`;
 }
 function finishRoll(){
+  stopRumble();
   if(spareLane()){
     const cleared=pins.every(p=>p.down);
     rolls().push(Number(cleared));
@@ -1185,7 +1217,7 @@ function result(){
 }
 function pause(){
   if(!["aim","roll","settle"].includes(state))return;
-  resumeState=state;state="pause";gesture=null;
+  resumeState=state;state="pause";gesture=null;stopRumble();
   showMenu(`<div class="kicker">Alien Bowling</div><h2>Paused</h2>
     <div class="actions"><button class="primary" data-act="resume">Resume</button><button data-act="retry">Restart</button><button data-act="help">How to play</button><button data-act="worlds">All worlds</button></div>
     <div class="arcade-footer">${soundButton()}${ARCADE_LINK}</div>`);
@@ -1329,7 +1361,7 @@ function act(name,i){
       break;
     case "roll":launch();break;
     case "pause":pause();break;
-    case "resume":state=resumeState;$("overlay").hidden=true;showControls(true);break;
+    case "resume":state=resumeState;if(state==="roll"&&ball&&!ball.touchedPin)startRumble();$("overlay").hidden=true;showControls(true);break;
   }
 }
 cv.addEventListener("pointerdown",e=>{
