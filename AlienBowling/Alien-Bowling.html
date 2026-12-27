@@ -891,6 +891,8 @@ function voice(id,kind="talk",n=4,delay=0){
   }
 }
 function speak(p,text,life=2,kind="talk"){
+  // Give pre-bowl dialogue two extra seconds to be read; in-play reactions keep their timing.
+  if(state==="aim")life+=2;
   bubbles=bubbles.filter(b=>b.pin!==p);bubbles.push({pin:p,text,t:0,life});while(bubbles.length>2)bubbles.shift();
   voice(p.id,kind,Math.ceil(text.length/5));
 }
