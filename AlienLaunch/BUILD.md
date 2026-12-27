@@ -1,0 +1,11 @@
+# Build plan
+- [ ] A1. Review Alien-Launch.html with the two backups and reproduce gameplay, flow, and menu problems in the browser without changing behavior.
+  - acceptance: The review identifies concrete issues with reproducible steps, and a tester can confirm each one on the current page.
+- [ ] A2. Fix the reproduced core gameplay bugs in Alien-Launch.html while preserving existing controls and presentation.
+  - acceptance: A tester can complete a full round using the existing controls with consistent movement, actions, scoring, and game state.
+- [ ] A3. Fix game-flow problems between starting, playing, ending, and restarting a round.
+  - acceptance: A tester can complete repeated start-to-end-to-restart cycles without stuck screens, duplicate state, or unexpected game continuation.
+- [ ] A4. Fix the existing menu and interface issues, including navigation, buttons, and layout obstructions.
+  - acceptance: A tester can use every existing menu control before, during, and after play, and can return to the game in a valid state.
+- [ ] A5. Run a final regression pass over gameplay and all flow and menu paths, keeping the backup files unchanged.
+  - acceptance: A tester can open Alien-Launch.html and repeat the reviewed paths without the original bugs returning or breaking previously working behavior.

@@ -1,0 +1,1692 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="game-version" content="v3.0.0">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#070b16">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Alien Slopes 3D">
+<link rel="apple-touch-icon" href="../AlienGameLauncher/icons/apple-touch-icon.png">
+<title>Alien Slopes 3D</title>
+<style>
+:root{--bg:#070b16;--panel:#101a30;--line:#2a3a66;--ink:#e6ecff;--dim:#8f9cc4;--good:#5dff9b;--bad:#ff5d7a;--accent:#4fd1ff;--gold:#ffd25d}
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{height:100%;background:var(--bg);color:var(--ink);overflow:hidden;overscroll-behavior:none;
+  font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+#app{height:100%;height:100dvh;display:flex;flex-direction:column;padding:calc(4px+env(safe-area-inset-top)) calc(4px+env(safe-area-inset-right)) calc(4px+env(safe-area-inset-bottom)) calc(4px+env(safe-area-inset-left));gap:4px}
+#hud{display:flex;gap:5px;align-items:stretch;width:100%;max-width:760px;margin:0 auto}
+.chip{background:linear-gradient(155deg,rgba(24,43,74,.96),rgba(9,20,42,.94));border:1px solid #58739d;border-radius:11px;padding:3px 8px 4px;font-weight:800;font-size:14px;line-height:1.15;white-space:nowrap;box-shadow:0 4px 14px #02081755,inset 0 1px #ffffff10}
+.chip small{display:block;font-size:9px;letter-spacing:.09em;text-transform:uppercase;color:var(--dim);font-weight:700}
+#hHearts{color:var(--bad);letter-spacing:-1px}#hHearts i{color:#2c3a64;font-style:normal}#hGates{color:var(--accent)}
+.spacer{flex:1}
+.hudBtn{background:linear-gradient(155deg,#1d355a,#101d39);color:var(--ink);border:1px solid #58739d;border-radius:11px;font:inherit;font-weight:900;font-size:15px;padding:0 10px;min-width:40px;box-shadow:0 4px 14px #02081755,inset 0 1px #ffffff14}
+@media (max-width:420px){#scoreChip{display:none}.chip{padding:3px 6px 4px}.hudBtn{padding:0 8px;min-width:36px}}
+#stage{flex:1;min-height:0;width:100%;position:relative;border-radius:10px;overflow:hidden}
+#cv{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#overlay{position:fixed;inset:0;z-index:5;display:flex;align-items:center;justify-content:center;padding:12px;
+  padding:max(12px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));
+  background:radial-gradient(ellipse at 50% 12%,rgba(42,77,113,.58),rgba(4,10,23,.9) 72%);backdrop-filter:blur(7px)}
+#overlay.hidden{display:none}
+#box{width:min(100%,430px);max-height:100%;overflow:auto;overscroll-behavior:contain;touch-action:pan-y;padding:16px;border:1px solid #5575a5;border-radius:20px;
+  background:linear-gradient(155deg,#1b2b4a 0%,#111d36 48%,#0c172e 100%);color:#f1f6ff;text-align:center;box-shadow:0 24px 80px #020817b3,0 0 38px #64d9ff1c,inset 0 1px #ffffff16}
+#box h1{margin:8px 0 5px;font-size:clamp(32px,9vw,46px);letter-spacing:-.04em;line-height:1.04;background:linear-gradient(90deg,#ff8bd0,#ffd25d 40%,#5dff9b 70%,#4fd1ff);background-clip:text;-webkit-background-clip:text;color:transparent}
+#box h2{margin:4px 0 6px;font-size:26px;line-height:1.14}
+#box p{margin:6px 0 10px;color:#dcdff7;font-size:15px;line-height:1.4}
+#box .kicker{margin:6px 0 4px;color:#8fe9dc;font-size:11px;font-weight:800;letter-spacing:.13em;text-transform:uppercase}
+.big{display:block;width:100%;min-height:48px;margin:8px 0;padding:10px 11px;border:1px solid #4c6791;border-radius:13px;background:linear-gradient(155deg,#263c61,#192b4b);color:#f1f6ff;
+  font:800 16px/1.2 system-ui,sans-serif;text-align:center;text-decoration:none;box-shadow:inset 0 1px #ffffff12,0 4px 10px #0208172e;transition:transform .14s ease,filter .14s ease,border-color .14s ease}
+.big:hover:not(:disabled),.hudBtn:hover{filter:brightness(1.14);border-color:#8bbce0}
+.big:active:not(:disabled),.hudBtn:active{transform:translateY(1px) scale(.99)}
+a.big{display:grid;place-items:center}
+.big.main{background:linear-gradient(115deg,#12664f,#16788b 58%,#225b86);border-color:#5ce8c0;color:#f4fffb;box-shadow:inset 0 1px #ffffff36,0 0 22px #36e3c52b,0 6px 14px #02081755}
+#box :is(button,a):focus-visible{outline:2px solid #a7f5e5;outline-offset:2px}
+.menuList{display:grid;gap:8px;margin:8px 0}
+.menuList .big{margin:0}
+.menuFooter{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.menuFooter .big{width:auto;flex:1 1 135px;margin:0}
+.big:disabled{opacity:.44}
+.big small{display:block;font-size:12px;font-weight:650;color:var(--dim);margin-top:2px}
+.row{display:flex;gap:8px}.row .big{flex:1}
+.stageCard{display:flex;align-items:center;gap:12px;text-align:left}
+.stageCard canvas{width:56px;height:56px;flex:none;border-radius:12px}
+.stageCard span{flex:1;min-width:0}
+.levels{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:10px 0}
+.levels .big{margin:0;padding:10px 0 8px;font-size:20px}
+.levels .big small{font-size:11px;color:var(--gold)}
+.levels .big small i,.bigStars i{color:#2f4274;font-style:normal}
+.stars{color:var(--gold)}
+.bigStars{font-size:46px;letter-spacing:.1em;color:var(--gold);margin:2px 0 6px}
+.score{font-size:15px;color:var(--dim);font-weight:700}
+.facts{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin:4px 0 8px}
+.facts span{background:#0b1430;border:1px solid #2f4274;border-radius:999px;padding:4px 10px;font-size:13px;font-weight:800;color:var(--accent)}
+.chars{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:10px 0}
+.charBtn{background:#0b1430;border:2px solid #2f4274;border-radius:14px;padding:6px 4px 8px;color:var(--ink);font:inherit;font-weight:800;font-size:14px}
+.charBtn.on{border-color:var(--good);background:#10301f}
+.charBtn canvas{width:100%;aspect-ratio:1;display:block}
+.charBtn small{display:block;font-size:11px;color:#7ff0b0;font-weight:800}
+.powerDesc{min-height:44px;background:#0b1430;border:1px solid #2f4274;border-radius:10px;padding:8px 10px;font-size:14px !important}
+#howCv{width:100%;height:190px;display:block;border-radius:12px;background:#0b1430;border:1px solid #2f4274;margin:6px 0 4px}
+.how{list-style:none;margin:10px 0 8px;display:grid;gap:6px;text-align:left}
+.how li{font-size:17px;font-weight:650;line-height:1.3;padding:7px 12px;background:#0b1430;border:1px solid #2f4274;border-radius:10px}
+.how b{font-weight:900;color:#fff}.how b.p{color:#ff9cdb}.how b.c{color:var(--accent)}.how b.y{color:var(--gold)}.how b.g{color:var(--good)}.how b.r{color:var(--bad)}.how b.o{color:#ff8f5d}
+.dots{display:flex;justify-content:center;gap:6px;margin:4px 0 2px}
+.dots i{width:7px;height:7px;border-radius:50%;background:#2f4274}
+.dots i.on{background:var(--accent)}
+/* Frost Gobbler: HUD distance bar + frost creeping in at the screen edges. */
+#gobChip{min-width:96px}
+#gobTrack{height:5px;border-radius:3px;background:#1b2a4a;overflow:hidden;margin-top:3px}
+#gobFill{height:100%;width:0%;border-radius:3px;background:linear-gradient(90deg,#7fe8ff,#ff5d7a);transition:width .12s linear}
+#frost{position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .25s;
+  background:radial-gradient(ellipse at 50% 50%,rgba(190,230,255,0) 42%,rgba(190,230,255,.55) 78%,rgba(230,246,255,.92) 100%)}
+#frost.on{opacity:1}
+#lookBack{position:absolute;left:50%;top:10px;transform:translateX(-50%);z-index:3;
+  background:#0b1430cc;border:1px solid #58739d;border-radius:999px;padding:3px 12px;
+  font:800 12px system-ui,sans-serif;color:var(--accent);opacity:0;transition:opacity .15s}
+#lookBack.on{opacity:1}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="hud">
+    <div class="chip"><small id="hStage">Moon</small><span id="hLevel">Level 1</span></div>
+    <div class="chip"><small>Health</small><span id="hHearts">♥♥♥</span></div>
+    <div class="chip"><small>Gates</small><span id="hGates">0/0</span></div>
+    <div class="chip" id="scoreChip"><small>Score</small><span id="hScore">0</span></div>
+    <div class="chip" id="gobChip"><small>Gobbler</small><span id="hGob">--</span>
+      <div id="gobTrack"><div id="gobFill"></div></div></div>
+    <div class="spacer"></div>
+    <button class="hudBtn" id="fsBtn" aria-label="Full screen" aria-pressed="false"></button>
+    <button class="hudBtn" id="helpBtn" aria-label="How to play">?</button>
+    <button class="hudBtn" id="menuBtn">Pause</button>
+  </div>
+  <div id="stage"><canvas id="cv"></canvas><div id="frost"></div><div id="lookBack">◀ LOOK BACK</div></div>
+</div>
+<div id="overlay"><div id="box"><p>Loading…</p></div></div>
+<script src="../lib/three-r141.min.js"></script>
+<script src="../lib/postprocessing.js"></script>
+<script src="../lib/tone.js"></script>
+<script>
+"use strict";
+// Alien Slopes 3D — first-person downhill snowboarding on an alien mountain.
+// World: course x across (-250..250), y = downhill distance, z up.
+// three.js world: X = x, Z = -y, Y = z.
+const $ = id => document.getElementById(id);
+const cv = $("cv");
+const TAU = Math.PI * 2, PI = Math.PI;
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const lerp = (a, b, t) => a + (b - a) * t;
+
+// ---- constants (mirror of the 2D game) ----
+const HALF = 250, PR = 9, LEVELS = 8;
+const MAX_HEARTS = 3, BASE_TOP = 430, DRAG = 1.5, MAX_H = 1.45;
+const SCORE = { gate: 100, crystal: 10, spin: 150, smash: 25, air: 40 };
+const SLOPE = 0.145;              // metres of drop per metre travelled
+const EYE = 1.7;                  // first-person eye height above the snow
+
+// ---- world scale -------------------------------------------------------
+// Gameplay maths (p.x, p.y, p.s, p.z, collision radii) stays in 2D units so the
+// rules and timing are identical to the 2D game. Everything that is DRAWN is
+// converted to metres with U: 430 units/s -> 43 m/s, course 7000 units -> 700 m,
+// gate gap 126 units -> 12.6 m, eye height 1.7 m. That is what makes the first
+// person view read as a real mountain instead of an empty plain.
+const U = 0.1;
+const wx = x => x * U;            // course x (2D units) -> world X (m)
+const wz = y => -y * U;           // course y (2D units) -> world Z (m)
+const wu = v => v * U;            // any 2D length -> metres
+
+const STAGES = [
+  { name: "Moon Slopes", short: "Moon", color: "#b8c4ff", skyTop: "#26305a", skyBot: "#0a0f22", snow: "#dfe2f2", snow2: "#bfc4de", fog: "#141a33", grav: 430, twist: "craters",
+    intro: "<b>Low gravity</b>: every jump floats for ages. Steer round <b>craters</b>, they swallow your speed." },
+  { name: "Comet Run", short: "Comet", color: "#7fe8ff", skyTop: "#123a52", skyBot: "#04121c", snow: "#e8f8ff", snow2: "#c4e6f4", fog: "#0a2233", grav: 900, twist: "ice",
+    intro: "<b>Ice sheets</b> are fast but slippery: you keep sliding the old way before the turn bites." },
+  { name: "Lava Ridge", short: "Lava", color: "#ff8f5d", skyTop: "#3a1408", skyBot: "#100403", snow: "#d9d0cd", snow2: "#b8aca8", fog: "#2a1008", grav: 900, twist: "lava",
+    intro: "<b>Lava rivers</b> cross the slope. Hit the <b>ramp</b> to jump them, or find the rock <b>bridge</b>." },
+  { name: "Earth, Home Run", short: "Earth", color: "#5dff9b", skyTop: "#163a5c", skyBot: "#06121e", snow: "#f5f9ff", snow2: "#d8e2ef", fog: "#0a1c2c", grav: 900, twist: "sleds",
+    intro: "Home at last, but <b>snow sleds</b> zip across the slope. Watch them and time your gap." },
+];
+
+const STATS = {
+  blip:   { name: "All-rounder", text: "Nicely balanced, and starts with an extra heart.", hearts: 1 },
+  runner: { name: "Speed", text: "The highest top speed of anyone. Turns a little wider.", top: 1.13, turn: 0.9 },
+  goo:    { name: "Grip", text: "Sharpest turns, sticky on ice, and lands any trick, even half done.", turn: 1.3, grip: 3, stick: true },
+  jelly:  { name: "Float", text: "Floats far further off every jump and bump. More air, more spins.", float: 0.62 },
+  chonk:  { name: "Tank", text: "Smashes straight through snowmen and small trees. Turns slower.", turn: 0.82, smash: true },
+  mother: { name: "Magnet", text: "Pulls in every crystal nearby, even ones off the line.", magnet: 95 },
+};
+const CHAR_COLORS = { blip: "#5dff9b", runner: "#ffe35d", goo: "#ff8bd0", jelly: "#7ab8ff", chonk: "#ff8f5d", mother: "#ff5d7a" };
+const CHAR_NAMES = { blip: "Blip", runner: "Runner", goo: "Goo", jelly: "Jelly", chonk: "Chonk", mother: "Mother Blob" };
+
+function levelInfo(s, l) {
+  const pace = s === 0 ? 1 - Math.max(0, 3 - l) * 0.02 : 1;
+  return { pace, len: 7000 + l * 600 + s * 800, dens: 6 + l * 1.2 + s * 1.8, gap: Math.max(66, 126 - l * 5 - s * 8), swing: Math.min(170, 50 + l * 11 + s * 16),
+    spacing: 560 - s * 20 - l * 6, chase: (165 + l * 7 + s * 15) * pace, gd: (s * 8 + l) / 31, clear: Math.max(38, 50 - l - s * 2) };
+}
+
+// ---- save ----
+const KEY = "alienSlopes.v1";
+let SAVE = { best: STAGES.map(() => Array(LEVELS).fill(0)), score: STAGES.map(() => Array(LEVELS).fill(0)), char: "blip", seenHelp: false, sound: true };
+try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && Array.isArray(s.best)) {
+  SAVE.best = STAGES.map((_, i) => Array.from({ length: LEVELS }, (_, l) => clamp(+((s.best[i] || [])[l]) || 0, 0, 3)));
+  SAVE.score = STAGES.map((_, i) => Array.from({ length: LEVELS }, (_, l) => +(((s.score || [])[i] || [])[l]) || 0));
+  SAVE.char = CHAR_COLORS[s.char] ? s.char : "blip"; SAVE.seenHelp = !!s.seenHelp; SAVE.sound = s.sound !== false;
+} } catch (e) {}
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(SAVE)); } catch (e) {} };
+const TEST_ALL = /[?&]all\b/.test(location.search);
+const stageOpen = s => TEST_ALL || s === 0 || SAVE.best[s - 1].every(n => n > 0);
+const levelOpen = (s, l) => TEST_ALL || (l === 0 ? stageOpen(s) : SAVE.best[s][l - 1] > 0);
+const stageStars = s => SAVE.best[s].reduce((a, n) => a + n, 0);
+
+// ---- seeded rng (same recipe as the 2D game) ----
+function seeded(seed) {
+  let s = Math.abs(Math.floor(seed)) % 2147483647;
+  if (s <= 0) s += 2147483646;
+  return () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
+}
+
+// ============================================================
+//  THREE SETUP
+// ============================================================
+const renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: true });
+renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
+const scene = new THREE.Scene();
+scene.background = new THREE.Color("#0a0f22");
+scene.fog = new THREE.Fog("#141a33", 18, 240);
+const camera = new THREE.PerspectiveCamera(66, 1, 0.05, 4200);
+scene.add(camera);
+
+// ---- post-processing (postprocessing v6.28.0) ----
+// Composer + RenderPass + EffectPass(Bloom, Vignette, radial speed blur).
+// RenderPass keeps needsSwap=false so the scene lands in the composer's input
+// buffer; the last EffectPass writes to the screen with an explicit sRGB copy
+// pass, so the final image matches what renderer.render() used to produce.
+const PP = window.POSTPROCESSING;
+const composer = new PP.EffectComposer(renderer);
+composer.addPass(new PP.RenderPass(scene, camera));
+const speedBlur = new PP.ShaderPass(new THREE.ShaderMaterial({
+  name: "SpeedBlur",
+  uniforms: { inputBuffer: { value: null }, amount: { value: 0 }, texelSize: { value: new THREE.Vector2() } },
+  vertexShader: "varying vec2 vUv; void main(){ vUv = position.xy*0.5+0.5; gl_Position = vec4(position.xy,1.0,1.0); }",
+  fragmentShader: [
+    "uniform sampler2D inputBuffer; uniform float amount; uniform vec2 texelSize; varying vec2 vUv;",
+    "void main(){",
+    "  vec2 c = vUv - 0.5;",
+    "  vec4 base = texture2D(inputBuffer, vUv);",
+    "  if (amount < 0.001) { gl_FragColor = base; return; }",
+    "  // Radial blur: samples along the direction from the screen centre so the",
+    "  // snow streaks outward with speed while the middle of the view stays sharp.",
+    // radial mask: zero in the middle 45% of the radius, ramping to full at
+    // the screen edges, so the centre of the view stays perfectly sharp.
+    "  float rad = length(c) / 0.707;",
+    "  float mask = smoothstep(0.45, 1.0, rad);",
+    "  float amt = amount * mask;",
+    "  if (amt < 0.002) { gl_FragColor = base; return; }",
+    "  vec3 acc = base.rgb; float wsum = 1.0;",
+    "  float steps = 5.0;",
+    "  for (int i = 1; i <= 5; i++) {",
+    "    float fi = float(i) / steps;",
+    "    vec2 off = c * fi * amt * 0.05;",
+    "    float w = 1.0 - fi * 0.55;",
+    "    acc += texture2D(inputBuffer, vUv - off).rgb * w;",
+    "    wsum += w;",
+    "  }",
+    "  gl_FragColor = vec4(acc / wsum, base.a);",
+    "}"
+  ].join("\n"),
+  depthTest: false, depthWrite: false
+}));
+// ShaderPass stores the material on fullscreenMaterial, not .material.
+speedBlur.material = speedBlur.fullscreenMaterial;
+speedBlur.renderToScreen = false;
+composer.addPass(speedBlur);
+const vignette = new PP.VignetteEffect({ offset: 0.32, darkness: 0.32 });
+// postprocessing v6.28.0: luminance options live on the luminance material's
+// uniforms (threshold / smoothing / range), not on the effect itself.
+// High threshold + tight smoothing = only the emissive things (gate flags,
+// UFO lights, crystals) bloom; the bright snow stays textured.
+const bloom = new PP.BloomEffect({ mipmapBlur: true });
+bloom.luminanceMaterial.uniforms.threshold.value = 0.9;
+bloom.luminanceMaterial.uniforms.smoothing.value = 0.05;
+bloom.luminanceMaterial.uniforms.range.value = 0.75;
+bloom.intensity = 0.6;
+const fxPass = new PP.EffectPass(camera, vignette, bloom);
+fxPass.renderToScreen = true;
+fxPass.fullscreenMaterial.encodeOutput = false;   // the copy pass does the sRGB encode
+composer.addPass(fxPass);
+
+const hemi = new THREE.HemisphereLight(0xcfe4ff, 0x2a3a5c, 0.55); scene.add(hemi);
+// Low, warm sun raking across the slope: long shadows on the snow and the trees.
+const sun = new THREE.DirectionalLight(0xffeedd, 2.6);
+sun.position.set(70, 60, -40); sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.camera.left = -55; sun.shadow.camera.right = 55; sun.shadow.camera.top = 55; sun.shadow.camera.bottom = -55;
+sun.shadow.camera.near = 1; sun.shadow.camera.far = 260; sun.shadow.bias = -0.0006;
+sun.shadow.normalBias = 0.03;
+scene.add(sun); scene.add(sun.target);
+// A faint cool fill from the opposite side so shadowed snow is not flat.
+const fill = new THREE.DirectionalLight(0x8fb4ff, 0.35); fill.position.set(-40, 30, 60); scene.add(fill);
+
+// sky dome (gradient shader, not fogged). Horizon colour = the fog colour so the
+// far terrain dissolves into the sky exactly.
+// Item 4: each stage gets its own sky gradient plus a ring of distant mountains.
+const skyMat = new THREE.ShaderMaterial({
+  side: THREE.BackSide, depthWrite: false, fog: false,
+  uniforms: {
+    top: { value: new THREE.Color("#26305a") },
+    bot: { value: new THREE.Color("#141a33") },
+    sunCol: { value: new THREE.Color("#ffeedd") },
+    sunDir: { value: new THREE.Vector3(0.6, 0.35, -0.4).normalize() },
+    sunAmt: { value: 0.35 }
+  },
+  vertexShader: "varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }",
+  fragmentShader: [
+    "uniform vec3 top; uniform vec3 bot; uniform vec3 sunCol; uniform vec3 sunDir; uniform float sunAmt;",
+    "varying vec3 vP;",
+    "void main(){",
+    "  float h = clamp(vP.y/2400.0, 0.0, 1.0);",
+    "  vec3 col = mix(bot, top, pow(h,0.55));",
+    "  // warm glow where the low sun sits on the horizon",
+    "  vec3 dir = normalize(vP);",
+    "  float d = max(dot(dir, normalize(sunDir)), 0.0);",
+    "  col += sunCol * pow(d, 8.0) * sunAmt;",
+    "  gl_FragColor = vec4(col, 1.0);",
+    "}"
+  ].join("\n"),
+});
+const sky = new THREE.Mesh(new THREE.SphereGeometry(2400, 32, 20), skyMat); scene.add(sky);
+
+// Distant mountains: a ring of low-poly peaks that FOLLOWS the camera in x/z
+// (like the sky sphere does), so it never slides past you as the course
+// descends. The ring sits just inside the fog's far distance (fog runs 18→240
+// m) so the peaks are tinted by the haze but still visible. Each segment is a
+// sloped triangle with a snowy ridge, reading as distant mountains rather than
+// vertical walls. The colour gradient runs from the fog colour at the base up
+// to a lighter, snowy top. Rebuilt per stage so each world has its own skyline.
+let mountainRing = null;
+function buildMountains(stageIdx) {
+  if (mountainRing) { scene.remove(mountainRing); mountainRing.geometry.dispose(); mountainRing.material.dispose(); mountainRing = null; }
+  const st = STAGES[stageIdx];
+  // Radius inside the fog range so the haze tints but does not erase the peaks.
+  const N = 128, R = 200, PEAK = 11;   // peaks ~3.1° above the horizon line
+  const fogC = new THREE.Color(st.fog);
+  const base = fogC.clone();                                   // dissolves into haze
+  const top = fogC.clone().lerp(new THREE.Color(st.skyTop), 0.45).lerp(new THREE.Color(st.color), 0.35);
+  const snow = top.clone().lerp(new THREE.Color(0xffffff), 0.5); // snowy ridge tips
+  const r = seeded(200 + stageIdx * 17);
+  // Ridge line: summed sine waves plus seeded noise = natural skyline. Peaks
+  // are gentle undulations so the whole band stays low on the horizon.
+  const ridge = [];
+  for (let i = 0; i < N; i++) {
+    const a = (i / N) * TAU;
+    const h = PEAK * (0.55 + 0.30 * Math.sin(a * 3 + stageIdx) + 0.18 * Math.sin(a * 7 + 1.3) + 0.20 * (r() - 0.5));
+    ridge.push({ x: Math.cos(a) * R, z: Math.sin(a) * R, h: Math.max(PEAK * 0.35, h) });
+  }
+  const positions = [], colors = [];
+  for (let i = 0; i < N; i++) {
+    const p0 = ridge[i], p1 = ridge[(i + 1) % N];
+    // Each segment is a slanted triangle fan from a low base up to the ridge,
+    // so the silhouette reads as sloped peaks rather than vertical slabs.
+    const mid = { x: (p0.x + p1.x) * 0.5, z: (p0.z + p1.z) * 0.5, h: Math.max(p0.h, p1.h) * 1.08 };
+    const B = -60;   // base well below the snow so the band covers the horizon
+    positions.push(
+      p0.x, B, p0.z,  p1.x, B, p1.z,  mid.x, mid.h, mid.z,          // main peak
+      p0.x, B, p0.z,  p1.x, B, p1.z,  p1.x, p1.h, p1.z,             // side slopes
+      p0.x, B, p0.z,  p1.x, p1.h, p1.z,  p0.x, p0.h, p0.z
+    );
+    colors.push(
+      base.r, base.g, base.b,  base.r, base.g, base.b,  snow.r, snow.g, snow.b,
+      base.r, base.g, base.b,  base.r, base.g, base.b,  top.r, top.g, top.b,
+      base.r, base.g, base.b,  top.r, top.g, top.b,  top.r, top.g, top.b
+    );
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+  geo.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
+  geo.computeVertexNormals();
+  const mat = new THREE.MeshBasicMaterial({ vertexColors: true, fog: false, side: THREE.DoubleSide });
+  mountainRing = new THREE.Mesh(geo, mat);
+  mountainRing.name = "mountains";
+  mountainRing.frustumCulled = false;   // ring is re-centred each frame, never cull it
+  scene.add(mountainRing);
+  // Base the ring at the eye's foot so it always sits on the horizon.
+  mountainRing.position.set(0, 0, 0);
+}
+function followMountains() {
+  if (mountainRing) mountainRing.position.set(camera.position.x, camera.position.y, camera.position.z);
+}
+function setSky(stageIdx) {
+  const st = STAGES[stageIdx];
+  skyMat.uniforms.top.value.set(st.skyTop);
+  skyMat.uniforms.bot.value.set(st.skyBot);
+  skyMat.uniforms.sunCol.value.set(st.color);
+  // place the sun glow near the horizon in the downhill direction
+  skyMat.uniforms.sunDir.value.set(0.3, 0.18, -0.9).normalize();
+  skyMat.uniforms.sunAmt.value = stageIdx === 2 ? 0.55 : 0.32;
+  scene.fog.color.set(st.fog);
+  scene.background.set(st.skyBot);
+  buildMountains(stageIdx);
+}
+
+// procedural snow texture (canvas noise)
+function snowTexture(stageIdx) {
+  const st = STAGES[stageIdx], n = 512;
+  const c2 = document.createElement("canvas"); c2.width = c2.height = n;
+  const c = c2.getContext("2d"), r = seeded(91 + stageIdx * 13);
+  c.fillStyle = st.snow; c.fillRect(0, 0, n, n);
+  // soft drifts and wind-packed patches
+  for (let i = 0; i < 520; i++) { c.globalAlpha = 0.12 + r() * 0.3; c.fillStyle = r() < 0.55 ? st.snow2 : "#ffffff";
+    const x = r() * n, y = r() * n; c.beginPath(); c.ellipse(x, y, 1 + r() * 14, 0.6 + r() * 4, r() * PI, 0, TAU); c.fill(); }
+  // wind ripples, faint
+  c.globalAlpha = 0.20; c.strokeStyle = st.snow2; c.lineWidth = 2.0;
+  for (let i = 0; i < 26; i++) { const y = r() * n, x = r() * n; c.beginPath(); c.moveTo(x - 60, y); c.quadraticCurveTo(x, y - 12, x + 60, y); c.stroke(); }
+  // fine grain sparkle so the surface is not a flat colour up close
+  for (let i = 0; i < 9000; i++) { c.globalAlpha = 0.05 + r() * 0.14; c.fillStyle = r() < 0.5 ? "#ffffff" : st.snow2;
+    c.fillRect(r() * n, r() * n, 1, 1); }
+  const tex = new THREE.CanvasTexture(c2); tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.anisotropy = 8;
+  return tex;
+}
+
+// A procedural normal map: gentle dunes so the low sun catches the snow.
+function snowNormalMap() {
+  const n = 256, c2 = document.createElement("canvas"); c2.width = c2.height = n;
+  const c = c2.getContext("2d"), r = seeded(7);
+  const img = c.createImageData(n, n);
+  const hgt = (x, y) => (Math.sin(x * 0.11) * 0.5 + Math.sin(y * 0.07 + x * 0.02) * 0.5) * 0.5
+                       + (r() - 0.5) * 0.15;
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+    const dx = (hgt((x + 1) % n, y) - hgt((x - 1 + n) % n, y));
+    const dy = (hgt(x, (y + 1) % n) - hgt(x, (y - 1 + n) % n));
+    const i = (y * n + x) * 4;
+    img.data[i] = clamp(128 + dx * 90, 0, 255);
+    img.data[i + 1] = clamp(128 + dy * 90, 0, 255);
+    img.data[i + 2] = 255; img.data[i + 3] = 255;
+  }
+  c.putImageData(img, 0, 0);
+  const tex = new THREE.CanvasTexture(c2); tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  return tex;
+}
+
+// ============================================================
+//  TERRAIN: one long downhill strip per level, built directly in metres.
+//  groundHWorld(X, Y): X across (m), Y = downhill distance (m), returns height (m).
+//  groundH(x, y): same, but takes the gameplay's 2D-unit coords.
+// ============================================================
+const TERRAIN_W = 280;          // metres across; the playable corridor is only +/-25 m
+function groundHWorld(X, Y) {
+  // -Y*SLOPE is the mountain's fall. The rolls are real hills (15-40 m across)
+  // so the slope is not a flat plane, and they catch the low sun.
+  const roll = Math.sin(X * 0.085) * Math.cos(Y * 0.021) * 1.6
+             + Math.sin(Y * 0.19 + X * 0.05) * 0.30
+             + Math.sin(X * 0.23 - Y * 0.11) * 0.13;
+  return -Y * SLOPE + roll;
+}
+function groundH(x, y) { return groundHWorld(wx(x), y * U); }
+
+let terrainMesh = null, snowTex = null;
+function buildTerrain(stageIdx, L) {
+  if (terrainMesh) {
+    scene.remove(terrainMesh); terrainMesh.geometry.dispose();
+    if (terrainMesh.material.map) terrainMesh.material.map.dispose();
+    if (terrainMesh.material.normalMap) terrainMesh.material.normalMap.dispose();
+    terrainMesh.material.dispose();
+  }
+  const total = L * U + 340;                     // metres of slope + a run-out past the finish
+  const segX = 64, segY = clamp(Math.round(total / 7), 120, 260);
+  const geo = new THREE.PlaneGeometry(TERRAIN_W, total, segX, segY);
+  geo.rotateX(-PI / 2);
+  geo.translate(0, 0, -(L * U) / 2);
+  const pos = geo.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i), z = pos.getZ(i);
+    pos.setY(i, groundHWorld(x, -z));
+  }
+  geo.computeVertexNormals();
+  const tex = snowTexture(stageIdx);
+  tex.repeat.set(TERRAIN_W / 11, total / 11);
+  const nrm = snowNormalMap();
+  nrm.repeat.set(TERRAIN_W / 8, total / 8);
+  const mat = new THREE.MeshStandardMaterial({ map: tex, normalMap: nrm, normalScale: new THREE.Vector2(0.5, 0.5),
+    roughness: 0.9, metalness: 0.02 });
+  terrainMesh = new THREE.Mesh(geo, mat); terrainMesh.receiveShadow = true; terrainMesh.castShadow = false;
+  scene.add(terrainMesh);
+}
+
+// ============================================================
+//  FALLING SNOW: a moving THREE.Points field that wraps around
+//  the camera, so there is always snow drifting down ahead.
+// ============================================================
+let snowField = null;
+function makeSnowField() {
+  const N = 1400, pos = new Float32Array(N * 3), spd = new Float32Array(N);
+  for (let i = 0; i < N; i++) {
+    pos[i * 3] = (Math.random() - 0.5) * 60;
+    pos[i * 3 + 1] = Math.random() * 30;
+    pos[i * 3 + 2] = (Math.random() - 0.5) * 60;
+    spd[i] = 0.8 + Math.random() * 1.6;
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+  const mat = new THREE.PointsMaterial({ color: 0xffffff, size: 0.09, transparent: true, opacity: 0.85,
+    depthWrite: false, sizeAttenuation: true });
+  snowField = new THREE.Points(geo, mat);
+  snowField.frustumCulled = false;
+  snowField.userData.spd = spd;
+  scene.add(snowField);
+}
+
+// ============================================================
+//  RIDER: low-poly alien on a board (seen from first person:
+//  the board nose and two arms stay in view at the bottom).
+// ============================================================
+// Local rider space: forward = -Z, up = +Y, snow at Y = 0.
+// In first person the camera sits at (0, EYE, ~0.55), so the board nose and
+// the arms reaching forward fill the bottom of the view.
+const rider = new THREE.Group(); camera.add(rider);
+const boardGroup = new THREE.Group(); rider.add(boardGroup);
+const armGroup = new THREE.Group(); rider.add(armGroup);
+
+// The first-person props live directly in camera space. This is deliberately
+// separate from the world-space course: no eye-height offset or world matrix
+// can push the board and mittens out of frame.
+camera.layers.enable(1);
+const CAM_LOCAL = new THREE.Vector3();
+rider.position.copy(CAM_LOCAL);
+
+function buildRider(charId) {
+  boardGroup.clear(); armGroup.clear();
+  const col = new THREE.Color(CHAR_COLORS[charId] || "#5dff9b");
+  const boardMat = new THREE.MeshStandardMaterial({ color: col, roughness: 0.28, metalness: 0.5 });
+  const trimMat = new THREE.MeshStandardMaterial({ color: 0xf2f6ff, roughness: 0.4 });
+  // All positions are camera-local metres (forward = -Z, down = -Y), ahead of
+  // the near plane. The board nose stays low and centred; the arms reach down
+  // and forward from the lower corners so the line ahead stays clear.
+  const nose = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.032, 0.34), boardMat);
+  nose.position.set(0, -0.40, -0.80); nose.rotation.x = 0.20; boardGroup.add(nose);
+  const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.042, 0.006, 0.31), trimMat);
+  stripe.position.set(0, -0.377, -0.80); stripe.rotation.x = 0.20; boardGroup.add(stripe);
+
+  // Arms: short, angled forward-and-down from the lower corners of the frame.
+  // Each is a small tapered cylinder from the shoulder to the mitten.
+  const armMat = new THREE.MeshStandardMaterial({ color: col, roughness: 0.6 });
+  const cuffMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(col).multiplyScalar(1.25), roughness: 0.5 });
+  for (const sx of [-1, 1]) {
+    const shoulder = new THREE.Vector3(sx * 0.40, -0.30, -0.52);
+    const hand = new THREE.Vector3(sx * 0.30, -0.44, -0.76);
+    const mid = shoulder.clone().add(hand).multiplyScalar(0.5);
+    const len = shoulder.distanceTo(hand);
+    const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.040, len, 8), armMat);
+    arm.position.copy(mid);
+    arm.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), hand.clone().sub(shoulder).normalize());
+    armGroup.add(arm);
+    // A slightly lighter cuff at the wrist, then a small mitten at the hand.
+    const cuff = new THREE.Mesh(new THREE.SphereGeometry(0.042, 10, 8), cuffMat);
+    cuff.position.copy(hand); armGroup.add(cuff);
+    const mitt = new THREE.Mesh(new THREE.SphereGeometry(0.058, 12, 10), armMat);
+    mitt.scale.set(1.0, 0.85, 1.15); mitt.position.copy(hand).add(new THREE.Vector3(0, -0.01, -0.05));
+    armGroup.add(mitt);
+  }
+}
+buildRider(SAVE.char);
+
+// ============================================================
+//  COURSE: gates, obstacles, ramps, crystals (mirrors genLevel in the 2D game)
+// ============================================================
+const courseGroup = new THREE.Group(); scene.add(courseGroup);
+let gates = [], obstacles = [], ramps = [], crystals = [], craters = [], lavaRivers = [], sleds = [];
+let iceSheets = [], boosts = [], moguls = [], courseLine = [];
+let courseCrystalMat = null;
+const courseByY = (a, b) => a.y - b.y;
+
+// The 2D game keeps a smooth racing line through every gate. Keeping the same
+// line here makes obstacle placement and the visible course match the original.
+function lineX(y) {
+  if (y <= courseLine[0].y) return courseLine[0].x;
+  for (let i = 0; i < courseLine.length - 1; i++) {
+    const a = courseLine[i], b = courseLine[i + 1];
+    if (y < b.y) {
+      const t = (y - a.y) / (b.y - a.y);
+      return a.x + (b.x - a.x) * (1 - Math.cos(t * PI)) / 2;
+    }
+  }
+  return courseLine[courseLine.length - 1].x;
+}
+
+function clearCourse() {
+  // Dispose geometries and materials to avoid GPU memory leaks on restart, but
+  // keep the shared Blender assets (tagged userData.shared) alive.
+  courseGroup.traverse(o => {
+    if (o.geometry && !o.userData.shared) o.geometry.dispose();
+    if (o.material) {
+      const mats = Array.isArray(o.material) ? o.material : [o.material];
+      mats.forEach(m => { if (!m.userData.shared) m.dispose(); });
+    }
+  });
+  courseGroup.clear();
+  gates = []; obstacles = []; ramps = []; crystals = []; craters = []; lavaRivers = []; sleds = [];
+  iceSheets = []; boosts = []; moguls = []; courseLine = [];
+}
+
+// gate posts + banner. x, y are gameplay units; the mesh itself is in metres.
+function makeGate(x, y, gap, idx) {
+  const g = new THREE.Group();
+  const gy = groundHWorld(wx(x), y * U);
+  const mGap = wu(gap);                        // 12.6 m for a 126-unit gate
+  const postMat = new THREE.MeshStandardMaterial({ color: 0x2b3f66, roughness: 0.6, metalness: 0.3 });
+  const flagMat = new THREE.MeshStandardMaterial({ color: idx % 2 ? 0x4fd1ff : 0xff9cdb, roughness: 0.4, emissive: idx % 2 ? 0x1a5566 : 0x662244, emissiveIntensity: 0.6 });
+  for (const sx of [-1, 1]) {
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.06, 2.6, 10), postMat);
+    post.position.set(sx * mGap / 2, 1.3, 0); post.castShadow = true; g.add(post);
+    const flag = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.34, 0.02), flagMat);
+    flag.position.set(sx * mGap / 2, 2.55, 0); g.add(flag);
+  }
+  // banner across the top
+  const banner = new THREE.Mesh(new THREE.BoxGeometry(mGap, 0.10, 0.02), flagMat);
+  banner.position.set(0, 2.85, 0); g.add(banner);
+  g.position.set(wx(x), gy, wz(y));
+  courseGroup.add(g);
+  return { x, y, gap, mesh: g, hit: false, res: 0 };
+}
+
+// Place gates in the same order as the 2D reference. The first side is random;
+// that changes the random sequence used by every following feature and makes a
+// reload deterministic instead of giving a slightly different map every time.
+function makeGateLayout(len, gap, swing, spacing, rnd) {
+  const out = [];
+  let y = 520, side = rnd() < 0.5 ? -1 : 1, idx = 0;
+  const maxOff = HALF - gap / 2 - 34;
+  while (y < len - 340) {
+    out.push({ x: clamp(side * (20 + rnd() * swing), -maxOff, maxOff), y, gap, idx });
+    y += spacing * (0.85 + rnd() * 0.3);
+    side *= -1; idx++;
+  }
+  return out;
+}
+
+function genCourse(s, l, L) {
+  clearCourse();
+  const rnd = seeded(s * 977 + l * 131 + 7);
+  const { len, gap, swing, spacing } = L;
+  const gateLayout = makeGateLayout(len, gap, swing, spacing, rnd);
+  gates = gateLayout.map(g => makeGate(g.x, g.y, g.gap, g.idx));
+  gatesTotal = gates.length;
+  // Start and end the line at the centre, then add every gate as a control
+  // point. lineX() cosine-interpolates between these points.
+  courseLine = [{ y: -400, x: 0 }, { y: 200, x: 0 },
+    ...gates.map(g => ({ y: g.y, x: g.x })),
+    { y: len + 600, x: 0 }];
+
+  // Ice sheets: stage 1 is deliberately icy; stage 3 has only a few patches.
+  const iceCount = Math.round(len / 1000 * (s === 1 ? 2.6 + l * 0.15 : s === 3 ? 0.7 : 0));
+  for (let i = 0; i < iceCount; i++) {
+    const y = 500 + rnd() * (len - 700), x = lineX(y) + (rnd() * 2 - 1) * 110;
+    const rx = 50 + rnd() * 65, ry = 26 + rnd() * 32;
+    const mesh = makeIceSheet(x, y, rx, ry);
+    iceSheets.push({ x, y, rx, ry, mesh });
+  }
+
+  // Lava rivers cross the slope on Lava Ridge. Each river has a rock bridge and
+  // a ramp, matching the reference's readable "jump it or find the bridge" rule.
+  if (s === 2) {
+    for (let i = 1; i < gates.length - 1; i += 2) {
+      const a = gates[i], b = gates[i + 1];
+      const y = (a.y + b.y) / 2, h = 40 + l * 1.5;
+      const dir = rnd() < 0.5 ? -1 : 1;
+      const bx = lineX(y) + dir * (95 + rnd() * 75);
+      lavaRivers.push(makeLavaRiver(0, y, h, bx, 52));
+      ramps.push(makeRamp(lineX(y - 92), y - 92, 70, 30));
+    }
+  }
+
+  // Ramps and boost pads sit halfway between gate pairs, on the racing line.
+  // They are deliberately not on the gate itself.
+  for (let i = 0; i < gates.length - 1; i++) {
+    const a = gates[i], b = gates[i + 1], y = (a.y + b.y) / 2;
+    // Keep pads off lava so the jump is not wasted on a river.
+    if (lavaRivers.some(lv => Math.abs(lv.y - y) < 200)) continue;
+    const x = lineX(y);
+    if (i % 3 === 1) ramps.push(makeRamp(x, y, 58, 30));
+    else if (i % 3 === 2) boosts.push(makeBoost(x, y, 34, 44));
+  }
+
+  // Moon craters: they only slow you, but keep them off the line.
+  if (s === 0) {
+    const n = Math.round(len / 1000 * (2 + l * 0.25));
+    let tries = 0;
+    while (craters.length < n && tries < n * 20) {
+      tries++;
+      const r = 17 + rnd() * 13, y = 300 + rnd() * (len - 500);
+      const x = lineX(y) + (rnd() * 2 - 1) * 150;
+      if (Math.abs(x - lineX(y)) < r + L.clear) continue;
+      if (gates.some(g => Math.abs(g.y - y) < 100 && Math.abs(g.x - x) < g.gap / 2 + r)) continue;
+      if (ramps.some(rp => Math.abs(rp.y - y) < 100 && Math.abs(rp.x - x) < rp.w / 2 + r)) continue;
+      if (boosts.some(bp => Math.abs(bp.y - y) < 100 && Math.abs(bp.x - x) < bp.w / 2 + r)) continue;
+      if (craters.some(c => Math.hypot(c.x - x, c.y - y) < c.r + r + 25)) continue;
+      craters.push({ x, y, r, mesh: makeCrater(x, y, r) });
+    }
+  }
+
+  // Obstacles: rejection sampling keeps the racing line and all important
+  // features clear. Retry up to n*12 times, as in the 2D game.
+  const MIX = [
+    { pine: .3, sapling: .2, rock: .35, ufo: .1, snowman: .05 },
+    { pine: .35, sapling: .2, rock: .3, snowman: .1, ufo: .05 },
+    { pine: .35, rock: .4, sapling: .1, ufo: .1, snowman: .05 },
+    { pine: .45, sapling: .2, snowman: .15, rock: .15, ufo: .05 },
+  ][s];
+  const KINDS = {
+    pine: { r: 10, clear: 36, smash: false }, sapling: { r: 7, clear: 16, smash: true },
+    rock: { r: 11, clear: 14, smash: false }, snowman: { r: 9, clear: 20, smash: true }, ufo: { r: 20, clear: 22, smash: false },
+  };
+  const nObs = Math.round(len / 1000 * L.dens);
+  const pickKind = () => { let t = rnd(), acc = 0; for (const k in MIX) { acc += MIX[k]; if (t <= acc) return k; } return "pine"; };
+  const near = (arr, x, y, dist) => arr.some(o => Math.hypot(o.x - x, o.y - y) < dist);
+  let tries = 0;
+  while (obstacles.length < nObs && tries < nObs * 12) {
+    tries++;
+    const kind = pickKind(), kd = KINDS[kind];
+    const r = kd.r + (kd.smash ? 0 : rnd() * 3);
+    const x = (rnd() * 2 - 1) * (HALF - 40), y = 200 + rnd() * (len - 400);
+    if (Math.abs(x - lineX(y)) < L.clear + r) continue;
+    if (gates.some(g => Math.abs(g.y - y) < 120 && Math.abs(g.x - x) < g.gap / 2 + kd.clear)) continue;
+    if (lavaRivers.some(lv => Math.abs(lv.y - y) < 80)) continue;
+    if (near(ramps, x, y, 80) || near(boosts, x, y, 70) || near(iceSheets, x, y, 70)) continue;
+    if (near(obstacles, x, y, r + 35) || near(craters, x, y, r + 30)) continue;
+    obstacles.push(makeObstacle(kind, x, y, kd, rnd));
+  }
+
+  // Moguls: small speed bumps on the snow, away from the racing line.
+  if (s === 0 || s === 3) {
+    const n = Math.round(len / 1000 * 3);
+    let mTries = 0;
+    while (moguls.length < n && mTries < n * 15) {
+      mTries++;
+      const r = 8 + rnd() * 10, y = 300 + rnd() * (len - 500), x = (rnd() * 2 - 1) * (HALF - 50);
+      if (Math.abs(x - lineX(y)) < L.clear + r + 10) continue;
+      if (gates.some(g => Math.abs(g.y - y) < 100 && Math.abs(g.x - x) < g.gap / 2 + r)) continue;
+      if (near(lavaRivers, x, y, 80) || near(ramps, x, y, 70) || near(boosts, x, y, 60)) continue;
+      if (near(obstacles, x, y, r + 25)) continue;
+      moguls.push({ x, y, r, mesh: makeMogul(x, y, r) });
+    }
+  }
+
+  // Crystals follow every other gate pair; skip strings that cross lava.
+  if (!courseCrystalMat) courseCrystalMat = new THREE.MeshStandardMaterial({ color: 0x7ab8ff, emissive: 0x2244aa, emissiveIntensity: 0.8, metalness: 0.4, roughness: 0.2 });
+  for (let i = 0; i < gates.length - 1; i += 2) {
+    const a = gates[i], b = gates[i + 1], y = (a.y + b.y) / 2;
+    if (lavaRivers.some(lv => Math.abs(lv.y - y) < 100)) continue;
+    for (let t = 0.3; t < 0.75; t += 0.1) {
+      const cy = lerp(a.y, b.y, t), cx = lineX(cy);
+      const m = new THREE.Mesh(new THREE.OctahedronGeometry(0.16, 0), courseCrystalMat);
+      m.position.set(wx(cx), groundH(cx, cy) + 0.32, wz(cy)); m.castShadow = true;
+      courseGroup.add(m);
+      crystals.push({ x: cx, y: cy, mesh: m, hit: false });
+    }
+  }
+  // A few bonus crystals next to random obstacles reward risky lines.
+  for (let i = 0; i < Math.min(6, obstacles.length); i++) {
+    const o = obstacles[Math.floor(rnd() * obstacles.length)];
+    const cx = o.x + (rnd() < 0.5 ? -1 : 1) * (o.r + 18), cy = o.y + (rnd() * 2 - 1) * 30;
+    const m = new THREE.Mesh(new THREE.OctahedronGeometry(0.16, 0), courseCrystalMat);
+    m.position.set(wx(cx), groundH(cx, cy) + 0.32, wz(cy)); m.castShadow = true;
+    courseGroup.add(m);
+    crystals.push({ x: cx, y: cy, mesh: m, hit: false });
+  }
+
+  // Sleds only on Earth's fastest stage, with rejection spacing like the 2D game.
+  if (s === 3) {
+    const nSleds = Math.round(len / 1000 * (1.1 + l * 0.15));
+    let sTries = 0;
+    while (sleds.length < nSleds && sTries < nSleds * 15) {
+      sTries++;
+      const x = (rnd() * 2 - 1) * (HALF - 40), y = 400 + rnd() * (len - 600);
+      if (gates.some(g => Math.abs(g.y - y) < 100 && Math.abs(g.x - x) < g.gap / 2 + 70)) continue;
+      if (near(ramps, x, y, 80) || near(obstacles, x, y, 60) || near(sleds, x, y, 160)) continue;
+      const dir = rnd() < 0.5 ? -1 : 1;
+      const sled = makeSled();
+      courseGroup.add(sled);
+      sleds.push({ x, y, vx: dir * (85 + l * 8 + rnd() * 40), r: 13, mesh: sled, dir });
+    }
+  }
+  updateHUD();
+}
+
+// ---- low-poly meshes authored in Blender (embedded for the one-file build) ----
+const BLENDER_PINE = {v:[[.18,0,0],[.09,.156,0],[-.09,.156,0],[-.18,0,0],[-.09,-.156,0],[.09,-.156,0],[.14,0,3],[.07,.121,3],[-.07,.121,3],[-.14,0,3],[-.07,-.121,3],[.07,-.121,3],[2,0,2.5],[1.414,1.414,2.5],[0,2,2.5],[-1.414,1.414,2.5],[-2,0,2.5],[-1.414,-1.414,2.5],[0,-2,2.5],[1.414,-1.414,2.5],[0,0,4.7],[1.2,0,3.9],[.849,.849,3.9],[0,1.2,3.9],[-.849,.849,3.9],[-1.2,0,3.9],[-.849,-.849,3.9],[0,-1.2,3.9],[.849,-.849,3.9],[0,0,4.7],[1.5,0,3.9],[1.061,1.061,3.9],[0,1.5,3.9],[-1.061,1.061,3.9],[-1.5,0,3.9],[-1.061,-1.061,3.9],[0,-1.5,3.9],[1.061,-1.061,3.9],[0,0,6.1],[.9,0,5.3],[.636,.636,5.3],[0,.9,5.3],[-.636,.636,5.3],[-.9,0,5.3],[-.636,-.636,5.3],[0,-.9,5.3],[.636,-.636,5.3],[0,0,6.1],[1,0,5.3],[.707,.707,5.3],[0,1,5.3],[-.707,.707,5.3],[-1,0,5.3],[-.707,-.707,5.3],[0,-1,5.3],[.707,-.707,5.3],[0,0,7.5],[.6,0,6.7],[.424,.424,6.7],[0,.6,6.7],[-.424,.424,6.7],[-.6,0,6.7],[-.424,-.424,6.7],[0,-.6,6.7],[.424,-.424,6.7],[0,0,7.5]],
+  g:[[[.29,.18,.1],[0,1,7,0,7,6,1,2,8,1,8,7,2,3,9,2,9,8,3,4,10,3,10,9,4,5,11,4,11,10,5,0,6,5,6,11,6,7,8,6,8,9,6,9,10,6,10,11,0,2,1,0,3,2,0,4,3,0,5,4]],[[.12,.36,.23],[12,13,20,13,14,20,14,15,20,15,16,20,16,17,20,17,18,20,18,19,20,19,12,20,12,14,13,12,15,14,12,16,15,12,17,16,12,18,17,12,19,18,30,31,38,31,32,38,32,33,38,33,34,38,34,35,38,35,36,38,36,37,38,37,30,38,30,32,31,30,33,32,30,34,33,30,35,34,30,36,35,30,37,36,48,49,56,49,50,56,50,51,56,51,52,56,52,53,56,53,54,56,54,55,56,55,48,56,48,50,49,48,51,50,48,52,51,48,53,52,48,54,53,48,55,54]],[[.95,.96,1],[21,22,29,22,23,29,23,24,29,24,25,29,25,26,29,26,27,29,27,28,29,28,21,29,21,23,22,21,24,23,21,25,24,21,26,25,21,27,26,21,28,27,39,40,47,40,41,47,41,42,47,42,43,47,43,44,47,44,45,47,45,46,47,46,39,47,39,41,40,39,42,41,39,43,42,39,44,43,39,45,44,39,46,45,57,58,65,58,59,65,59,60,65,60,61,65,61,62,65,62,63,65,63,64,65,64,57,65,57,59,58,57,60,59,57,61,60,57,62,61,57,63,62,57,64,63]]]};
+const BLENDER_ROCK = {v:[[0,0,-.6],[.7,-.4,-.3],[-.3,-.7,-.3],[-.9,0,-.3],[-.3,.7,-.3],[.7,.4,-.3],[.3,-.7,.3],[-.7,-.4,.3],[-.7,.4,.3],[.3,.7,.3],[.9,0,.3],[0,0,.6]],
+  g:[[[.49,.51,.56],[0,1,2,1,5,0,0,2,3,0,3,4,0,4,5,1,10,5,2,1,6,3,2,7,4,3,8,5,4,9,1,6,10,2,7,1,3,8,2,4,9,3,5,10,4,6,11,7,7,6,8,8,7,9,9,8,10,10,9,11,6,11,10,7,11,6,8,11,7,9,11,8,10,11,9]]]};
+const blenderCache = {};
+function blenderMesh(data, key) {
+  if (!blenderCache[key]) {
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(data.v.flat(), 3));
+    const idx = [];
+    const colors = [];
+    data.g.forEach(([col, inds]) => {
+      // Blender vertex colours are a little dark once ACES tone mapping is on,
+      // so lift them slightly to keep bark brown and needles green.
+      const c = new THREE.Color(col[0], col[1], col[2]).multiplyScalar(1.4);
+      for (let i = 0; i < inds.length; i += 3) { idx.push(inds[i], inds[i+1], inds[i+2]); colors.push(c.r, c.g, c.b, c.r, c.g, c.b, c.r, c.g, c.b); }
+    });
+    geo.setIndex(idx);
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+    // BUG FIX: the exported data is Blender Z-up (+Z is height) but three.js is
+    // Y-up, so the mesh used to lie flat on the snow as a brown lump. Rotate
+    // once here: Blender Z becomes three Y, Blender Y becomes three -Z.
+    geo.rotateX(-PI / 2);
+    // Slim the footprint so a 9 m pine is ~3 m wide instead of 6 m.
+    geo.scale(0.55, 1, 0.55);
+    geo.computeVertexNormals();
+    const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, flatShading: true });
+    mat.userData.shared = true;   // keep the material across level restarts
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.castShadow = true; mesh.receiveShadow = true;
+    blenderCache[key] = mesh;
+  }
+  const m = blenderCache[key].clone();
+  m.userData.shared = true;       // clearCourse() must not dispose shared assets
+  return m;
+}
+
+// Procedural low-poly spruce in metres. Dark green needle tiers with white
+// snow caps sitting on each tier, brown trunk only at the bottom ~15%.
+function makePine(h) {
+  const grp = new THREE.Group();
+  const trunkH = h * 0.18;
+  const trunk = new THREE.Mesh(
+    new THREE.CylinderGeometry(h * 0.022, h * 0.03, trunkH, 6),
+    new THREE.MeshStandardMaterial({ color: 0x5a3a22, roughness: 0.9 })
+  );
+  trunk.position.y = trunkH / 2; trunk.castShadow = true; grp.add(trunk);
+  const needle = new THREE.MeshStandardMaterial({ color: 0x1f6b3a, roughness: 0.85, flatShading: true });
+  const snowMat = new THREE.MeshStandardMaterial({ color: 0xf4f8ff, roughness: 0.55, flatShading: true });
+  const tiers = 4;
+  for (let t = 0; t < tiers; t++) {
+    const f = t / tiers;                       // 0 at bottom, ->1 at top
+    const y0 = trunkH + (h - trunkH) * f * 0.82;
+    const segH = (h - trunkH) * 0.42 * (1 - f * 0.55);
+    const rad = h * 0.30 * (1 - f * 0.78);
+    // dark green cone tier
+    const cone = new THREE.Mesh(new THREE.ConeGeometry(rad, segH, 8), needle);
+    cone.position.y = y0 + segH / 2; cone.castShadow = true; grp.add(cone);
+    // white snow cap riding on the tier's upper surface
+    const cap = new THREE.Mesh(new THREE.ConeGeometry(rad * 0.82, segH * 0.42, 8), snowMat);
+    cap.position.y = y0 + segH * 0.80; cap.castShadow = true; grp.add(cap);
+  }
+  // snowy pointed tip
+  const tip = new THREE.Mesh(new THREE.ConeGeometry(h * 0.05, h * 0.14, 7), snowMat);
+  tip.position.y = h * 0.95; tip.castShadow = true; grp.add(tip);
+  return grp;
+}
+
+// ---- obstacle meshes (built in metres, placed at the gameplay position) ----
+// Pass a random function so pine heights and rock sizes are deterministic:
+// reloading the same stage must produce the same map.
+function makeObstacle(kind, x, y, kd, rnd = Math.random) {
+  const g = new THREE.Group();
+  const gy = groundHWorld(wx(x), y * U);
+  if (kind === "pine") {
+    // Procedural spruce: dark green layered cones with white snow caps on each
+    // tier, brown trunk only at the very bottom. Clear colour control, so the
+    // leaves stay green instead of drifting toward bark colour.
+    const h = 7 + rnd() * 4;
+    const pine = makePine(h);
+    g.add(pine);
+  } else if (kind === "sapling") {
+    // knee-high shoot that can be smashed straight through
+    const m = new THREE.Mesh(new THREE.ConeGeometry(0.22, 1.5, 7), new THREE.MeshStandardMaterial({ color: 0x2f8a52, roughness: 0.85 }));
+    m.position.y = 0.75; m.castShadow = true; g.add(m);
+  } else if (kind === "rock") {
+    // Blender-authored low-poly boulder, half buried in the snow
+    const r = 0.55 + rnd() * 0.45;
+    const m = blenderMesh(BLENDER_ROCK, 'rock');
+    m.scale.setScalar(r);
+    m.position.y = r * 0.42;
+    g.add(m);
+  } else if (kind === "snowman") {
+    const snowMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.62 });
+    const b1 = new THREE.Mesh(new THREE.SphereGeometry(0.42, 14, 12), snowMat); b1.position.y = 0.40; b1.castShadow = true; g.add(b1);
+    const b2 = new THREE.Mesh(new THREE.SphereGeometry(0.30, 14, 12), snowMat); b2.position.y = 0.92; b2.castShadow = true; g.add(b2);
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.21, 14, 12), snowMat); head.position.y = 1.30; head.castShadow = true; g.add(head);
+    const nose = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.22, 6), new THREE.MeshStandardMaterial({ color: 0xff8f5d }));
+    nose.position.set(0, 1.30, -0.28); nose.rotation.x = -PI / 2; g.add(nose);
+    for (let e = -1; e <= 1; e += 2) {
+      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.03, 8, 6), new THREE.MeshStandardMaterial({ color: 0x101418 }));
+      eye.position.set(e * 0.07, 1.35, -0.18); g.add(eye);
+    }
+    // stick arms
+    for (let e = -1; e <= 1; e += 2) {
+      const a = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.7, 5), new THREE.MeshStandardMaterial({ color: 0x4a2f1a }));
+      a.position.set(e * 0.44, 0.98, 0); a.rotation.z = e * 1.05; g.add(a);
+    }
+  } else if (kind === "ufo") {
+    // 3 m saucer hovering ~2 m over the slope, with a lit dome
+    const body = new THREE.Mesh(new THREE.SphereGeometry(1.5, 20, 12), new THREE.MeshStandardMaterial({ color: 0xb8c4d8, metalness: 0.7, roughness: 0.28 }));
+    body.scale.y = 0.34; body.position.y = 2.1; body.castShadow = true; g.add(body);
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(1.42, 0.07, 8, 24), new THREE.MeshStandardMaterial({ color: 0x3a4458, metalness: 0.8, roughness: 0.35 }));
+    rim.position.y = 2.1; rim.rotation.x = PI / 2; g.add(rim);
+    const dome = new THREE.Mesh(new THREE.SphereGeometry(0.62, 16, 10, 0, TAU, 0, PI / 2), new THREE.MeshStandardMaterial({ color: 0x7ab8ff, emissive: 0x2a66cc, emissiveIntensity: 0.9, transparent: true, opacity: 0.85 }));
+    dome.position.y = 2.16; g.add(dome);
+    for (let e = 0; e < 6; e++) {
+      const a = e / 6 * TAU;
+      const light = new THREE.Mesh(new THREE.SphereGeometry(0.10, 8, 6), new THREE.MeshStandardMaterial({ color: 0xfff0b0, emissive: 0xffc040, emissiveIntensity: 1.6 }));
+      light.position.set(Math.cos(a) * 1.32, 2.02, Math.sin(a) * 1.32); g.add(light);
+    }
+  }
+  g.position.set(wx(x), gy, wz(y));
+  courseGroup.add(g);
+  return { kind, x, y, r: kd.r, clear: kd.clear, smash: kd.smash, mesh: g, hit: false };
+}
+
+// ---- ramp mesh (metres): a low snow wedge you launch off ----
+function makeRamp(x, y, w, h) {
+  const g = new THREE.Group();
+  const gy = groundHWorld(wx(x), y * U);
+  const mw = wu(w);                       // 7 m wide
+  const mh = 0.9;                         // 0.9 m of lift at the lip
+  const mlen = 3.2;                       // 3.2 m long ramp
+  const ramp = new THREE.Mesh(new THREE.BoxGeometry(mw, mh, mlen), new THREE.MeshStandardMaterial({ color: 0xffd25d, roughness: 0.5, metalness: 0.2 }));
+  ramp.position.set(0, mh * 0.5 - 0.05, 0); ramp.rotation.x = -Math.atan2(mh, mlen); ramp.castShadow = true; ramp.receiveShadow = true; g.add(ramp);
+  // striped lip so it reads against the snow
+  const lip = new THREE.Mesh(new THREE.BoxGeometry(mw, 0.10, 0.25), new THREE.MeshStandardMaterial({ color: 0xe0a830, roughness: 0.6 }));
+  lip.position.set(0, mh - 0.02, -mlen / 2 + 0.12); lip.rotation.x = -Math.atan2(mh, mlen); g.add(lip);
+  g.position.set(wx(x), gy, wz(y));
+  courseGroup.add(g);
+  return { x, y, w, h, mesh: g, used: false };
+}
+
+// ---- lava river (stage 2): a glowing orange strip across the slope ----
+// Crossing it costs a heart unless you jump the ramp or cross the rock bridge.
+function makeLavaRiver(x, y, h, bridgeX = 0, bridgeW = 0) {
+  const g = new THREE.Group();
+  const gy = groundHWorld(wx(x), y * U);
+  const width = HALF * 2 * U;              // spans the full course width
+  const depth = wu(h);
+  // The molten strip itself: emissive orange, slightly sunken into the snow.
+  const lavaMat = new THREE.MeshStandardMaterial({ color: 0xff5a1e, emissive: 0xff3a00,
+    emissiveIntensity: 1.4, roughness: 0.35, metalness: 0.1 });
+  const strip = new THREE.Mesh(new THREE.PlaneGeometry(width, depth), lavaMat);
+  strip.rotation.x = -PI / 2; strip.position.y = 0.02; g.add(strip);
+  // A darker crust edge so it reads against the snow.
+  const crustMat = new THREE.MeshStandardMaterial({ color: 0x5a1a08, roughness: 0.9 });
+  for (const sz of [-1, 1]) {
+    const crust = new THREE.Mesh(new THREE.PlaneGeometry(width, depth * 0.18), crustMat);
+    crust.rotation.x = -PI / 2; crust.position.set(0, 0.03, sz * depth / 2); g.add(crust);
+  }
+  // A rock bridge across the lava, so the player can cross without jumping.
+  if (bridgeW > 0) {
+    const bridgeMat = new THREE.MeshStandardMaterial({ color: 0x6a6a72, roughness: 0.8 });
+    const bw = wu(bridgeW);
+    const bridge = new THREE.Mesh(new THREE.BoxGeometry(bw, 0.15, depth * 1.3), bridgeMat);
+    bridge.position.set(wx(bridgeX) - wx(x), 0.10, 0); bridge.castShadow = true; bridge.receiveShadow = true; g.add(bridge);
+  }
+  g.position.set(wx(x), gy, wz(y));
+  courseGroup.add(g);
+  return { x, y, h, bridgeX, bridgeW, mesh: g, hit: false };
+}
+
+// ---- ice sheet: a glossy blue-white patch that reduces grip ----
+function makeIceSheet(x, y, rx, ry) {
+  const mat = new THREE.MeshStandardMaterial({ color: 0xbfe8ff, emissive: 0x1a4a6a,
+    emissiveIntensity: 0.15, roughness: 0.08, metalness: 0.35, transparent: true, opacity: 0.72 });
+  const m = new THREE.Mesh(new THREE.CircleGeometry(1, 32), mat);
+  m.scale.set(wx(rx), wu(ry), 1);
+  m.rotation.x = -PI / 2;
+  m.position.set(wx(x), groundH(x, y) + 0.015, wz(y));
+  courseGroup.add(m);
+  return m;
+}
+
+// ---- moon crater: a shallow dip that slows the rider ----
+function makeCrater(x, y, r) {
+  const mat = new THREE.MeshStandardMaterial({ color: 0x8a8a92, roughness: 0.95 });
+  const m = new THREE.Mesh(new THREE.CylinderGeometry(wu(r), wu(r * 0.85), 0.06, 16), mat);
+  m.position.set(wx(x), groundH(x, y) - 0.02, wz(y));
+  courseGroup.add(m);
+  return m;
+}
+
+// ---- boost pad: a glowing pad that gives a speed burst ----
+function makeBoost(x, y, w, h) {
+  const mat = new THREE.MeshStandardMaterial({ color: 0x40ff88, emissive: 0x20aa50,
+    emissiveIntensity: 1.0, roughness: 0.3 });
+  const m = new THREE.Mesh(new THREE.BoxGeometry(wu(w), 0.04, wu(h)), mat);
+  m.position.set(wx(x), groundH(x, y) + 0.03, wz(y));
+  courseGroup.add(m);
+  return { x, y, w, h, mesh: m, used: false };
+}
+
+// ---- mogul: a small snow bump that gives a tiny hop ----
+function makeMogul(x, y, r) {
+  const mat = new THREE.MeshStandardMaterial({ color: 0xe8f0f8, roughness: 0.9 });
+  const m = new THREE.Mesh(new THREE.SphereGeometry(wu(r), 12, 8), mat);
+  m.scale.y = 0.35;
+  m.position.set(wx(x), groundH(x, y) - wu(r) * 0.15, wz(y));
+  courseGroup.add(m);
+  return m;
+}
+
+// ---- snow sled (stage 3): a small sled sliding across the slope ----
+// Built at the origin facing -Z; the caller positions and moves it.
+function makeSled() {
+  const g = new THREE.Group();
+  const woodMat = new THREE.MeshStandardMaterial({ color: 0x8a4a2a, roughness: 0.7 });
+  const runnerMat = new THREE.MeshStandardMaterial({ color: 0xcfd6e0, metalness: 0.6, roughness: 0.35 });
+  // Body: a small box with a raised back.
+  const body = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.22, 0.9), woodMat);
+  body.position.y = 0.20; body.castShadow = true; g.add(body);
+  const back = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.42, 0.16), woodMat);
+  back.position.set(0, 0.40, 0.36); back.castShadow = true; g.add(back);
+  // Two runners underneath.
+  for (const sx of [-1, 1]) {
+    const runner = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.08, 1.1), runnerMat);
+    runner.position.set(sx * 0.58, 0.05, 0); g.add(runner);
+    const curl = new THREE.Mesh(new THREE.TorusGeometry(0.12, 0.035, 6, 10, PI), runnerMat);
+    curl.position.set(sx * 0.58, 0.14, -0.52); curl.rotation.x = PI / 2; g.add(curl);
+  }
+  return g;
+}
+
+// ============================================================
+//  FROST GOBBLER: the chaser from the 2D game, ported to 3D.
+//  It lives behind the rider (course y smaller than p.y) so in
+//  first person it is never on screen unless you brake/look back.
+//  Its presence is shown with: a HUD distance bar, a low Tone.js
+//  rumble that grows as it closes, frost creeping in at the screen
+//  edges when it is close, and a big snowball creature model you
+//  see when you slow down or look back.
+// ============================================================
+let gob = null;                 // { x, y, v, on, mode, modeT, next }
+let gobMesh = null;             // the creature model in the world
+let growlT = 0;                 // rumble timer
+let lookBack = false;           // braking / stopped: look behind
+
+function makeGobbler() {
+  const g = new THREE.Group();
+  // Body: a big snowball with a slightly lumpy silhouette.
+  const snowMat = new THREE.MeshStandardMaterial({ color: 0xf2f8ff, roughness: 0.62, flatShading: true });
+  const body = new THREE.Mesh(new THREE.SphereGeometry(2.6, 14, 12), snowMat);
+  body.scale.set(1.08, 0.95, 1.05); body.castShadow = true; g.add(body);
+  // Little lumps around the body so it reads as a snow creature, not a ball.
+  for (let i = 0; i < 10; i++) {
+    const a = i / 10 * TAU, rr = 2.35;
+    const lump = new THREE.Mesh(new THREE.SphereGeometry(0.55 + Math.random() * 0.35, 8, 6), snowMat);
+    lump.position.set(Math.cos(a) * rr, Math.sin(a * 2.3) * 1.2, Math.sin(a) * rr);
+    g.add(lump);
+  }
+  // Arms: two stubby snow arms waving.
+  const armMat = new THREE.MeshStandardMaterial({ color: 0xdbeaff, roughness: 0.7 });
+  for (const sx of [-1, 1]) {
+    const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.22, 1.6, 6), armMat);
+    arm.position.set(sx * 2.4, 0.4, 0);
+    arm.rotation.z = sx * 1.1; arm.castShadow = true; g.add(arm);
+  }
+  // Eyes: big white ovals with red pupils and dark brows.
+  const eyeMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.3 });
+  const pupMat = new THREE.MeshStandardMaterial({ color: 0xc0143c, roughness: 0.4 });
+  const browMat = new THREE.MeshStandardMaterial({ color: 0x2a3c66, roughness: 0.8 });
+  for (const sx of [-1, 1]) {
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.62, 12, 10), eyeMat);
+    eye.position.set(sx * 0.9, 0.9, -2.25); eye.scale.z = 0.6; g.add(eye);
+    const pup = new THREE.Mesh(new THREE.SphereGeometry(0.30, 10, 8), pupMat);
+    pup.position.set(sx * 0.85, 0.85, -2.75); g.add(pup);
+    const brow = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.12, 0.1), browMat);
+    brow.position.set(sx * 0.9, 1.45, -2.5); brow.rotation.z = sx * -0.4; g.add(brow);
+  }
+  // Mouth: a wide dark ellipse with white teeth.
+  const mouth = new THREE.Mesh(new THREE.SphereGeometry(1.0, 12, 8), new THREE.MeshStandardMaterial({ color: 0x2a0a3a, roughness: 0.9 }));
+  mouth.position.set(0, -0.9, -2.35); mouth.scale.set(0.9, 0.5, 0.4); g.add(mouth);
+  for (let i = -3; i <= 3; i++) {
+    const tooth = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.32, 5), eyeMat);
+    tooth.position.set(i * 0.22, -0.62, -2.62); tooth.rotation.x = PI; g.add(tooth);
+  }
+  g.position.set(0, 0, 0);
+  g.visible = false;
+  scene.add(g);
+  return g;
+}
+
+function resetGobbler() {
+  // Starts far behind the rider (y = -560) at the stage's chase speed. It
+  // activates after a 1.2 s head start (handled in stepGobbler).
+  gob = { x: 0, y: -560, v: L.chase, on: false, mode: "chase", modeT: 0, next: 7 - 2 * L.gd };
+  if (!gobMesh) gobMesh = makeGobbler();
+  gobMesh.visible = false;
+}
+
+// Advance the Gobbler each physics step. Mirrors the 2D chase logic.
+function stepGobbler(dt) {
+  if (!gob) return;
+  rideT += dt;
+  // inactive for the first 1.2 s: the player gets a head start.
+  if (rideT <= 1.2) return;
+  if (!gob.on) { gob.on = true; gobMesh.visible = true; }
+  const g0 = p.y - gob.y;
+  let sp = gob.v;
+  if (gob.mode === "chase") {
+    gob.next -= dt;
+    if (gob.next <= 0 && g0 > 220) {              // lunge: burst of speed
+      gob.mode = "lunge"; gob.modeT = 2.4;
+      sfx(60, 0.7, "sawtooth", 1.8);
+    }
+  } else if (gob.mode === "lunge") {
+    sp = p.s + 260;
+    gob.modeT -= dt;
+    if (g0 <= 170 - 70 * L.gd || gob.modeT <= 0) { gob.mode = "rest"; gob.modeT = 1.6; }
+  } else if (gob.mode === "rest") {
+    sp = Math.min(gob.v, p.s * 0.6);
+    gob.modeT -= dt;
+    if (gob.modeT <= 0) { gob.mode = "chase"; gob.next = 15 - 6 * L.gd + Math.random() * 5; }
+  }
+  // When it is right on top of you, keep pushing so the catch check (gap < 26)
+  // fires: it should never sit just behind the rider forever.
+  if (g0 < 130) sp = Math.max(sp, p.s + 40);
+  gob.y += sp * dt;
+  // it drifts toward the rider's x, capped so it never teleports sideways
+  gob.x += clamp(p.x - gob.x, -170 * dt, 170 * dt);
+  // if it falls too far behind, bring it back to a visible distance
+  const far = 720 - 140 * L.gd;
+  if (p.y - gob.y > far) gob.y = p.y - far;
+}
+
+// Called every render frame: rumble grows as it closes, frost creeps in, HUD bar.
+function updateGobblerVisuals(tt) {
+  if (!gobMesh) return;
+  if (!gob || !gob.on) {
+    gobMesh.visible = false;
+    $("gobFill").style.width = "0%";
+    $("hGob").textContent = "--";
+    $("frost").classList.remove("on");
+    $("lookBack").classList.remove("on");
+    return;
+  }
+  const gap = p.y - gob.y;
+  // World position: behind the rider on the slope, sitting on the snow.
+  const gy = groundHWorld(wx(gob.x), gob.y * U);
+  gobMesh.position.set(wx(gob.x), gy + 0.3, wz(gob.y));
+  // Face the rider (look toward +Z, i.e. uphill).
+  gobMesh.rotation.y = Math.atan2(wx(p.x) - gobMesh.position.x, wz(p.y) - gobMesh.position.z);
+  // Only visible when it is behind you and near enough to be in view (or when
+  // you look back). It is a big creature, so show it at any distance it is on screen.
+  gobMesh.visible = true;
+  // Bobbing as it lumbers along.
+  gobMesh.position.y += Math.abs(Math.sin(tt * 6)) * 0.15;
+
+  // HUD: distance bar. Gap 560 (far) -> 0 (caught).
+  const bar = clamp(1 - gap / 560, 0, 1);
+  $("gobFill").style.width = (bar * 100).toFixed(0) + "%";
+  $("hGob").textContent = gap > 0 ? `${Math.round(gap * U)} m` : "HERE";
+
+  // Frost creeps in at the screen edges when it is close.
+  const danger = clamp((520 - gap) / 520, 0, 1);
+  $("frost").classList.toggle("on", danger > 0.25);
+  $("frost").style.opacity = String(clamp(danger * 1.4, 0, 1));
+
+  // Low rumble, pitch and volume grow as the Gobbler closes in.
+  if (gap < 420) {
+    growlT -= 1 / 60;
+    if (growlT <= 0) {
+      growlT = 0.4 + gap / 300;
+      sfx(70 + (420 - gap) / 6, 0.25, "sawtooth", 0.8);
+    }
+  }
+}
+
+// ============================================================
+//  SOUND (Tone.js): wind rises with speed, blips on gate/impact
+// ============================================================
+let audioReady = false, windOsc = null, windGain = null, windFilter = null;
+function initAudio() {
+  if (audioReady || typeof Tone === "undefined") return;
+  // Tone.start() returns a promise; catch it so a suspended context doesn't
+  // leave us with silence until the first user gesture.
+  Tone.start().catch(() => {});
+  // pink noise through a lowpass: the wind gets darker and fuller with speed
+  windOsc = new Tone.Noise("pink");
+  windFilter = new Tone.Filter(600, "lowpass");
+  windGain = new Tone.Volume(-38).toDestination();
+  windOsc.connect(windFilter); windFilter.connect(windGain); windOsc.start();
+  audioReady = true;
+}
+// One-shot blip with a proper envelope and a short pitch drop so it reads as a
+// game sound, not a raw beep. The oscillator connects ONLY to the envelope;
+// the old code also called .toDestination() on the oscillator, which added a
+// second dry signal and made effects harsh/clicky.
+function sfx(freq, dur, type, drop) {
+  if (!audioReady || !SAVE.sound || paused) return;
+  const o = new Tone.Oscillator(freq, type || "sine");
+  const env = new Tone.AmplitudeEnvelope({ attack: 0.004, decay: dur, sustain: 0, release: 0.03 }).toDestination();
+  o.connect(env);
+  if (drop) o.frequency.exponentialRampToValueAtTime(Math.max(40, freq * drop), Tone.now() + dur);
+  o.start(); o.stop(Tone.now() + dur + 0.06);
+}
+// Low noise-based thump for crashes, like the 2D game's boomSound().
+function boomSound() {
+  if (!audioReady || !SAVE.sound || paused) return;
+  const noise = new Tone.Noise("brown");
+  const filter = new Tone.Filter(200, "lowpass");
+  const env = new Tone.AmplitudeEnvelope({ attack: 0.005, decay: 0.4, sustain: 0, release: 0.1 }).toDestination();
+  noise.connect(filter); filter.connect(env);
+  noise.start(); noise.stop(Tone.now() + 0.5);
+}
+// Wind volume + filter cutoff follow speed, eased so it never clicks.
+// Respects both the sound toggle and the pause state.
+function setWind(speedK) {
+  if (!audioReady || !windGain) return;
+  const k = clamp(speedK, 0, 1.4);
+  const target = (SAVE.sound && !paused) ? -38 + k * 20 : -60;
+  windGain.volume.rampTo(target, 0.3);
+  if (windFilter) windFilter.frequency.rampTo(500 + k * 1400, 0.3);
+}
+
+// ============================================================
+//  GAME STATE
+// ============================================================
+let si = 0, li = 0, state = "menu", paused = true;
+let p = null, L = levelInfo(0, 0), score = 0, hearts = 3, gatesHit = 0, gatesTotal = 0;
+let camRoll = 0, camShake = 0, bobT = 0;
+let rideT = 0;                 // time since the run started (Gobbler head start)
+let lookK = 0;                 // 0 = look ahead, 1 = look back (when braking)
+let lostByGob = false;         // endRun reason: true = the Gobbler caught you
+const keys = { left: false, right: false, down: false };
+
+function loadLevel(s, l) {
+  si = s; li = l; L = levelInfo(s, l);
+  setSky(s);                                    // item 4: per-stage sky + mountains
+  buildTerrain(s, L.len);
+  if (!snowField) makeSnowField();
+  score = 0; hearts = MAX_HEARTS + (STATS[SAVE.char].hearts || 0); gatesHit = 0; gatesTotal = 0;
+  p = { x: 0, y: 40, z: 0, vz: 0, d: 0, h: 0, tH: 0, s: 120, air: false, airT: 0, spin: 0, tumble: 0, inv: 0 };
+  rideT = 0; lookK = 0; lostByGob = false;
+  resetGobbler();
+  genCourse(s, l, L);
+  state = "ride"; paused = false;
+  initAudio();
+  updateHUD();
+}
+
+function updateHUD() {
+  $("hStage").textContent = STAGES[si].short; $("hLevel").textContent = `Level ${li + 1}`;
+  let hs = ""; for (let i = 0; i < MAX_HEARTS + (STATS[SAVE.char].hearts || 0); i++) hs += i < hearts ? "♥" : "<i>♥</i>";
+  $("hHearts").innerHTML = hs; $("hGates").textContent = `${gatesHit}/${gatesTotal}`; $("hScore").textContent = String(score);
+}
+// ============================================================
+//  MENU
+// ============================================================
+function openMenu(html) { $("box").innerHTML = html; $("overlay").classList.remove("hidden"); paused = true; }
+function closeMenu() { $("overlay").classList.add("hidden"); paused = false; }
+
+function titleMenu() {
+  state = "menu"; paused = true;
+  openMenu(`<p class="kicker">Alien Arcade</p><h1>Alien Slopes 3D</h1>
+    <p><b>Board</b> down alien mountains in 3D first person. Pass the <b>gates</b>, spin off <b>ramps</b>, and outrun the <b>Frost Gobbler</b>.</p>
+    <button class="big main" data-act="chars">Play ▶</button>
+    <div class="menuFooter"><button class="big" data-act="help" data-arg="title|0">How to play</button>
+    <a class="big" href="../AlienGameLauncher/AlienGameLauncher.html">← Back to Alien Arcade</a></div>`);
+}
+
+// ---- rider picker: choose which alien rides (blip, runner, goo, jelly,
+// chonk, mother). Each has its own stats; the board and mittens take its colour.
+function charsMenu() {
+  const order = ["blip", "runner", "goo", "jelly", "chonk", "mother"];
+  const P = STATS[SAVE.char];
+  openMenu(`<p class="kicker">Choose your alien</p><h2>Who's riding?</h2>
+    <p>Every alien rides a bit differently. Pick the one that suits you.</p>
+    <div class="chars">${order.map(id => `<button class="charBtn ${id === SAVE.char ? "on" : ""}" data-act="pick" data-arg="${id}">
+      <canvas width="48" height="48" style="background:${CHAR_COLORS[id]}22;border-radius:50%"></canvas>
+      ${CHAR_NAMES[id]}<small>${STATS[id].name}</small></button>`).join("")}</div>
+    <p class="powerDesc"><b>${P.name}:</b> ${P.text}</p>
+    <button class="big main" data-act="worlds">Done ▶</button>
+    <button class="big" data-act="title">Back</button>`);
+}
+
+// @@END@@
+
+// ============================================================
+//  CAMERA + RENDER
+// ============================================================
+function resize() {
+  const w = cv.clientWidth || 320, h = cv.clientHeight || 240;
+  if (!w || !h) return;
+  renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
+  if (composer) {
+    composer.setSize(w, h);
+    const d = renderer.getDrawingBufferSize(new THREE.Vector2());
+    speedBlur.material.uniforms.texelSize.value.copy(d);
+  }
+}
+// Keep the drawing buffer matched to the stage box. The canvas element also
+// carries an inline width/height style once three sets it, which stops the
+// CSS 100% rule from sizing it, so we re-apply the flex box size here.
+function fitCanvas() {
+  const box = document.getElementById("stage");
+  if (!box) return;
+  cv.style.width = "100%";
+  cv.style.height = "100%";
+  resize();
+}
+window.addEventListener("resize", fitCanvas);
+if (window.ResizeObserver) new ResizeObserver(fitCanvas).observe(document.getElementById("stage"));
+
+const camPos = new THREE.Vector3(), camTgt = new THREE.Vector3();
+const camQuat = new THREE.Quaternion(), lookM = new THREE.Matrix4();
+const upV = new THREE.Vector3(0, 1, 0);
+function render(tt) {
+  if (p) {
+    const g = groundH(p.x, p.y);
+    // The visible rider is camera-local, so it follows the first-person view
+    // without being clipped by the near plane or left behind on the snow.
+    boardGroup.rotation.z = -p.h * 0.35;
+    if (p.spin) boardGroup.rotation.y = p.spin;
+    // first person: the camera IS the rider's eyes, riding the board's frame so
+    // it leans and shakes with the run.
+    const speedK = clamp(p.s / BASE_TOP, 0, 1.4);
+    camPos.set(wx(p.x), g + EYE + p.z * U + bobT * 0.012, wz(p.y) + 0.85);
+    // Aim at a point on the snow down the hill. The aim is far enough ahead to
+    // keep the horizon in view, high enough to put the board nose and hands at
+    // the bottom of the frame (real first-person snowboard view).
+    const ahead = 30;
+    const aimY = -p.d;                       // heading into world space
+    // When the rider brakes (or is stopped), turn the view around so the
+    // Frost Gobbler chasing behind becomes visible.
+    const looking = clamp(lookK, 0, 1);
+    const dirSign = looking > 0.5 ? -1 : 1;
+    const ax = wx(p.x) + Math.sin(aimY) * ahead * dirSign;
+    const az = wz(p.y) - Math.cos(aimY) * ahead * dirSign;
+    const ag = groundHWorld(ax, -az);
+    camTgt.set(ax, ag + 1.15, az);           // +1.15 m: lifts the aim above the snow
+    lookM.lookAt(camPos, camTgt, upV);
+    camQuat.setFromRotationMatrix(lookM);
+    camera.position.copy(camPos);
+    camera.quaternion.copy(camQuat);
+    // lean the whole view into turns, plus a little head bob and impact shake
+    camera.rotateZ(camRoll * 0.11);
+    camera.rotateX(Math.sin(tt * 6.5) * 0.0035 * speedK);
+    if (camShake > 0.001) {
+      camera.position.x += (Math.random() - 0.5) * camShake * 0.06;
+      camera.position.y += (Math.random() - 0.5) * camShake * 0.06;
+      camShake *= 0.9;
+    }
+    // board leans into turns for feel
+    boardGroup.rotation.z = lerp(boardGroup.rotation.z, -p.h * 0.5, 0.2);
+    armGroup.position.y = Math.sin(tt * 9) * 0.012 * speedK;
+    // item 3: speed blur only above ~70% of top speed, max strength low. The
+    // radial mask inside the shader keeps the centre of the frame sharp.
+    speedBlur.material.uniforms.amount.value =
+      clamp((speedK - 0.70) / 0.5, 0, 1) * 0.42;
+    setWind(speedK);
+  }
+  sky.position.copy(camera.position);
+  followMountains();        // ring tracks the camera so the horizon never slides
+  updateGobblerVisuals(tt); // HUD bar, rumble, frost, creature model
+  // drift the falling snow with the wind, wrapping it around the camera
+  if (snowField) {
+    const sp = snowField.geometry.attributes.position, spd = snowField.userData.spd;
+    const cx = camera.position.x, cy = camera.position.y, cz = camera.position.z;
+    for (let i = 0; i < sp.count; i++) {
+      let x = sp.getX(i), y = sp.getY(i), z = sp.getZ(i);
+      y -= spd[i] * 0.016;                       // fall
+      x += Math.sin(tt * 0.7 + i) * 0.004;       // gentle sway
+      // wrap each flake into a box around the camera
+      if (y < -3) y += 30;
+      if (x - cx > 30) x -= 60; else if (x - cx < -30) x += 60;
+      if (z - cz > 30) z -= 60; else if (z - cz < -30) z += 60;
+      sp.setXYZ(i, x, y, z);
+    }
+    sp.needsUpdate = true;
+  }
+  if (p) {
+    const gy = groundH(p.x, p.y);
+    // keep the shadow frustum centred on the rider so shadows stay crisp
+    sun.position.set(wx(p.x) + 45, gy + 40, wz(p.y) - 30);
+    sun.target.position.set(wx(p.x), gy, wz(p.y));
+    sun.target.updateMatrixWorld();
+    fill.position.set(wx(p.x) - 30, gy + 25, wz(p.y) + 45);
+  }
+  composer.render();               // <-- the frame (RenderPass draws the scene)
+}
+
+// ============================================================
+//  LOOP
+// ============================================================
+let last = performance.now(), acc = 0;
+function frame(now) {
+  const dt = clamp((now - last) / 1000, 0, 0.1); last = now;
+  acc += dt; let n = 0;
+  while (acc >= 1 / 60 && n < 6) { step(1 / 60); acc -= 1 / 60; n++; }
+  if (n === 6) acc = 0;
+  const tt = now / 1000;
+  if (!paused && p) { bobT = Math.sin(tt * 7) * 0.5; camRoll = lerp(camRoll, -p.h * 0.6, 0.08); }
+  else { bobT *= 0.9; camRoll *= 0.9; }
+  // Look-back: when braking hard or crawling, the view turns around so the
+  // Frost Gobbler behind the rider becomes visible. Eased so it swings smoothly.
+  if (!paused && p) {
+    const slow = p.s < BASE_TOP * 0.45 || keys.down;
+    const target = slow && gob && gob.on ? 1 : 0;
+    lookK = lerp(lookK, target, Math.min(1, 4 * dt));
+    $("lookBack").classList.toggle("on", lookK > 0.5);
+  } else { lookK *= 0.9; }
+  render(tt);
+  requestAnimationFrame(frame);
+}
+
+function step(dt) {
+  if (paused || !p || state !== "ride") return;
+  const st = STATS[SAVE.char], top = BASE_TOP * (L.pace || 1) * (st.top || 1);
+  // speed: same formula as the 2D reference (A*cos(d) - drag*s - skid*260 - brake)
+  const A = top * DRAG;
+  const grav = STAGES[si].grav * (st.float || 1);
+  // Check actual ice sheets, not the whole stage (the 2D game does the same).
+  let onIce = false;
+  for (const ice of iceSheets) {
+    const dx = (p.x - ice.x) / ice.rx, dy = (p.y - ice.y) / ice.ry;
+    if (dx * dx + dy * dy < 1) { onIce = true; break; }
+  }
+  // steering target is persistent; this was the main "hard to steer" bug
+  // Keyboard steering uses a persistent target that ramps up over time,
+  // exactly like the 2D reference. This makes held keys feel responsive.
+  if (keys.left) p.tH = clamp(p.tH - 2.8 * dt, -MAX_H, MAX_H);
+  if (keys.right) p.tH = clamp(p.tH + 2.8 * dt, -MAX_H, MAX_H);
+  if (keys.down) p.tH *= 1 - 6 * dt;
+  const turn = 4.2 * (st.turn || 1);
+  p.h += clamp(p.tH - p.h, -turn * dt, turn * dt);
+  // grip: air is floaty, ice is slippery, Goo has special grip on ice
+  let grip;
+  if (p.air) grip = 1.6;
+  else if (onIce) grip = SAVE.char === "goo" ? 6 : 1.1;
+  else grip = st.grip || 12;
+  p.d += (p.h - p.d) * Math.min(1, grip * dt);
+  // grounded speed losses: skid and hard-brake
+  const skid = Math.abs(p.h - p.d);
+  const drag = onIce ? DRAG * 0.8 : DRAG;
+  const brake = Math.abs(p.h) > 1.25 && p.tumble <= 0 && p.s > 55 ? 240 : 0;
+  p.s = Math.max(0, p.s + (A * Math.cos(p.d) - drag * p.s - skid * 260 - brake) * dt);
+  p.s = clamp(p.s, 0, top * 1.06);
+  // move
+  p.x += Math.sin(p.d) * p.s * dt;
+  p.y += Math.cos(p.d) * p.s * dt;
+  if (p.x < -HALF + PR) { const sg = -1; p.x = sg * (HALF - PR); if (Math.sign(p.d) === sg) { p.d *= 0.3; p.h *= 0.5; p.tH *= 0.5; } p.s *= 1 - 2 * dt; }
+  if (p.x > HALF - PR) { const sg = 1; p.x = sg * (HALF - PR); if (Math.sign(p.d) === sg) { p.d *= 0.3; p.h *= 0.5; p.tH *= 0.5; } p.s *= 1 - 2 * dt; }
+  // vertical
+  if (p.air) {
+    p.vz -= grav * dt;
+    p.z += p.vz * dt; p.airT += dt;
+    if (p.z <= 0) { p.z = 0; p.vz = 0; p.air = false; p.spin = 0; }
+  }
+  if (p.spin) p.spin = lerp(p.spin, 0, Math.min(1, 10 * dt));
+  // gates: passing between the posts scores. Missing a gate costs points and
+  // speeds up the Gobbler, exactly like the 2D reference.
+  let prevY = p.y - Math.cos(p.d) * p.s * dt;
+  for (const g of gates) {
+    if (g.hit || g.res !== 0) continue;
+    if (prevY < g.y && p.y >= g.y) {
+      if (Math.abs(p.x - g.x) < g.gap / 2 - 4) {
+        g.hit = true; g.res = 1; gatesHit++; score += SCORE.gate;
+        g.mesh.children.forEach(c => { if (c.material && c.material.emissive) { c.material = c.material.clone(); c.material.emissive.setHex(0x228844); c.material.emissiveIntensity = 1.2; } });
+        sfx(660, 0.12, "triangle", 1.5); updateHUD();
+      } else {
+        // Missed gate: -50 points and the Gobbler gains ground.
+        g.res = -1;
+        score = Math.max(0, score - 50);
+        if (gob && gob.on) { gob.v += 4 + 6 * L.gd; gob.y += 60 + 60 * L.gd; }
+        updateHUD();
+      }
+    }
+  }
+  // obstacles: collision
+  for (const o of obstacles) {
+    if (o.hit) continue;
+    if (Math.abs(p.y - o.y) < 8 && Math.abs(p.x - o.x) < o.r + PR) {
+      if (o.smash || (st.smash && o.r <= 12)) {
+        o.hit = true; score += SCORE.smash; o.mesh.visible = false;
+        camShake = 0.6; sfx(330, 0.08, "square", 0.7); updateHUD();
+      } else if (p.inv <= 0) {
+        hearts--; score = Math.max(0, score - 100); p.inv = 1.2; p.s *= 0.5;
+        if (gob && gob.on) gob.y += 60 + 70 * L.gd;   // a crash lets the Gobbler close in
+        camShake = 1.2; boomSound(); sfx(110, 0.2, "sawtooth", 0.5); updateHUD();
+        if (hearts <= 0) { endRun(false); return; }
+      }
+    }
+  }
+  if (p.inv > 0) p.inv -= dt;
+  // ramps: launch into the air
+  for (const r of ramps) {
+    if (r.used) continue;
+    if (Math.abs(p.y - r.y) < 10 && Math.abs(p.x - r.x) < r.w / 2 + PR && !p.air) {
+      r.used = true; p.air = true; p.vz = Math.max(300, 220 + 0.4 * p.s); p.airT = 0;
+      camShake = 0.4; sfx(520, 0.15, "sine", 1.8);
+    }
+  }
+  // lava rivers (stage 2): crossing the glowing strip costs a heart unless
+  // you are airborne (jumped the ramp) or crossing the rock bridge.
+  for (const lv of lavaRivers) {
+    if (lv.hit) continue;
+    if (Math.abs(p.y - lv.y) < lv.h / 2 && !p.air && p.inv <= 0) {
+      const onBridge = lv.bridgeW > 0 && Math.abs(p.x - lv.bridgeX) < lv.bridgeW / 2;
+      if (onBridge) continue;   // safe crossing
+      lv.hit = true;
+      hearts--; score = Math.max(0, score - 100); p.inv = 1.2; p.s *= 0.6;
+      if (gob && gob.on) gob.y += 60 + 70 * L.gd;   // a crash lets the Gobbler close in
+      p.vz = 330; p.air = true;           // lava crash launches you into the air
+      camShake = 1.4; boomSound(); sfx(90, 0.25, "sawtooth", 0.4); updateHUD();
+      if (hearts <= 0) { endRun(false); return; }
+    }
+  }
+  // sleds (stage 3): slide across the slope and bump into the rider
+  for (const sl of sleds) {
+    sl.x += sl.vx * dt;
+    const limit = HALF - 18;
+    if (sl.x > limit) { sl.x = limit; sl.vx *= -1; }
+    if (sl.x < -limit) { sl.x = -limit; sl.vx *= -1; }
+    // place the sled on the snow (metres)
+    sl.mesh.position.set(wx(sl.x), groundHWorld(wx(sl.x), sl.y * U) + 0.02, wz(sl.y));
+    sl.mesh.rotation.y = sl.vx > 0 ? PI / 2 : -PI / 2;
+    if (Math.abs(p.y - sl.y) < 12 && Math.abs(p.x - sl.x) < sl.r + PR && p.inv <= 0) {
+      hearts--; score = Math.max(0, score - 100); p.inv = 1.2; p.s *= 0.5;
+      if (gob && gob.on) gob.y += 60 + 70 * L.gd;   // a crash lets the Gobbler close in
+      camShake = 1.1; boomSound(); sfx(140, 0.18, "square", 0.6); updateHUD();
+      if (hearts <= 0) { endRun(false); return; }
+    }
+  }
+  // Frost Gobbler: advance the chase and check if it caught the rider.
+  stepGobbler(dt);
+  // Catch: it must be right on top of the rider. The Gobbler lunges at
+  // p.s + 260, so while braking it slowly closes the last stretch.
+  if (gob && gob.on) {
+    const gap = p.y - gob.y;
+    if (gap < 26 && Math.abs(p.x - gob.x) < 40) { lostByGob = true; endRun(false); return; }
+    // Fail-safe: if a frame hiccup skips past it, still count the catch.
+    if (gap < -60) { lostByGob = true; endRun(false); return; }
+  }
+  // finish line
+  if (p.y >= L.len) { endRun(true); }
+  // crystals: collect for +10
+  const magnet = st.magnet || 0;
+  for (const c of crystals) {
+    if (c.hit) continue;
+    const dx = p.x - c.x, dy = p.y - c.y;
+    if (dx * dx + dy * dy < (PR + 6 + magnet) * (PR + 6 + magnet)) {
+      c.hit = true; c.mesh.visible = false; score += SCORE.crystal;
+      sfx(880, 0.06, "sine", 1.3); updateHUD();
+    }
+  }
+  // ice sheets: check if rider is on ice (for visual feedback)
+  for (const ice of iceSheets) {
+    const dx = (p.x - ice.x) / ice.rx, dy = (p.y - ice.y) / ice.ry;
+    if (dx * dx + dy * dy < 1 && ice.mesh.material.emissiveIntensity < 0.4) {
+      ice.mesh.material.emissiveIntensity = 0.4;
+    }
+  }
+  // boost pads: give a speed burst
+  for (const bp of boosts) {
+    if (bp.used) continue;
+    if (Math.abs(p.y - bp.y) < bp.h / 2 && Math.abs(p.x - bp.x) < bp.w / 2 + PR) {
+      bp.used = true; bp.mesh.visible = false;
+      p.s = Math.min(p.s + 80, BASE_TOP * 1.2);
+      camShake = 0.3; sfx(440, 0.1, "sine", 2.0); updateHUD();
+    }
+  }
+  // moguls: small hop when crossing
+  for (const mg of moguls) {
+    if (mg.used) continue;
+    if (Math.abs(p.y - mg.y) < 6 && Math.abs(p.x - mg.x) < mg.r + PR && !p.air) {
+      mg.used = true;
+      p.air = true; p.vz = 180; p.airT = 0;
+      sfx(300, 0.06, "sine", 1.4);
+    }
+  }
+  // craters: slow the rider down
+  for (const cr of craters) {
+    if (cr.hit) continue;
+    if (Math.abs(p.y - cr.y) < cr.r && Math.abs(p.x - cr.x) < cr.r + PR && !p.air) {
+      cr.hit = true; p.s *= 0.75;
+      camShake = 0.3; sfx(180, 0.1, "sine", 0.7);
+    }
+  }
+}
+
+// ============================================================
+//  INPUT
+// ============================================================
+// Pause menu, shared by the HUD button and the Esc/P keys.
+function pauseMenu() {
+  if (state !== "ride") return;
+  if (paused) { closeMenu(); return; }
+  paused = true;
+  openMenu(`<p class="kicker">Paused</p><h2>${STAGES[si].name}</h2>
+    <div class="menuList">
+      <button class="big main" data-act="resume">Resume ▶</button>
+      <button class="big" data-act="again" data-arg="${si}|${li}">Restart</button>
+      <button class="big" data-act="worlds2">All Stages</button>
+    </div>`);
+}
+
+window.addEventListener("keydown", e => {
+  if (e.key === "ArrowLeft" || e.key === "a" || e.key === "A") keys.left = true;
+  if (e.key === "ArrowRight" || e.key === "d" || e.key === "D") keys.right = true;
+  if (e.key === "ArrowDown" || e.key === "s" || e.key === "S") keys.down = true;
+  if ((e.key === " " || e.key === "Enter" || e.key === "ArrowUp" || e.key === "w" || e.key === "W") && p && p.air) p.spin += TAU;
+  // Esc and P toggle pause while riding (bug fix: only the Pause button worked).
+  if ((e.key === "Escape" || e.key === "p" || e.key === "P") && state === "ride") {
+    e.preventDefault();
+    pauseMenu();
+  }
+});
+window.addEventListener("keyup", e => {
+  if (e.key === "ArrowLeft" || e.key === "a" || e.key === "A") keys.left = false;
+  if (e.key === "ArrowRight" || e.key === "d" || e.key === "D") keys.right = false;
+  if (e.key === "ArrowDown" || e.key === "s" || e.key === "S") keys.down = false;
+});
+// touch drag steers toward the finger (absolute position, like the 2D game)
+let drag = null;
+cv.addEventListener("pointerdown", e => { drag = { x: e.clientX, y: e.clientY }; });
+cv.addEventListener("pointermove", e => {
+  if (!drag || !p || state !== "ride") return;
+  const w = cv.clientWidth || 400;
+  // Absolute finger position relative to the rider's screen position.
+  // The 2D game uses: dx = (inp.sx - (cssW/2 + (p.x - camX) * K)) / K
+  // Here we approximate with the screen center plus the rider's horizontal offset.
+  const riderScreenX = w / 2 + (p.x / HALF) * (w / 2) * 0.6;
+  const dx = (e.clientX - riderScreenX) / (w / 2);
+  p.tH = clamp(dx * MAX_H * 1.5, -MAX_H, MAX_H);
+});
+function endDrag() { drag = null; }
+cv.addEventListener("pointerup", endDrag);
+cv.addEventListener("pointercancel", endDrag);
+// tap in the air = spin
+cv.addEventListener("click", () => { if (p && p.air) p.spin += TAU; });
+
+// ---- menu actions ----
+document.addEventListener("click", e => {
+  const b = e.target.closest("[data-act]"); if (!b) return;
+  const act = b.dataset.act, arg = b.dataset.arg || "";
+  if (act === "worlds") worldsMenu();
+  else if (act === "title") titleMenu();
+  else if (act === "chars") charsMenu();
+  else if (act === "pick") {
+    SAVE.char = arg; save();
+    buildRider(arg);             // board + mittens take the rider's colour
+    charsMenu();
+  }
+  else if (act === "stage") stageMenu(+arg);
+  else if (act === "play") { const [s, l] = arg.split("|").map(Number); loadLevel(s, l); closeMenu(); }
+  else if (act === "again") { const [s, l] = arg.split("|").map(Number); loadLevel(s, l); closeMenu(); }
+  else if (act === "worlds2") worldsMenu();
+  else if (act === "help") helpMenu(arg.split("|")[0] || "title");
+  else if (act === "resume") closeMenu();
+});
+
+// ---- HUD buttons ----
+$("menuBtn").addEventListener("click", pauseMenu);
+$("helpBtn").addEventListener("click", () => helpMenu(state === "ride" ? "pause" : "title"));
+$("fsBtn").addEventListener("click", () => {
+  if (!document.fullscreenElement) document.documentElement.requestFullscreen?.();
+  else document.exitFullscreen?.();
+});
+
+function helpMenu(from) {
+  const wasPaused = paused;
+  openMenu(`<p class="kicker">How to play</p><h2>Alien Slopes 3D</h2>
+    <p><b>Arrow keys</b> or <b>drag</b> to steer. <b>Space / Enter / tap</b> while airborne to spin.</p>
+    <p>Pass through <b>gates</b> for points. Hit <b>ramps</b> to launch. Avoid <b>rocks</b> and <b>trees</b>.</p>
+    <div class="menuList"><button class="big main" data-act="${from === "pause" ? "resume" : "title"}">Back</button></div>`);
+  if (from === "pause") state = "ride";
+}
+
+function endRun(won) {
+  state = "result"; paused = true;
+  const st = STAGES[si];
+  // stars: 3 = all gates, 2 = >=70%, else 1
+  const pct = gatesTotal ? gatesHit / gatesTotal : 0;
+  const stars = pct >= 1 ? 3 : pct >= 0.7 ? 2 : 1;
+  if (won) {
+    SAVE.best[si][li] = Math.max(SAVE.best[si][li], stars);
+    SAVE.score[si][li] = Math.max(SAVE.score[si][li], score);
+    save();
+  }
+  const nextL = won && li + 1 < LEVELS ? `<button class="big main" data-act="play" data-arg="${si}|${li + 1}">Next Level ▶</button>` : "";
+  const title = won ? "Run Complete!" : lostByGob ? "Gobbled!" : "Wipeout!";
+  const msg = won ? "" : lostByGob
+    ? "<p>The <b>Frost Gobbler</b> caught you. Keep your speed up: every crash, missed gate and hard brake lets it close in.</p>"
+    : "<p>Out of hearts. Trees, rocks and lava each cost a <b>♥</b>. Stay near the gates: the path through them is always clear.</p>";
+  openMenu(`<p class="kicker">${st.name}</p><h2>${title}</h2>
+    ${won ? `<div class="bigStars">${"★".repeat(stars)}${"<i>★</i>".repeat(3 - stars)}</div>` : ""}
+    <p class="score">Score ${score} · Gates ${gatesHit}/${gatesTotal}</p>
+    ${msg}
+    <div class="menuList">${nextL}
+    <button class="big" data-act="again" data-arg="${si}|${li}">Play Again</button>
+    <button class="big" data-act="worlds2">All Stages</button></div>`);
+}
+
+function worldsMenu() {
+  openMenu(`<p class="kicker">Alien Slopes 3D</p><h2>Choose a stage</h2>
+    <div class="menuList">${STAGES.map((st, i) => `<button class="big stageCard" data-act="stage" data-arg="${i}" ${stageOpen(i) ? "" : "disabled"}>
+      <span>${i + 1} · ${st.name}<small>${stageOpen(i) ? `8 runs · <span class="stars">${stageStars(i)}/24 ★</span>` : `Finish every ${STAGES[i - 1].short} run to unlock`}</small></span></button>`).join("")}</div>
+    <button class="big" data-act="title">Back</button>`);
+}
+function stageMenu(s) {
+  const st = STAGES[s];
+  openMenu(`<p class="kicker">Stage ${s + 1} of ${STAGES.length}</p><h2>${st.name}</h2><p>${st.intro}</p>
+    <div class="levels">${Array.from({ length: LEVELS }, (_, i) => `<button class="big" data-act="play" data-arg="${s}|${i}" ${levelOpen(s, i) ? "" : "disabled"}>${levelOpen(s, i) ? i + 1 : "🔒"}<small>${"★".repeat(SAVE.best[s][i])}</small></button>`).join("")}</div>
+    <button class="big" data-act="worlds">Back</button>`);
+}
+
+// ---- boot ----
+fitCanvas();
+// seed the speed-blur texel uniform even before the first resize event
+const _dbg = renderer.getDrawingBufferSize(new THREE.Vector2());
+speedBlur.material.uniforms.texelSize.value.copy(_dbg);
+loadLevel(0, 0);      // build a scene behind the menu
+state = "menu"; paused = true;
+titleMenu();
+requestAnimationFrame(frame);
+
+</script>
+</body>
+</html>

@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="game-version" content="v1.0.0">
+<meta name="game-version" content="v1.0.1">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#0a0a20">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -80,8 +80,6 @@
   .charBtn { background: #0e0e2a; border: 2px solid #33336e; border-radius: 14px; padding: 6px 4px 8px; color: var(--ink); font: inherit; font-weight: 800; font-size: 14px; }
   .charBtn.on { border-color: var(--good); background: #10301f; }
   .charBtn canvas { width: 100%; aspect-ratio: 1; display: block; }
-  .charBtn small { display: block; font-size: 11px; color: #7ff0b0; font-weight: 800; }
-  .powerDesc { min-height: 44px; background: #0e0e2a; border: 1px solid #33336e; border-radius: 10px; padding: 8px 10px; font-size: 14px !important; }
   #howCv { width: 100%; height: 190px; display: block; border-radius: 12px; background: #0e0e2a; border: 1px solid #33336e; margin: 6px 0 4px; }
   .how { list-style: none; margin: 10px 0 8px; display: grid; gap: 6px; text-align: left; }
   .how li { font-size: 17px; font-weight: 650; line-height: 1.3; padding: 7px 12px; background: #0e0e2a; border: 1px solid #33336e; border-radius: 10px; }
@@ -158,7 +156,6 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const BW = 360, BH = 640, LEVELS = 8;
 const R = 18, COLS = 10, ROW_H = R * Math.sqrt(3), TOP = 34;  // bubble radius, bubbles per (even) row, row spacing, top of the board
 const GUN = { x: 180, y: 590 }, SHOT_SPEED = 820, DANGER_Y = 536;
-const POWER_FULL = 32;
 const SCORE = { pop: 10, drop: 20, alien: 250 };
 
 const CHARS = (() => {
@@ -260,28 +257,18 @@ const CHARS = (() => {
 // six bubble colours, one per alien in the cast (a trapped alien sits in a bubble of its own colour)
 const CAST = ["blip", "runner", "goo", "jelly", "chonk", "mother"];
 const COLORS = ["#5dff9b", "#ffe35d", "#ff8bd0", "#7ab8ff", "#ff8f5d", "#ff5d7a"];
-// your alien's special bubble, loaded when the power meter is full
-const POWERS = {
-  blip:   { name: "Laser", text: "Shoots straight up through everything, popping every bubble in its path." },
-  runner: { name: "Zap", text: "Wherever it lands, the whole row is cleared." },
-  goo:    { name: "Rainbow", text: "Matches any colour: it joins the biggest group it touches." },
-  jelly:  { name: "Colour Burst", text: "Pops every bubble on the board of the colour it hits." },
-  chonk:  { name: "Bomb", text: "A big blast that pops everything around where it lands." },
-  mother: { name: "Call Home", text: "Instantly frees the two lowest trapped aliens." },
-};
-
 // ============================================================
 //  STAGES
 // ============================================================
 const STAGES = [
-  { name: "The Oort Gate", short: "Oort", color: "#7fb8ff", sky: ["#0c1a3a", "#04060f"], twist: "ice", boss: "chonk",
-    intro: "Some bubbles are <b>frozen</b>. Pop a match next to one to thaw it." },
+  { name: "The Oort Gate", short: "Oort", color: "#7fb8ff", sky: ["#0c1a3a", "#04060f"], twist: "plain",
+    intro: "Free every trapped alien before the bubbles reach you." },
   { name: "Jupiter Storm", short: "Jupiter", color: "#ffb84d", sky: ["#2c1608", "#080302"], twist: "wind", boss: "jelly",
     intro: "<b>Storm wind</b> bends every shot. The aim guide shows which way." },
-  { name: "Mars, the Red Wall", short: "Mars", color: "#ff8f5d", sky: ["#2c0e0a", "#080303"], twist: "stone", boss: "goo",
-    intro: "<b>Rocks</b> never pop: you have to drop them by popping what holds them up." },
-  { name: "Earth, Final Stand", short: "Earth", color: "#5dff9b", sky: ["#0a2a22", "#020806"], twist: "bomb", boss: "mother",
-    intro: "<b>Goo bombs</b>: pop one and it blasts everything around it." },
+  { name: "Mars, the Red Wall", short: "Mars", color: "#ff8f5d", sky: ["#2c0e0a", "#080303"], twist: "plain",
+    intro: "Free every trapped alien before the bubbles reach you." },
+  { name: "Earth, Final Stand", short: "Earth", color: "#5dff9b", sky: ["#0a2a22", "#020806"], twist: "plain", boss: "mother",
+    intro: "Free every trapped alien before the bubbles reach you." },
 ];
 function levelInfo(s, l) {
   return { rows: Math.min(12, 7 + Math.floor(l / 2) + Math.floor(s / 2)), colors: Math.min(6, 4 + Math.floor((l + s * 3) / 5)), aliens: Math.min(8, 3 + Math.floor(l / 2) + Math.floor(s / 2)),
@@ -327,16 +314,24 @@ function genLevel(s, l) {
     if (left && rand() < 0.3) col = left.col; else if (up && rand() < 0.22) col = up.col;
     grid[r][c] = { col };
   }
-  // the specials for this world
+  // Trapped aliens sit in otherwise ordinary bubbles.
   const cells = []; for (let r = 0; r < L.rows; r++) for (let c = 0; c < rowLen(r); c++) cells.push([r, c]);
   for (let i = cells.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [cells[i], cells[j]] = [cells[j], cells[i]]; }
-  // trapped aliens sit up near the ceiling, spread apart: you have to dig your way up to them (they can't just be dropped in one go)
+  // Place aliens in the top rows while preserving their spacing. If the spacing rule
+  // prevents enough placements, fill the remaining slots instead of silently shortening the level.
   const placed = [];
-  for (const [r, c] of cells) { if (placed.length >= L.aliens) break; if (r > 2) continue; if (placed.some(([pr, pc]) => Math.abs(pr - r) + Math.abs(pc - c) < 3)) continue; placed.push([r, c]); grid[r][c].alien = CAST[grid[r][c].col]; }
-  const rest = cells.filter(([r, c]) => !grid[r][c].alien);
-  if (st.twist === "ice") for (const [r, c] of rest.slice(0, Math.floor(rest.length * (0.12 + l * 0.01)))) grid[r][c].ice = true;
-  if (st.twist === "stone") for (const [r, c] of rest.slice(0, Math.floor(rest.length * (0.07 + l * 0.008)))) { grid[r][c].stone = true; grid[r][c].col = -1; }
-  if (st.twist === "bomb") for (const [r, c] of rest.slice(0, 2 + Math.floor(l / 3))) grid[r][c].bomb = true;
+  const placeAliens = minDistance => {
+    placed.length = 0;
+    for (const [r, c] of cells) {
+      if (placed.length >= L.aliens) break;
+      if (r > 2 || placed.some(([pr, pc]) => Math.abs(pr - r) + Math.abs(pc - c) < minDistance)) continue;
+      placed.push([r, c]);
+    }
+  };
+  placeAliens(3);
+  if (placed.length < L.aliens) placeAliens(2);
+  if (placed.length < L.aliens) placeAliens(1);
+  for (const [r, c] of placed) grid[r][c].alien = CAST[grid[r][c].col];
   return L;
 }
 
@@ -344,9 +339,9 @@ function genLevel(s, l) {
 //  PLAYING
 // ============================================================
 let si = 0, li = 0, S = STAGES[0], L = null, state = "aim", endT = 0, resultShown = false, t = 0, shake = 0;
-let shot = null, current = null, next = null, aimA = -PI / 2, aiming = false, score = 0, power = 0, freed = 0, aliensTotal = 0, wind = 0;
+let shot = null, current = null, next = null, aimA = -PI / 2, aiming = false, score = 0, freed = 0, aliensTotal = 0, wind = 0;
 let fx = [], falling = [], floaters = [], pops = [], banner = null, combo = 0, ceilingClock = 0;
-function coloursLeft() { const set = new Set(); for (const row of grid) for (const b of row) if (b && b.col >= 0 && !b.ice) set.add(b.col); if (!set.size) for (const row of grid) for (const b of row) if (b && b.col >= 0) set.add(b.col); return [...set]; }
+function coloursLeft() { const set = new Set(); for (const row of grid) for (const b of row) if (b && b.col >= 0) set.add(b.col); return [...set]; }
 function newBubble() { const cs = coloursLeft(); return { col: cs.length ? cs[Math.floor(Math.random() * cs.length)] : 0 }; }
 let recoil = 0;
 const cheerDuration = .65;
@@ -355,7 +350,7 @@ function loadLevel(s, l) {
   recoil = 0;
   cheer = 0;
   si = s; li = l; S = STAGES[s]; L = genLevel(s, l);
-  aliensTotal = grid.flat().filter(b => b && b.alien).length; freed = 0; score = 0; power = 0; combo = 0;
+  aliensTotal = grid.flat().filter(b => b && b.alien).length; freed = 0; score = 0; combo = 0;
   fx = []; falling = []; floaters = []; pops = []; shot = null; current = newBubble(); next = newBubble(); newWind();
   state = "aim"; endT = 0; resultShown = false; ceilingClock = L.dropSeconds;
   banner = { text: `${S.short.toUpperCase()} · LEVEL ${l + 1}`, sub: `Free ${aliensTotal} trapped aliens`, t: 2.4 };
@@ -368,13 +363,12 @@ function fire() {
   shot = { x: GUN.x, y: GUN.y, vx: Math.cos(aimA) * SHOT_SPEED, vy: Math.sin(aimA) * SHOT_SPEED, ...current };
   current = next; next = newBubble(); state = "fly"; tone(520, 0.08, "triangle", 0.06, 1.6);
 }
-function swap() { if (state !== "aim" || !current || current.special) return; [current, next] = [next, current]; tone(700, 0.05, "sine", 0.05); }
+function swap() { if (state !== "aim" || !current) return; [current, next] = [next, current]; tone(700, 0.05, "sine", 0.05); }
 // ---------- moving the shot: same code for the real bubble and for the aim guide ----------
 function stepShot(b, dt) {
   b.vx += wind * dt; b.x += b.vx * dt; b.y += b.vy * dt;
   if (b.x < R) { b.x = R; b.vx = Math.abs(b.vx); } if (b.x > BW - R) { b.x = BW - R; b.vx = -Math.abs(b.vx); }
   if (b.y - R <= cellY(0) - R) return "top";
-  if (b.special === "laser") return null; // the laser goes straight through bubbles
   const rr = Math.round((b.y - TOP - R) / ROW_H) - ceiling;
   for (let r = Math.max(0, rr - 1); r <= Math.min(grid.length - 1, rr + 1); r++) for (let c = 0; c < rowLen(r); c++) { const q = grid[r][c];
     if (q && Math.hypot(cellX(r, c) - b.x, cellY(r) - b.y) < 2 * R - 5) return "hit"; }
@@ -392,38 +386,34 @@ function snapCell(x, y) {
 function groupOf(r, c, sameColour) { // connected bubbles: either the same colour, or (sameColour false) anything
   const start = grid[r][c], seen = new Set([r + "," + c]), out = [[r, c]], q = [[r, c]];
   while (q.length) { const [a, b] = q.pop(); for (const [na, nb] of neighbours(a, b)) { const n = cellAt(na, nb), k = na + "," + nb; if (!n || seen.has(k)) continue;
-    if (sameColour && (n.col !== start.col || n.ice || n.stone || n.col < 0)) continue; seen.add(k); out.push([na, nb]); q.push([na, nb]); } }
+    if (sameColour && n.col !== start.col) continue; seen.add(k); out.push([na, nb]); q.push([na, nb]); } }
   return out;
 }
 function land(b) {
   const cell = snapCell(b.x, b.y); shot = null;
   if (!cell) { state = "settle"; return; }
   const [r, c] = cell; grid[r][c] = { col: b.col }; tone(300, 0.06, "square", 0.04);
-  let popped = 0;
-  if (b.special === "zap") { for (let cc = 0; cc < rowLen(r); cc++) if (grid[r][cc]) { pop(r, cc); popped++; } banner = { text: "ZAP!", t: 0.8, small: true }; }
-  else if (b.special === "bomb") { for (let rr = r - 2; rr <= r + 2; rr++) for (let cc = 0; cc < rowLen(Math.max(0, rr)); cc++) { const q = cellAt(rr, cc); if (q && Math.hypot(cellX(rr, cc) - cellX(r, c), cellY(rr) - cellY(r)) < R * 4.6) { pop(rr, cc); popped++; } } shake = 0.4; boomSound(); }
-  else if (b.special === "burst") { const hitCol = neighbours(r, c).map(([a, bb]) => cellAt(a, bb)).find(q => q && q.col >= 0); const col = hitCol ? hitCol.col : b.col;
-    pop(r, c); popped++; for (let rr = 0; rr < grid.length; rr++) for (let cc = 0; cc < rowLen(rr); cc++) { const q = grid[rr][cc]; if (q && q.col === col && !q.stone) { pop(rr, cc); popped++; } } }
-  else {
-    if (b.special === "rainbow") { let bestCol = b.col, bestN = 0; // join whichever touching colour makes the biggest group
-      for (const [a, bb] of neighbours(r, c)) { const q = cellAt(a, bb); if (!q || q.col < 0 || q.ice) continue; grid[r][c].col = q.col; const n = groupOf(r, c, true).length; if (n > bestN) { bestN = n; bestCol = q.col; } }
-      grid[r][c].col = bestCol; }
-    const g = groupOf(r, c, true);
-    if (g.length >= 3) { const thaw = new Set(); for (const [a, bb] of g) for (const [na, nb] of neighbours(a, bb)) { const q = cellAt(na, nb); if (q && q.ice) thaw.add(q); }
-      for (const [a, bb] of g) { pop(a, bb); popped++; } for (const q of thaw) { q.ice = false; sparks(0, 0, "#cfeeff", 0); } if (thaw.size) tone(1400, 0.12, "sine", 0.04, 0.6); }
+  const scoreBefore = score;
+  const g = groupOf(r, c, true);
+  if (g.length >= 3) {
+    for (const [a, bb] of g) pop(a, bb);
   }
-  const dropped = dropLoose();
-  if (popped || dropped) { combo++; const pts = popped * SCORE.pop + dropped * SCORE.drop; if (pts) pops.push({ x: cellX(r, c), y: cellY(r) - 10, text: `+${pts * combo}${combo > 1 ? ` ×${combo}` : ""}`, col: "#ffd25d", t: 0 }); score += pts * (combo); }
-  else combo = 0;
+  dropLoose();
+  const gained = score - scoreBefore;
+  if (gained > 0) {
+    combo++;
+    const bonus = gained * combo;
+    score += bonus;
+    pops.push({ x: cellX(r, c), y: cellY(r) - 10, text: `+${gained + bonus}${combo > 1 ? ` ×${combo}` : ""}`, col: "#ffd25d", t: 0 });
+  } else combo = 0;
   trimRows(); state = "settle"; endCheckT = 0.35;
 }
 let endCheckT = 0;
 function pop(r, c) {
   const b = grid[r][c]; if (!b) return; grid[r][c] = null;
-  const x = cellX(r, c), y = cellY(r); sparks(x, y, b.col >= 0 ? COLORS[b.col] : "#9a8a7a", 9);
-  power = Math.min(POWER_FULL, power + 1); score += SCORE.pop;
+  const x = cellX(r, c), y = cellY(r); sparks(x, y, COLORS[b.col], 9);
+  score += SCORE.pop;
   if (b.alien) freeAlien(b, x, y);
-  if (b.bomb) { boomSound(); shake = 0.3; for (const [na, nb] of neighbours(r, c)) if (cellAt(na, nb)) pop(na, nb); for (const [na, nb] of neighbours(r, c)) for (const [ma, mb] of neighbours(na, nb)) if (cellAt(ma, mb) && Math.hypot(cellX(ma, mb) - x, cellY(ma) - y) < R * 4.2) pop(ma, mb); }
   tone(600 + Math.random() * 500, 0.05, "sine", 0.035);
 }
 function freeAlien(b, x, y) { cheer = cheerDuration; freed++; score += SCORE.alien; floaters.push({ id: b.alien, x, y, t: 0, dir: Math.random() < 0.5 ? -1 : 1 }); pops.push({ x, y: y - 20, text: "FREED!", col: "#ff8bd0", t: 0 });
@@ -434,7 +424,7 @@ function dropLoose() { // everything not connected to the ceiling falls
   while (q.length) { const [a, b] = q.pop(); for (const [na, nb] of neighbours(a, b)) { const k = na + "," + nb; if (cellAt(na, nb) && !held.has(k)) { held.add(k); q.push([na, nb]); } } }
   let n = 0;
   for (let r = 0; r < grid.length; r++) for (let c = 0; c < rowLen(r); c++) { const b = grid[r][c]; if (b && !held.has(r + "," + c)) { grid[r][c] = null; n++;
-    falling.push({ ...b, x: cellX(r, c), y: cellY(r), vx: (Math.random() - 0.5) * 80, vy: -60 - Math.random() * 80 }); power = Math.min(POWER_FULL, power + 1.5); score += SCORE.drop;
+    falling.push({ ...b, x: cellX(r, c), y: cellY(r), vx: (Math.random() - 0.5) * 80, vy: -60 - Math.random() * 80 }); score += SCORE.drop;
     if (b.alien) freeAlien(b, cellX(r, c), cellY(r)); } }
   if (n) tone(260, 0.3, "triangle", 0.05, 0.5);
   return n;
@@ -458,16 +448,16 @@ function afterShot() {
     let n = 0; for (let r = 0; r < grid.length; r++) for (let c = 0; c < rowLen(r); c++) if (grid[r][c]) { const b = grid[r][c]; grid[r][c] = null; falling.push({ ...b, x: cellX(r, c), y: cellY(r), vx: (Math.random() - 0.5) * 120, vy: -100 - Math.random() * 120 }); n++; }
     score += n * 5; [523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, 0.22, "triangle", 0.08, 0, i * 0.09)); hud(true); return; }
   if (checkDanger()) return;
-  if (power >= POWER_FULL && current && !current.special) { current = { col: current.col, special: POWER_SPECIAL[SAVE.char] }; power = 0; banner = { text: POWERS[SAVE.char].name.toUpperCase() + " READY!", sub: POWERS[SAVE.char].text, t: 2 }; tone(990, 0.3, "sine", 0.07, 1.5); }
-  if (current && current.special === "home") { usePowerHome(); current = newBubble(); }
-  if (current && !coloursLeft().includes(current.col) && !current.special) current = newBubble(); // never hand out a colour that's gone from the board
+  if (current && !coloursLeft().includes(current.col)) current = newBubble(); // never hand out a colour that's gone from the board
   if (next && !coloursLeft().includes(next.col)) next = newBubble();
   newWind(); state = "aim"; hud(true);
 }
-const POWER_SPECIAL = { blip: "laser", runner: "zap", goo: "rainbow", jelly: "burst", chonk: "bomb", mother: "home" };
-function usePowerHome() { // Mother Blob: free the two lowest trapped aliens straight away
-  const list = []; for (let r = 0; r < grid.length; r++) for (let c = 0; c < rowLen(r); c++) if (grid[r][c] && grid[r][c].alien) list.push([r, c]);
-  list.sort((a, b) => b[0] - a[0]); for (const [r, c] of list.slice(0, 2)) pop(r, c); dropLoose(); trimRows();
+function recordResult() {
+  if (state !== "won") return;
+  const stars = starsFor(ceiling);
+  SAVE.best[si][li] = Math.max(SAVE.best[si][li], stars);
+  SAVE.score[si][li] = Math.max(SAVE.score[si][li], score);
+  save();
 }
 function update(dt) {
   recoil = Math.max(0, recoil - dt * 5);
@@ -487,13 +477,9 @@ function update(dt) {
     }
   }
   if (state === "fly" && shot) {
-    for (let k = 0; k < 8 && shot; k++) { const res = stepShot(shot, dt / 8);
-      if (shot.special === "laser") { // pop everything the laser touches, then it fizzles at the top
-        for (let r = 0; r < grid.length; r++) for (let c = 0; c < rowLen(r); c++) if (grid[r][c] && Math.hypot(cellX(r, c) - shot.x, cellY(r) - shot.y) < 2 * R - 4) pop(r, c);
-        if (res === "top") { shot = null; const d = dropLoose(); score += d * SCORE.drop; trimRows(); state = "settle"; endCheckT = 0.35; } }
-      else if (res) land(shot); }
+    for (let k = 0; k < 8 && shot; k++) { const res = stepShot(shot, dt / 8); if (res) land(shot); }
   } else if (state === "settle") { endCheckT -= dt; if (endCheckT <= 0) afterShot(); }
-  else if (state === "won" || state === "lost") { endT += dt; if (endT > 1.8 && !resultShown) { resultShown = true; resultMenu(); } }
+  else if (state === "won" || state === "lost") { endT += dt; if (endT > 1.8 && !resultShown) { resultMenu(); resultShown = true; } }
   hud();
 }
 function sparks(x, y, col, n) { for (let k = 0; k < n; k++) { const a = Math.random() * TAU, v = 50 + Math.random() * 150; fx.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 40, life: 0.5, max: 0.5, col, r: 2 + Math.random() * 2 }); } }
@@ -516,7 +502,7 @@ addEventListener("keydown", e => {
 });
 // the aim guide: runs the real shot movement (including wind) until it would stick
 function guidePath() {
-  const b = { x: GUN.x, y: GUN.y, vx: Math.cos(aimA) * SHOT_SPEED, vy: Math.sin(aimA) * SHOT_SPEED, special: current && current.special === "laser" ? "laser" : null }, pts = [];
+  const b = { x: GUN.x, y: GUN.y, vx: Math.cos(aimA) * SHOT_SPEED, vy: Math.sin(aimA) * SHOT_SPEED }, pts = [];
   for (let i = 0; i < 400; i++) { const res = stepShot(b, 1 / 480); if (i % 6 === 0) pts.push([b.x, b.y]); if (res) { pts.push([b.x, b.y]); break; } }
   return pts;
 }
@@ -537,25 +523,17 @@ const SPRITE = 64, sprites = {};
 function bubbleSprite(key) { // glossy bubbles are drawn once per colour, then stamped
   if (sprites[key]) return sprites[key];
   const cvs = document.createElement("canvas"); cvs.width = cvs.height = SPRITE; const c = cvs.getContext("2d"), r = SPRITE / 2 - 1, m = SPRITE / 2;
-  const col = key === "stone" ? "#8a7a6a" : COLORS[+key];
+  const col = COLORS[+key];
   const g = c.createRadialGradient(m - r * 0.35, m - r * 0.4, r * 0.1, m, m, r); g.addColorStop(0, CHARS.shade(col, 0.6)); g.addColorStop(0.55, col); g.addColorStop(1, CHARS.shade(col, -0.45));
   c.fillStyle = g; c.beginPath(); c.arc(m, m, r, 0, TAU); c.fill();
-  if (key === "stone") { c.fillStyle = "rgba(40,30,20,0.35)"; for (const [x, y, rr] of [[-8, -4, 6], [9, 6, 5], [2, -12, 3.5], [-4, 12, 4]]) { c.beginPath(); c.arc(m + x, m + y, rr, 0, TAU); c.fill(); } }
-  else { c.fillStyle = "rgba(255,255,255,0.75)"; c.beginPath(); c.ellipse(m - r * 0.35, m - r * 0.42, r * 0.3, r * 0.17, -0.6, 0, TAU); c.fill(); c.fillStyle = "rgba(255,255,255,0.35)"; c.beginPath(); c.arc(m + r * 0.42, m + r * 0.38, r * 0.1, 0, TAU); c.fill(); }
+  c.fillStyle = "rgba(255,255,255,0.75)"; c.beginPath(); c.ellipse(m - r * 0.35, m - r * 0.42, r * 0.3, r * 0.17, -0.6, 0, TAU); c.fill(); c.fillStyle = "rgba(255,255,255,0.35)"; c.beginPath(); c.arc(m + r * 0.42, m + r * 0.38, r * 0.1, 0, TAU); c.fill();
   c.strokeStyle = "rgba(0,0,0,0.25)"; c.lineWidth = 1.5; c.beginPath(); c.arc(m, m, r, 0, TAU); c.stroke();
   return (sprites[key] = cvs);
 }
 function drawBubble(c, b, x, y, tt, r = R) {
-  c.drawImage(bubbleSprite(b.stone ? "stone" : String(b.col)), x - r, y - r, r * 2, r * 2);
+  c.drawImage(bubbleSprite(String(b.col)), x - r, y - r, r * 2, r * 2);
   if (b.alien) { c.save(); c.beginPath(); c.arc(x, y, r - 2, 0, TAU); c.clip(); c.fillStyle = "rgba(255,255,255,0.18)"; c.fillRect(x - r, y - r, r * 2, r * 2); CHARS.draw(c, b.alien, x, y + r * 0.12, r * 0.52, tt + x * 0.1, 0, Math.sin(tt * 3 + x) * 0.15); c.restore();
     c.strokeStyle = "rgba(255,255,255,0.8)"; c.lineWidth = 1.6; c.beginPath(); c.arc(x, y, r - 1, 0, TAU); c.stroke(); }
-  if (b.ice) { c.fillStyle = "rgba(220,245,255,0.55)"; c.beginPath(); c.arc(x, y, r, 0, TAU); c.fill(); c.strokeStyle = "rgba(255,255,255,0.9)"; c.lineWidth = 1.4;
-    c.beginPath(); c.moveTo(x - r * 0.5, y + r * 0.2); c.lineTo(x - r * 0.1, y - r * 0.2); c.lineTo(x + r * 0.3, y + r * 0.1); c.moveTo(x + r * 0.1, y - r * 0.6); c.lineTo(x + r * 0.45, y - r * 0.25); c.stroke(); }
-  if (b.bomb) { c.fillStyle = "#1a1a2a"; c.beginPath(); c.arc(x, y + 1, r * 0.48, 0, TAU); c.fill(); c.strokeStyle = "#ffd25d"; c.lineWidth = 2; c.beginPath(); c.moveTo(x + r * 0.25, y - r * 0.3); c.quadraticCurveTo(x + r * 0.5, y - r * 0.8, x + r * 0.2, y - r * 0.85); c.stroke();
-    c.fillStyle = Math.floor(tt * 8) % 2 ? "#fff6b0" : "#ff8f5d"; c.beginPath(); c.arc(x + r * 0.2, y - r * 0.88, 2.4, 0, TAU); c.fill(); }
-  if (b.special) { const s = b.special; c.strokeStyle = `rgba(255,255,255,${0.6 + 0.4 * Math.sin(tt * 10)})`; c.lineWidth = 3; c.beginPath(); c.arc(x, y, r + 3, 0, TAU); c.stroke();
-    c.fillStyle = "#fff"; c.font = `900 ${Math.round(r * 0.9)}px system-ui`; c.textAlign = "center"; c.textBaseline = "middle";
-    c.fillText({ laser: "↑", zap: "⚡", rainbow: "✦", burst: "✺", bomb: "✹", home: "⌂" }[s] || "★", x, y + 1); c.textBaseline = "alphabetic"; }
 }
 let bgCv = null;
 function buildBg() {
@@ -588,9 +566,7 @@ function drawLauncher(c, tt) {
   c.restore();
   if (current) drawBubble(c, current, GUN.x, GUN.y, tt);
   if (next) { c.globalAlpha = 0.9; drawBubble(c, next, NEXT_POS.x, NEXT_POS.y, tt, R * 0.75); c.globalAlpha = 1; c.fillStyle = "#a0a4d0"; c.font = "800 8px system-ui"; c.textAlign = "center"; c.fillText("TAP TO SWAP", NEXT_POS.x, NEXT_POS.y + 24); }
-  // the power meter, a ring around the launcher
-  const p = power / POWER_FULL; c.strokeStyle = "rgba(255,255,255,0.12)"; c.lineWidth = 4; c.beginPath(); c.arc(GUN.x, GUN.y, R + 7, 0, TAU); c.stroke();
-  c.strokeStyle = p >= 1 ? "#5dff9b" : "#ff8bd0"; c.beginPath(); c.arc(GUN.x, GUN.y, R + 7, -PI / 2, -PI / 2 + p * TAU); c.stroke();
+
 }
 function draw(tt) {
   const d = Math.min(3, devicePixelRatio || 1);
@@ -615,11 +591,11 @@ function draw(tt) {
   ctx.beginPath(); ctx.moveTo(0, DANGER_Y); ctx.lineTo(BW, DANGER_Y); ctx.stroke(); ctx.setLineDash([]);
   if (wind) { const dir = Math.sign(wind), n = Math.min(4, 1 + Math.floor(Math.abs(wind) / 40)); ctx.fillStyle = "rgba(255,220,170,0.7)"; ctx.font = "900 13px system-ui"; ctx.textAlign = "center"; ctx.fillText((dir > 0 ? "»" : "«").repeat(n) + " WIND", BW / 2, DANGER_Y + 20); }
   for (let r = 0; r < grid.length; r++) for (let c = 0; c < rowLen(r); c++) if (grid[r][c]) drawBubble(ctx, grid[r][c], cellX(r, c), cellY(r), tt);
-  if (state === "aim" && !paused) { const pts = guidePath(); ctx.fillStyle = current ? (current.special ? "#ffffff" : COLORS[current.col]) : "#fff";
+  if (state === "aim" && !paused) { const pts = guidePath(); ctx.fillStyle = current ? COLORS[current.col] : "#fff";
     pts.forEach(([x, y], i) => { ctx.globalAlpha = Math.max(0.2, 1 - i / pts.length * 0.8); ctx.beginPath(); ctx.arc(x, y, 2.6, 0, TAU); ctx.fill(); }); ctx.globalAlpha = 1;
-    const e = pts[pts.length - 1]; if (e && !(current && current.special === "laser")) { const cell = snapCell(e[0], e[1]); if (cell) { ctx.strokeStyle = "rgba(255,255,255,0.6)"; ctx.lineWidth = 2; ctx.setLineDash([4, 4]); ctx.beginPath(); ctx.arc(cellX(cell[0], cell[1]), cellY(cell[0]), R - 2, 0, TAU); ctx.stroke(); ctx.setLineDash([]); } } }
+    const e = pts[pts.length - 1]; if (e) { const cell = snapCell(e[0], e[1]); if (cell) { ctx.strokeStyle = "rgba(255,255,255,0.6)"; ctx.lineWidth = 2; ctx.setLineDash([4, 4]); ctx.beginPath(); ctx.arc(cellX(cell[0], cell[1]), cellY(cell[0]), R - 2, 0, TAU); ctx.stroke(); ctx.setLineDash([]); } } }
   trimRows();
-  if (shot) { drawBubble(ctx, shot, shot.x, shot.y, tt); if (shot.special === "laser") { ctx.fillStyle = "rgba(160,255,200,0.35)"; ctx.fillRect(shot.x - R, shot.y, 2 * R, BH); } }
+  if (shot) drawBubble(ctx, shot, shot.x, shot.y, tt);
   for (const b of falling) drawBubble(ctx, b, b.x, b.y, tt);
   drawLauncher(ctx, tt);
   for (const f of floaters) { const k = f.t / 2.4; ctx.globalAlpha = 1 - k; CHARS.draw(ctx, f.id, f.x + Math.sin(f.t * 5) * 10 * f.dir, f.y - f.t * 110, 10, tt * 2, 0, Math.sin(f.t * 7) * 0.3); } ctx.globalAlpha = 1; // freed aliens fly off, waving
@@ -645,15 +621,14 @@ document.addEventListener("visibilitychange", () => { if (document.hidden && !pa
 // ============================================================
 //  SOUND (iPhone-proof start-up, like Alien Bowling)
 // ============================================================
-let AC = null, keepAlive = null, noiseBuf = null;
+let AC = null, keepAlive = null;
 function silentClipURL() { const n = 800, b = new Uint8Array(44 + n), v = new DataView(b.buffer), w = (o, s) => { for (let i = 0; i < s.length; i++) b[o + i] = s.charCodeAt(i); };
   w(0, "RIFF"); v.setUint32(4, 36 + n, true); w(8, "WAVE"); w(12, "fmt "); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
   v.setUint32(24, 8000, true); v.setUint32(28, 8000, true); v.setUint16(32, 1, true); v.setUint16(34, 8, true); w(36, "data"); v.setUint32(40, n, true); b.fill(128, 44);
   return URL.createObjectURL(new Blob([b], { type: "audio/wav" })); }
 function audio() {
   const C = window.AudioContext || window.webkitAudioContext;
-  if (!AC && C) { try { AC = new C(); const s = AC.createBufferSource(); s.buffer = AC.createBuffer(1, 1, 22050); s.connect(AC.destination); s.start(0);
-    noiseBuf = AC.createBuffer(1, AC.sampleRate / 2, AC.sampleRate); const dd = noiseBuf.getChannelData(0); for (let i = 0; i < dd.length; i++) dd[i] = Math.random() * 2 - 1; } catch (e) {} }
+  if (!AC && C) { try { AC = new C(); const s = AC.createBufferSource(); s.buffer = AC.createBuffer(1, 1, 22050); s.connect(AC.destination); s.start(0); } catch (e) {} }
   if (!AC) return;
   try { if (navigator.audioSession && navigator.audioSession.type !== "playback") navigator.audioSession.type = "playback"; } catch (e) {}
   if (AC.state !== "running") AC.resume().catch(() => {});
@@ -664,14 +639,12 @@ for (const ev of ["touchend", "click"]) document.addEventListener(ev, audio, { p
 function tone(f, dur, type = "sine", vol = 0.08, slideTo = 0, delay = 0) { if (!AC || !SAVE.sound) return; const s = AC.currentTime + delay, o = AC.createOscillator(), g = AC.createGain();
   o.type = type; o.frequency.setValueAtTime(f, s); if (slideTo) o.frequency.exponentialRampToValueAtTime(f * slideTo, s + dur);
   g.gain.setValueAtTime(0.0001, s); g.gain.exponentialRampToValueAtTime(vol, s + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, s + dur); o.connect(g).connect(AC.destination); o.start(s); o.stop(s + dur + 0.05); }
-function boomSound() { if (!AC || !SAVE.sound || !noiseBuf) return; const s = AC.currentTime, src = AC.createBufferSource(), f = AC.createBiquadFilter(), g = AC.createGain();
-  src.buffer = noiseBuf; f.type = "lowpass"; f.frequency.setValueAtTime(1200, s); f.frequency.exponentialRampToValueAtTime(100, s + 0.45); g.gain.setValueAtTime(0.2, s); g.gain.exponentialRampToValueAtTime(0.0001, s + 0.5); src.connect(f).connect(g).connect(AC.destination); src.start(s); src.stop(s + 0.5); }
 
 // ============================================================
 //  MENUS
 // ============================================================
 let menuAnim = null, paused = true, menuName = "";
-function openMenu(html, anim = null, name = "") { paused = true; menuName = name; aiming = false; menuAnim = anim; $("box").innerHTML = html; $("box").scrollTop = 0; $("overlay").classList.remove("hidden");
+function openMenu(html, anim = null, name = "") { recordResult(); paused = true; menuName = name; aiming = false; menuAnim = anim; $("box").innerHTML = html; $("box").scrollTop = 0; $("overlay").classList.remove("hidden");
   for (const b of $("box").querySelectorAll("[data-act]")) b.onclick = () => { audio(); ACT[b.dataset.act](b.dataset.arg); };
   for (const c of $("box").querySelectorAll("canvas[data-stage]")) stageIcon(c, +c.dataset.stage); }
 function closeMenu() { paused = false; menuAnim = null; menuName = ""; $("overlay").classList.add("hidden"); last = performance.now(); }
@@ -679,11 +652,13 @@ const ARCADE_LINK = '<a class="big arcade-exit" href="../AlienGameLauncher/Alien
 const starStr = n => "★".repeat(n) + `<i>${"★".repeat(3 - n)}</i>`;
 const soundBtn = () => `<button class="big" data-act="sound">${SAVE.sound ? "🔊 Sound: On" : "🔇 Sound: Off"}</button>`;
 function fitCanvas(cvs) { const w = cvs.clientWidth, h = cvs.clientHeight, d = Math.min(2, devicePixelRatio || 1);
-  if (cvs.width !== Math.round(w * d)) { cvs.width = Math.round(w * d); cvs.height = Math.round(h * d); } const c = cvs.getContext("2d"); c.setTransform(d, 0, 0, d, 0, 0); return [c, w, h]; }
+  const pixelW = Math.round(w * d), pixelH = Math.round(h * d);
+  if (cvs.width !== pixelW || cvs.height !== pixelH) { cvs.width = pixelW; cvs.height = pixelH; }
+  const c = cvs.getContext("2d"); c.setTransform(d, 0, 0, d, 0, 0); return [c, w, h]; }
 function stageIcon(cvs, s) {
   const c = cvs.getContext("2d"), n = 112, st = STAGES[s]; cvs.width = cvs.height = n;
   const g = c.createLinearGradient(0, 0, 0, n); g.addColorStop(0, st.sky[0]); g.addColorStop(1, st.sky[1]); c.fillStyle = g; c.fillRect(0, 0, n, n);
-  for (let r = 0; r < 4; r++) for (let k = 0; k < 6 - (r % 2); k++) { const b = { col: (k * 2 + r * 3 + s) % 6 }; if (st.twist === "stone" && (k + r) % 5 === 0) b.stone = true; if (st.twist === "ice" && (k + r) % 4 === 1) b.ice = true; if (st.twist === "bomb" && k === 2 && r === 2) b.bomb = true; if (k === 3 && r === 1) b.alien = CAST[b.col];
+  for (let r = 0; r < 4; r++) for (let k = 0; k < 6 - (r % 2); k++) { const b = { col: (k * 2 + r * 3 + s) % 6 }; if (k === 3 && r === 1) b.alien = CAST[b.col];
     drawBubble(c, b, 10 + k * 18 + (r % 2) * 9, 12 + r * 15.6, 1, 9); }
   drawBubble(c, { col: s + 1 }, n / 2, n - 14, 1, 9);
   if (!stageOpen(s)) { c.fillStyle = "rgba(5,5,16,0.65)"; c.fillRect(0, 0, n, n); c.font = "900 38px system-ui"; c.textAlign = "center"; c.fillText("🔒", n / 2, n / 2 + 13); }
@@ -710,19 +685,17 @@ function titleAnim(tt) { // a bubble flies up, joins two of its colour, and they
   c.fillStyle = "#e2e8f6"; c.beginPath(); c.ellipse(w / 2, h - 8, 34, 9, 0, 0, TAU); c.fill(); CHARS.draw(c, SAVE.char, w / 2 + 28, h - 16, 6, tt);
 }
 function setupMenu(s, l) {
-  const st = STAGES[s], ch = CHARS.byId(SAVE.char), power = POWERS[ch.id];
+  const st = STAGES[s], ch = CHARS.byId(SAVE.char);
   openMenu(`<p class="kicker">Alien Pop · Level setup</p><h2>${st.short} · Level ${l + 1}</h2>
     <button class="big" data-act="chars" data-arg="${s}|${l}">Alien: <b>${ch.name}</b><small>Change alien ›</small></button>
-    <p class="powerDesc"><b>${power.name}</b> · ${power.text}</p>
+    <p>${ch.desc}</p>
     <button class="big main" data-act="play" data-arg="${s}|${l}">Play ▶</button>
     <button class="big" data-act="stage" data-arg="${s}">Back to levels</button>`, null, "setup");
 }
 function charMenu(s, l) {
-  const P = POWERS[SAVE.char];
   openMenu(`<p class="kicker">Choose your alien</p><h2>Who's on the launcher?</h2>
-    <p>Pop bubbles to fill the <b style="color:#ff8bd0">power ring</b>. When it's full you get your alien's <b style="color:#5dff9b">special bubble</b>.</p>
-    <div class="chars">${["blip", "jelly", "runner"].map(id => CHARS.list.find(ch => ch.id === id)).filter(Boolean).concat(CHARS.list.filter(ch => !["blip", "jelly", "runner"].includes(ch.id))).map(ch => `<button class="charBtn ${ch.id === SAVE.char ? "on" : ""}" aria-pressed="${ch.id === SAVE.char}" data-act="pick" data-arg="${s}|${l}|${ch.id}"><canvas data-char="${ch.id}"></canvas>${ch.name}<small>${POWERS[ch.id].name}</small></button>`).join("")}</div>
-    <p class="powerDesc"><b>${P.name}:</b> ${P.text}</p>
+    <p>This alien rides the launcher and cheers when you free one. The choice is cosmetic.</p>
+    <div class="chars">${CHARS.list.map(ch => `<button class="charBtn ${ch.id === SAVE.char ? "on" : ""}" aria-pressed="${ch.id === SAVE.char}" data-act="pick" data-arg="${s}|${l}|${ch.id}"><canvas data-char="${ch.id}"></canvas>${ch.name}</button>`).join("")}</div>
     <button class="big main" data-act="setup" data-arg="${s}|${l}">Done</button>`,
     tt => { for (const cvs of $("box").querySelectorAll("canvas[data-char]")) { const [c, w, h] = fitCanvas(cvs); c.clearRect(0, 0, w, h); const on = cvs.dataset.char === SAVE.char;
       CHARS.draw(c, cvs.dataset.char, w / 2, h * 0.55, w * 0.24, tt + w, on ? Math.abs(Math.sin(tt * 5)) * 6 : 0); } }, "chars");
@@ -731,18 +704,19 @@ function stageMenu(s) {
   const st = STAGES[s];
   openMenu(`<p class="kicker">Stage ${s + 1} of ${STAGES.length}</p><h2>${st.name}</h2>
     <p>${st.intro}</p>
-    <div class="facts"><span>${{ ice: "Frozen bubbles", wind: "Storm wind", stone: "Rocks", bomb: "Goo bombs" }[st.twist]}</span><span>${DIFFICULTIES[SAVE.difficulty].seconds}s between drops</span></div>
+    <div class="facts"><span>${st.twist === "wind" ? "Storm wind" : "Classic matching"}</span><span>${DIFFICULTIES[SAVE.difficulty].seconds}s between drops</span></div>
     <p class="score"><span class="stars">${stageStars(s)}/24 ★</span></p>
     <div class="levels">${Array.from({ length: LEVELS }, (_, i) => `<button class="big ${levelOpen(s, i) && !SAVE.best[s][i] ? "main" : ""}" data-act="setup" data-arg="${s}|${i}" ${levelOpen(s, i) ? "" : "disabled"}>${levelOpen(s, i) ? i + 1 : "🔒"}<small>${starStr(SAVE.best[s][i])}</small></button>`).join("")}</div>
     <button class="big" data-act="title">Back</button>${ARCADE_LINK}`, null, "stage");
 }
 function resultMenu() {
   if (state === "won") {
-    const st = starsFor(ceiling); if (st > SAVE.best[si][li]) SAVE.best[si][li] = st; const newBest = score > SAVE.score[si][li]; if (newBest) SAVE.score[si][li] = score; save();
+    const st = starsFor(ceiling), previousBest = SAVE.score[si][li], newBest = score > previousBest;
+    recordResult(); // compare before saving so the first record is shown correctly
     const next = li + 1 < LEVELS ? [si, li + 1] : si + 1 < STAGES.length && stageOpen(si + 1) ? [si + 1, 0] : null;
     openMenu(`<p class="kicker">${S.short} · Level ${li + 1}</p><h2>All ${aliensTotal} aliens free!</h2>
       <div class="bigStars">${starStr(st)}</div>
-      <p>Ceiling drops <b>${ceiling}</b> · Score <b>${score.toLocaleString()}</b>${newBest ? " · <b>New best!</b>" : ""}<br>${st === 3 ? "The ceiling never moved. Perfect!" : st === 2 ? "Don't let the ceiling drop at all for three stars." : "Clear it within two ceiling drops for two stars."}</p>
+      <p>Ceiling drops <b>${ceiling}</b> · Score <b>${score.toLocaleString()}</b>${newBest ? " · <b>New best!</b>" : ""}<br>${st === 3 ? "No ceiling drops. Perfect!" : st === 2 ? "Two drops or fewer earns two stars." : "Three or more drops earns one star."}</p>
       <p class="score">${S.short}: <span class="stars">${stageStars(si)}/24 ★</span></p>
       ${next ? `<button class="big main" data-act="play" data-arg="${next[0]}|${next[1]}">${next[0] !== si ? `Next stage: ${STAGES[next[0]].short} ▶` : `Level ${next[1] + 1} ▶`}</button>`
         : si + 1 === STAGES.length && li + 1 === LEVELS ? `<p><b>Every alien is free!</b> Go back for any missing stars.</p>` : ""}
@@ -770,8 +744,8 @@ const HOWTO = [
   { title: "Aim and fire", lines: ["<b>Drag</b> anywhere to aim, <b>let go</b> to fire", "Bounce shots off the <b>side walls</b>", "<b>Tap</b> the small bubble to <b>swap</b> it in"], demo: demoAim },
   { title: "Match 3", lines: ["Join <b>3 or more</b> of one colour to <b>pop</b> them", "Anything left <b>hanging</b> with nothing above it <b>falls</b>", "Aliens are <b class='p'>trapped</b> in some bubbles: free them all!"], demo: demoMatch },
   { title: "The ceiling", lines: ["When the timer reaches zero, the ceiling <b>drops one row</b>", "If an attached bubble crosses the <b class='r'>red line</b>, the run ends"], demo: demoCeiling },
-  { title: "Power", lines: ["Popping fills the <b class='p'>power ring</b>", "Full ring = your alien's <b class='g'>special bubble</b>", "Blip <b>Laser</b> · Runner <b>Zap</b> · Goo <b>Rainbow</b> · Jelly <b>Burst</b> · Chonk <b>Bomb</b> · Mother <b>Call Home</b>"], demo: demoPower },
-  { title: "Worlds and stars", lines: ["<b class='c'>Oort</b> frozen bubbles · <b class='y'>Jupiter</b> wind · <b>Mars</b> rocks · <b class='g'>Earth</b> goo bombs", "Win with <b>no drops</b> for <b class='y'>★★★</b>, one or two for <b class='y'>★★</b>, or more for <b class='y'>★</b>"], demo: demoStars },
+  { title: "Your cosmetic alien", lines: ["Pick an alien to ride the <b class='g'>launcher</b>", "Every freed alien cheers and flies away", "Your choice does not change the gameplay"], demo: demoAlien },
+  { title: "Worlds and stars", lines: ["<b class='c'>Oort</b> classic matching · <b class='y'>Jupiter</b> wind · <b>Mars</b> classic matching · <b class='g'>Earth</b> classic matching", "Win with <b>no drops</b> for <b class='y'>★★★</b>, one or two for <b class='y'>★★</b>, or more for <b class='y'>★</b>"], demo: demoStars },
 ];
 function helpMenu(back, page = 0) {
   const p = HOWTO[page], lastPage = page === HOWTO.length - 1, done = back === "game" ? "resume" : "title";
@@ -805,9 +779,11 @@ function demoCeiling(c, tt, w, h) {
   c.strokeStyle = "rgba(255,93,122,0.8)"; c.setLineDash([8, 6]); c.lineWidth = 2; c.beginPath(); c.moveTo(0, h - 30); c.lineTo(w, h - 30); c.stroke(); c.setLineDash([]);
   label(c, T > 2 ? "CEILING DROPS" : `DROP IN ${Math.ceil(2 - T)}s`, w / 2, Math.max(12, cy - 3), T > 2 ? "#ff5d7a" : "#fff");
 }
-function demoPower(c, tt, w, h) {
-  CHARS.list.forEach((ch, i) => { const x = w * (0.1 + i * 0.16), on = ch.id === SAVE.char; CHARS.draw(c, ch.id, x, h * 0.4 - (on ? Math.abs(Math.sin(tt * 5)) * 6 : 0), 11, tt + i); label(c, POWERS[ch.id].name, x, h * 0.72, on ? "#5dff9b" : "#a0a4d0"); });
-  const p = (tt % 3) / 3; c.strokeStyle = "rgba(255,255,255,0.15)"; c.lineWidth = 4; c.beginPath(); c.arc(w / 2, h - 18, 12, 0, TAU); c.stroke(); c.strokeStyle = p > 0.95 ? "#5dff9b" : "#ff8bd0"; c.beginPath(); c.arc(w / 2, h - 18, 12, -PI / 2, -PI / 2 + p * TAU); c.stroke();
+function demoAlien(c, tt, w, h) {
+  CHARS.list.forEach((ch, i) => { const x = w * (0.08 + i * 0.168), on = ch.id === SAVE.char;
+    CHARS.draw(c, ch.id, x, h * 0.38 - (on ? Math.abs(Math.sin(tt * 5)) * 6 : 0), 11, tt + i);
+    label(c, ch.name, x, h * 0.72, on ? "#5dff9b" : "#a0a4d0"); });
+  label(c, "cosmetic launcher companions", w / 2, h - 10, "#a0a4d0");
 }
 function demoStars(c, tt, w, h) {
   [["0 drops", "★★★"], ["1–2 drops", "★★"], ["3+ drops", "★"]].forEach(([a, b], i) => { const y = h * (0.28 + i * 0.25);
@@ -1105,7 +1081,7 @@ function arcadeIntro(cfg) {
   return { start, draw, kit };
 }
 
-// "Bubble Break": match three, a bank shot, a chain pop, then a goo bomb blasts the middle of the wall.
+// "Bubble Break": match three, take a bank shot, and pop a chain of bubbles.
 // Every trapped alien that gets freed drops to the floor and bounces happily.
 (() => {
   const TAU = Math.PI * 2;
@@ -1116,7 +1092,7 @@ function arcadeIntro(cfg) {
     { land: [2, 4], col: "P", pops: [[0, 4], [1, 4]], word: "POP!" },
     { land: [6, 4], col: "G", pops: [[7, 4], [8, 4]], bank: true, word: "BANK!" },
     { land: [5, 4], col: "B", pops: [[3, 4], [4, 4]], word: "CHAIN!" },
-    { land: [4, 4], bomb: true, word: "BOOM!" },
+    { land: [4, 4], col: "M", pops: [[3, 4], [5, 4]], word: "CHAIN!" },
   ];
   const intro = arcadeIntro({
     bg: "#0a0a20",
@@ -1124,16 +1100,15 @@ function arcadeIntro(cfg) {
     titleColors: [["#fff6c8", "#ffd25d"], ["#ffe6f4", "#ff8bd0"]],
     beats: [
       { label: "MATCH THREE", ribbon: "#d9559f" }, { label: "BANK SHOT", ribbon: "#d69a1c" },
-      { label: "CHAIN POP", ribbon: "#2a9fd6" }, { label: "GOO BOMB!", ribbon: "#2fbf6b" },
+      { label: "CHAIN POP", ribbon: "#2a9fd6" }, { label: "ALL FREE!", ribbon: "#2fbf6b" },
     ],
     barColors: ["#ff8bd0", "#ffd25d", "#4fd1ff", "#5dff9b"], runner: "jelly",
     finale: { word: "ALL FREE!", col: "#ff8bd0" },
     tips: ["Drag anywhere to aim, let go to fire.", "Join 3 or more of one colour to pop them.", "Bounce shots off the side walls.",
-      "Anything left hanging falls.", "Fill the power ring for your alien's special bubble."],
+      "Anything left hanging falls.", "Free every trapped alien to clear the level."],
     sounds: {
       shoot: () => { tone(500, 0.12, "triangle", 0.035, 1.8, 0); },
       hit: () => { [900, 1300, 1700].forEach((f, i) => tone(f, 0.08, "sine", 0.05, 0, i * 0.05)); },
-      boom: () => { if (typeof boomSound === "function") boomSound(); tone(120, 0.35, "sawtooth", 0.05, 0.35, 0); },
     },
     beep: (f, d, type, v, delay = 0, slide = 0) => tone(f, d, type, v, slide, delay),
     soundOn: () => SAVE.sound && !!AC && AC.state === "running",
@@ -1149,12 +1124,8 @@ function arcadeIntro(cfg) {
       c.fillStyle = "rgba(20,20,54,0.85)"; c.beginPath(); c.roundRect(gx0 - br * 0.3, R.y0 - br * 0.2, gx1 - gx0 + br * 0.6, R.h + br * 0.2, br * 0.6); c.fill();
       c.strokeStyle = "#4a4a96"; c.lineWidth = 2; c.stroke();
       // when does each cell pop? (Infinity = never during the intro)
-      const hitT = i => (i + HIT) * BEAT, [bx, by] = at(4, 4), popT = {};
-      SHOTS.forEach((s, i) => { if (!s.bomb) [...s.pops, s.land].forEach(([col, r]) => { popT[col + "," + r] = hitT(i); }); });
-      LAYOUT.forEach((row, r) => [...row].forEach((ch, col) => {
-        const k = col + "," + r, [x, y] = at(col, r);
-        if (ch !== "." && popT[k] === undefined && Math.hypot(x - bx, y - by) <= br * 4.3) popT[k] = hitT(3);
-      }));
+      const hitT = i => (i + HIT) * BEAT, popT = {};
+      SHOTS.forEach((s, i) => { [...s.pops, s.land].forEach(([col, r]) => { popT[col + "," + r] = hitT(i); }); });
       const bubble = (x, y, col, s = 1) => {
         const r = br * 0.94 * s, g = c.createRadialGradient(x - r * 0.35, y - r * 0.4, r * 0.1, x, y, r);
         g.addColorStop(0, "#ffffff"); g.addColorStop(0.35, col); g.addColorStop(1, K.shade(col, -0.45));
@@ -1182,11 +1153,7 @@ function arcadeIntro(cfg) {
       const shot = SHOTS[lv], [lx, ly] = at(...shot.land);
       const pts = shot.bank ? [launcher, [gx1 - br, K.lerp(launcher[1], ly, 0.5)], [lx, ly]] : [launcher, [lx, ly]];
       const aim = Math.atan2(pts[1][1] - launcher[1], pts[1][0] - launcher[0]);
-      const ball = (x, y) => {
-        if (!shot.bomb) return bubble(x, y, COL[shot.col]);
-        c.fillStyle = "#3c9a4a"; K.starPath(c, x, y, br * 1.05, 9, 0.75); c.fill(); c.lineWidth = 2; c.strokeStyle = K.INK; c.stroke();
-        K.sparkle(c, x + br * 0.6, y - br * 0.8, br * (0.3 + 0.15 * Math.sin(t * 30)), "#ffd25d");
-      };
+      const ball = (x, y) => bubble(x, y, COL[shot.col]);
       if (b >= 0.12 && b < HIT) {
         A.play("s" + lv, "shoot");
         const lens = pts.slice(1).map((p, i) => Math.hypot(p[0] - pts[i][0], p[1] - pts[i][1])), total = lens.reduce((a, v) => a + v, 0);
@@ -1200,8 +1167,8 @@ function arcadeIntro(cfg) {
       K.saucer(c, launcher[0], launcher[1], br * 1.5, t, "#ff8bd0", 0, "blip");
       if (b < 0.12) ball(launcher[0], launcher[1] - br * 1.6);
       if (b >= HIT) {
-        A.play("h" + lv, shot.bomb ? "boom" : "hit");
-        K.burst(c, lx, ly, br * (shot.bomb ? 3 : 2), (b - HIT) / 0.42, shot.word, shot.bomb ? "#5dff9b" : COL[shot.col]);
+        A.play("h" + lv, "hit");
+        K.burst(c, lx, ly, br * 2, (b - HIT) / 0.42, shot.word, COL[shot.col]);
       }
     },
   });

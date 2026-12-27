@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="game-version" content="v1.1.1">
+<meta name="game-version" content="v1.2.0">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#101229">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -150,7 +150,17 @@ body.splashBehind .overlay,body.splashBehind .arcade-menu{z-index:70;background:
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
-#panel.arcade-panel .home-actions [data-act="help"] { grid-column: 1 / -1; }
+#panel.arcade-panel .home-actions [data-act="help"],
+#panel.arcade-panel .home-actions [data-act="adult"] {
+  grid-row: 1;
+}
+#panel.arcade-panel .home-actions [data-act="help"] { grid-column: 1; }
+#panel.arcade-panel .home-actions [data-act="adult"] { grid-column: 2; }
+#panel.arcade-panel .home-actions [data-act="adult"][aria-pressed="true"] {
+  background: #51243f;
+  border-color: #ff8bd0;
+  color: #ffd6ec;
+}
 #panel.arcade-panel :is(.choices, .stage-list) button:not(.arcade-stage) { display: block; }
 #panel.arcade-panel :is(.choices, .stage-list, .worlds).arcade-stages { grid-template-columns: 1fr; }
 #panel.arcade-panel button.arcade-stage {
@@ -533,6 +543,20 @@ let soundOn=true;
 try{soundOn=localStorage.getItem(SOUND_KEY)!=="0";}catch{}
 const soundLabel=()=>soundOn?"🔊 Sound: On":"🔇 Sound: Off";
 const soundButton=()=>`<button data-act="sound" aria-pressed="${soundOn}">${soundLabel()}</button>`; // goes in the main and pause menus
+// Adult mode adds extra cheeky banter; it never changes the game physics or the saved scores.
+const ADULT_KEY="alienArcade.bowling.adult";
+let adultMode=false;
+try{adultMode=localStorage.getItem(ADULT_KEY)==="1";}catch{}
+function adultButton(){
+  return `<button data-act="adult" aria-pressed="${adultMode}" title="Make the bowling pins rude and raunchy">🔞 Adult Mode<small>${adultMode?"On · Rude alien banter":"Off · Family-friendly banter"}</small></button>`;
+}
+function toggleAdult(){
+  adultMode=!adultMode;
+  try{localStorage.setItem(ADULT_KEY,adultMode?"1":"0");}catch{}
+  bubbles=[];
+  title();
+  playSound(adultMode?620:340,.1,"triangle");
+}
 function showSound(){for(const b of document.querySelectorAll("[data-act='sound']")){b.textContent=soundLabel();b.setAttribute("aria-pressed",String(soundOn));}}
 function toggleSound(){
   soundOn=!soundOn;if(!soundOn)stopRumble(.05);try{localStorage.setItem(SOUND_KEY,soundOn?"1":"0");}catch{}
@@ -679,8 +703,48 @@ const TAUNTS={
   mother:["Mother is watching.","My babies will dodge.","Is that your best?","Deep breath, dear.","I've raised scarier things."],
 };
 const GENERIC=["Hit me, I dare you!","My grandma bowls better!","Is that a ball or a moon?","Nice shoes, Earthling!","Big windup. Tiny threat.","We had time to stretch.","Nice aim. Is it rented?","Try pointing that thing at us.","That ball looks nervous.","Keep the receipt for those shoes."];
+const ADULT_GENERIC=[
+  "This ball has more holes than my dating profile.",
+  "Are you trying to strike or sexually gratify yourself?",
+  "Come on, Earthling. Spare me. And my dignity!",
+  "I came here for a good time, not your awkward patting!",
+  "Your aim is terrible, but at least you got it in once!",
+  "You look like you only come out for the free hot dogs!",
+  "Knock us down and I’ll buy you a drink. What? Deal!",
+  "You’re going to need more than that to get my number!",
+  "I’ve seen your profile picture. Please don’t bowl.",
+  "Is this your first date? Because this is awkward.",
+  "Roll it, bowler. I’m not going to have a heart attack.",
+  "Is this the part where you finally get lucky?",
+  "You’re really going to make me wait all frame?",
+  "I bet you can’t strike without a little foreplay.",
+  "Come on, Earthling. Show me what you’ve got.",
+  "This lane could use some action.",
+  "Your aim is playing hide and seek without me.",
+  "I’ve had more action in a vending machine.",
+  "That windup had potential. The roll didn’t.",
+  "Does your ball need a lubricant or a license?",
+  "I came here to get knocked down, not knocked out.",
+  "Your technique needs some serious seasoning.",
+  "Strike while the ball is hot, hotshot.",
+  "I’m one awkward hug away from leaving.",
+  "You call that penetration? That’s a drive-by.",
+  "Roll with me, not against me.",
+  "That ball couldn’t get a second date.",
+  "Even my antenna wants a rematch.",
+];
 const SCARED=["Uh-oh!","Incoming!","Duck!","Mommy!","I take it back!","Scatter!"];
+const ADULT_SCARED=["Oh hell no!","Not the junk!","Don’t hit me there!","Not on this lane!","My underpants!","Back off, bowler!",
+  "Here it comes, baby!","Get it away from my privates!","Not in the butt!","I’m not ready for this roll!",
+  "Save it for later, hotshot!","Oh, screw the bowling ball!","Get off my lane!",
+  "Not the whole butt!","Get your hands off me!","This isn’t what I signed up for!",
+  "I came here for a bowling night!","Don’t go all the way down there!","Give me a minute, hotshot!"];
 const OUCH=["Ow!","Oof!","My antenna!","Not the face!","Bonk!","Noooo!","My dignity!","I felt that!"];
+const ADULT_OUCH=["Ah, hell!","My privates!","Not the junk!","My butt!","I just got here!","No fair!","Touchy, touchy!","My whole butt feels that!",
+  "Ouch, right in the junk!","My underwear!","That was my privates!","Not on the lane, bowler!",
+  "I felt that in my butt!","Ow, my poor junk!","You hit my underpants!",
+  "Right on the hot spot!","That was deep, hotshot!","My underwear is not a pin!",
+  "I came for foreplay, not forensics!","That one went straight to my junk!","Ow, my poor privates!"];
 const GUTTER_LINES=["Gutter ball!","The gutter says thanks.","Nice tour of the gutter.","The lane is over here!","Even the gutter flinched.","The gutter wants a rematch.","That’s the scenic route."];
 const MISS=["Missed us ALL!","Whoosh! Hahaha!","Did you even aim?","You hit the air!","Clean miss. Impressive.","Was that a warning shot?","The lane felt a breeze.","That one’s going in the blooper reel."];
 const LIGHT_HIT=["That was a breeze.","Was that a practice roll?","We call that a tickle.","Did the ball lose power?","Still plenty of us here."];
@@ -711,8 +775,91 @@ const MOVING_MISS=["You hit our old spot!", "Nice shot at where we used to be.",
 const MOVING_SURVIVOR=["The shuffle worked!", "That's why we move!", "Next time, watch our feet.", "Still standing. Fancy footwork.", "That was my emergency sidestep."];
 const MOVING_STRIKE=["You timed the shuffle?!", "Who yelled freeze?", "We moved right into that one.", "Next time we move faster.", "That was our best dodge!", "I want my old spot back."];
 const MOVING_SPARE=["Okay, you caught the stragglers.", "We should've shuffled again.", "There goes the cleanup crew.", "Fine. You found the new pocket."];
+// A separate adult banter set keeps the original, family-friendly lines untouched.
+const ADULT_REACTIONS=new Map([
+  [OUCH,ADULT_OUCH], [SCARED,ADULT_SCARED],
+  [GUTTER_LINES,[
+    "Gutter ball! And what a wasted opportunity!","The gutter got more than you did!","That ball went in the gutter. Pathetic, really.","You couldn't even hit a damn thing!","My grandma could have hit that!",
+    "You couldn't even get it up!","The gutter got lucky, not you!","That ball went in the gutter, hotshot!","My grandma could have done better in bed!","You barely got it in this time!",
+    "The gutter got more action than the lane!","That ball needed a wider release!","You swung and missed the entire night!","Even my grandma had a better follow-through!","That was less a roll and more a nap!",
+  ]],
+  [MISS,[
+    "You call that a throw?","Missed us all. How embarrassing!","That wasn't bowling. That was a cry for help!","You brought a ball to a bowling party!","Did you even finish high school?","My ex has better aim!",
+    "My ex could have hit that from bed!","You couldn't even get it up!","That was a flop!","I've seen better technique in bed!","You brought a bowling ball to a date!","My ex has better aim down there!",
+    "My ex left you on read—and she's still hot!","That ball went to the gutter with more confidence!","Did you aim with your eyes closed again?","Your swing needs more than a little lubricant!","I've seen better penetration at a drive-thru!",
+  ]],
+  [LIGHT_HIT,[
+    "That was a light flick!","Is that all the sex you've got?","You barely made a dent!","Try again, and mean it!","I'm not even impressed!",
+    "That barely got it up!","You couldn't even finish with that one!","That was a weak roll, hotshot!","Try again and mean it, baby!","Is that all you've got down there?",
+    "That one barely cracked my privacy fence!","I've had firmer handshakes!","You couldn't get it up for this one!","My grandma could knock that down in her sleep!","That was a warm-up, not a main event!",
+  ]],
+  [SOLID_HIT,[
+    "Okay, that one had some spice!","Not bad, Earthling!","You might actually get lucky!","I felt that one too!","Fine. You've got game!",
+    "Okay, that one had some kick!","Not bad, hotshot!","You might actually get lucky tonight!","I felt that one, you goof!","Fine. You've got game, baby!",
+    "Okay, now you're getting it up!","That one had some proper lubrication!","Not bad, you overgrown toddler!","I felt that all the way down there!","Fine, you can get lucky with me!",
+  ]],
+  [CLOSE_HIT,[
+    "So close I could feel the friction!","You nearly got lucky!","One more inch and I'd be begging!","Don't get cocky yet!","I'm still standing, hot stuff!",
+    "So close I could feel the heat!","You nearly got it up!","One more inch and I'd be begging you!","Don't get cocky in bed yet!","Still standing, hot stuff!",
+    "I could feel that one from here!","You got it up, but not quite there!","So close I felt it in my underwear!","Don't get too comfortable, hotshot!","One more inch and we're having a good time!",
+  ]],
+  [LONE_PIN,[
+    "Just one left? Nice try, hotshot!","You missed the hot one!","It's just you and me now, baby!","Don't think you won yet!","One pin left. Enjoy the view!",
+    "Just one left? Nice try, baby!","You missed my hot one!","It's just you and me in bed!","Don't think you got lucky yet!","One pin left. Come get it!",
+    "One pin left. Come and get it, baby!","You missed my hot one by a mile!","I'm the only one worth keeping!","Don't think you got lucky with me!","Last pin. Last chance. Get it up!",
+  ]],
+  [STRIKE_LINES,[
+    "Nooo! You ruined my night!","Okay, you got lucky!","I wanted that one!","Fine. You're the man!","Nobody tell my mother!","That was a full-body hit!",
+    "Okay, you got lucky tonight!","I wanted that one, baby!","That was a full-body hit, hotshot!","Nobody tell my mother about this!",
+    "Okay, you got it up for once!","That was a full-body experience!","I wanted that one more than you do!","Fine, you get lucky tonight!","Nobody tell my mother about that one!",
+  ]],
+  [SPARE_LINES,[
+    "Lucky shot, hotshot!","Fine. You got lucky!","You needed two tries? Pathetic!","I was distracted!","You found the last of us. Well done!",
+    "Lucky shot, baby!","Fine. You got lucky tonight!","I was distracted by foreplay!","You found the last of us, hotshot!",
+    "You needed two tries, hotshot!","I was distracted by your awkward little swing!","Fine. You get lucky with me!","That was a second chance, baby!","You found the last of us. Well done, hotshot!",
+  ]],
+  [BORED,[
+    "Roll it already, hot stuff!","Any day now, Earthling?","I could use a little action!","We're getting bored waiting for you!","Is your ball broken too?","Come on. Make it interesting!",
+    "Roll it already, baby!","Any action tonight, Earthling?","I could use a little action down here!","Is your ball broken, hotshot?","Come on. Make it interesting!",
+    "I could use some action right about now!","Is your ball broken, baby?","You're making me wait all frame!","Come on, Earthling. Get it in me!",
+  ]],
+  [MOVING_WAIT,[
+    "We're having a good time back here!","Roll before the party gets boring!","How long is this foreplay gonna take?","We're ready. Are you?","Our warm-up is almost over!",
+    "Roll before the party gets boring, hotshot!","We're ready. Are you, baby?","Our warm-up is almost over!",
+    "I could use some action right about now!","Is your ball broken, baby?","You're making me wait all frame!","Come on, Earthling. Get it in me!",
+  ]],
+  [MOVING_INCOMING,[
+    "Freeze, hot stuff!","Here it comes, baby!","Stop the shuffle!","Don't move! Or do. It's fun!","Should've kept moving, cowboy!",
+    "Stop the shuffle, cowboy!","Should've kept moving, hotshot!",
+    "Here comes the hot one!","Stop the shuffle before I get it up!","Don't move, cowboy!","I want this ball in my junk!","Not while we're having fun!",
+  ]],
+  [MOVING_MISS,[
+    "You hit our old spot!","Nice shot at where we used to be!","Too late, bowler!","We already left. Better luck next time!",
+    "You hit our old spot, hotshot!","Nice shot at where we used to be!","Too late, bowler!","We already left. Better luck next time in bed!",
+    "Nice try at where we used to be!","Too late, baby! We already left!","We already had our fun!","Better luck next time in bed!",
+  ]],
+  [MOVING_SURVIVOR,[
+    "The shuffle worked!","That's why we move!","Still standing. Fancy footwork, baby!","That was my emergency sidestep!",
+    "The shuffle worked, hotshot!","Still standing. Fancy footwork, baby!","That was my emergency sidestep!",
+    "Still standing, hot stuff!","That was my emergency sidestep, baby!","Fancy footwork, baby!","I want my old spot back!",
+  ]],
+  [MOVING_STRIKE,[
+    "You timed the shuffle?!","Who yelled freeze, hotshot?","Next time we move faster, baby!","I want my old spot back!",
+    "Next time we move faster, baby!","I want my old spot back!",
+    "You timed the shuffle, hotshot?!","Who yelled freeze, baby?","Next time we move faster, hotshot!","That was our best dodge, hotshot!",
+  ]],
+  [MOVING_SPARE,[
+    "Okay, you caught the stragglers!","We should've shuffled again!","There goes the cleanup crew!","Fine. You found the new pocket!",
+    "We should've shuffled again, baby!","There goes the cleanup crew!","Fine. You found the new pocket!",
+    "Okay, you caught the stragglers, hotshot!","Fine. You found the new pocket, hotshot!","You needed two tries, baby!",
+  ]],
+]);
 const recentLines=[];
 function nextLine(pool){
+  const isCharacterTaunt=Object.values(TAUNTS).includes(pool);
+  const isRegularTaunt=pool===null||pool===undefined||[GENERIC,SLIDE_TAUNTS,SLIDE_TURNS,SIDESTEP_TAUNTS,STAGGER_TAUNTS].includes(pool);
+  const adultPool=adultMode?(ADULT_REACTIONS.get(pool)||((isCharacterTaunt||isRegularTaunt)?ADULT_GENERIC:null)):null;
+  pool=adultPool||pool;
   const available=pool.filter(line=>!recentLines.includes(line));
   const line=pick(available.length?available:pool);
   recentLines.push(line);
@@ -871,7 +1018,7 @@ function title(){
   showMenu(`<p class="kicker">Alien Arcade · Orbit Lanes</p><h1>Alien Bowling</h1>
     <p>Ten aliens. One ball. They’re already heckling you.</p>
     <button class="primary" data-act="worlds">Play</button>
-    <div class="actions home-actions"><button data-act="faces">Meet the aliens</button>${soundButton()}<button data-act="help">How to play</button></div>${ARCADE_LINK}`);
+    <div class="actions home-actions"><button data-act="help">How to play</button>${adultButton()}<button data-act="faces">Meet the aliens</button>${soundButton()}</div>${ARCADE_LINK}`);
 }
 function facesMenu(){
   state="faces";
@@ -1361,6 +1508,9 @@ function act(name,i){
     case "help":helpBack=state==="pause"?"pause":"menu";help(clamp(i||0,0,HOWTO.length-1));break;
     case "helpBack":helpBack==="pause"?pause():title();break;
     case "sound":toggleSound();break;
+    case "adult":
+      if(state==="menu")toggleAdult();
+      break;
     case "menu":title();break;
     case "left":case "right":
       if(state==="aim")position=clamp(position+(name==="left"?-.18:.18),-.72,.72);

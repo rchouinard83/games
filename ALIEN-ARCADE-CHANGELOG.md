@@ -18,6 +18,12 @@ File: `AlienLockdown/Alien-Lockdown-gpt.html`
 
 Files: `AlienBowling/Alien-Bowling.html`, `AlienBowling/Alien-Bowling-Orbit.js`
 
+### Adult Mode dialogue (v1.2.0)
+
+- Added new Adult Mode lines for general taunts, gutter balls, misses, light and solid hits, close calls, last-pin reactions, strikes, spares, and moving-pin events.
+- Expanded scared and hit reactions so Adult Mode has more variety while keeping the original family-friendly dialogue available.
+- The main-menu **Adult Mode** toggle remains saved between visits and does not change gameplay, physics, or saved scores.
+
 ### Gameplay and physics
 
 - Replaced random ball deflections with collision impulses using inverse masses and a restitution value. Removed the extra speed bleed applied after pin impacts.
