@@ -15,8 +15,8 @@ android {
         applicationId = "com.pantherstudios.arcade"
         minSdk = 26
         targetSdk = 35
-        versionCode = 106
-        versionName = "0.2.2"
+        versionCode = 107
+        versionName = "0.2.3"
     }
 
     buildTypes {

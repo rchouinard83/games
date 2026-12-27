@@ -2,6 +2,10 @@
 
 Prepared 2026-12-12 from the current game files and working-tree diffs.
 
+## Android Arcade release
+
+Android source version `0.2.3` (`versionCode: 107`) is prepared for the next build. After committing the current game changes, run `AndroidApp/sync-games.sh`, build a clean debug APK, and publish it as `AlienArcade.apk` on the GitHub `latest` release with release notes beginning `versionCode: 107`. The source version bump alone does not publish or update the Android app.
+
 ## Alien Lockdown
 
 File: `AlienLockdown/Alien-Lockdown-gpt.html`
