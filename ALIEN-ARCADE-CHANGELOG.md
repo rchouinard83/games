@@ -4,7 +4,7 @@ Prepared 2026-12-12 from the current game files and working-tree diffs.
 
 ## Android Arcade release
 
-Android source version `0.2.3` (`versionCode: 107`) is prepared for the next build. After committing the current game changes, run `AndroidApp/sync-games.sh`, build a clean debug APK, and publish it as `AlienArcade.apk` on the GitHub `latest` release with release notes beginning `versionCode: 107`. The source version bump alone does not publish or update the Android app.
+Android source version `0.2.4` (`versionCode: 108`) includes Alien Bowling `v1.2.0` with Adult Mode. This build is published as `AlienArcade.apk` on the GitHub `latest` release with release notes beginning `versionCode: 108`, so installs running version 107 receive the update prompt. The source version bump alone does not publish or update the Android app.
 
 ## Alien Lockdown
 
