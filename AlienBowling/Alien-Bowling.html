@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="game-version" content="v1.2.0">
+<meta name="game-version" content="v1.3.0">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#101229">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -216,6 +216,13 @@ body.splashBehind .overlay,body.splashBehind .arcade-menu{z-index:70;background:
 #panel #ballDetails small { color: #aeb4dd; }
 #panel > .arcade-footer { margin-top: 8px; }
 #panel.arcade-panel .stars { color: #ffd25d; }
+#panel .scorecard-review { width:100%; border-collapse:collapse; margin:10px 0; font-size:13px; }
+#panel .scorecard-review th, #panel .scorecard-review td { padding:7px 5px; border-bottom:1px solid #33336e; text-align:right; }
+#panel .scorecard-review th:first-child, #panel .scorecard-review td:first-child { text-align:left; }
+#panel .scorecard-review thead th { color:#aeb4dd; font-size:11px; text-transform:uppercase; letter-spacing:.04em; }
+#panel .scorecard-review tbody th { color:var(--menu-accent,#e8ff83); }
+#panel .scorecard-review td:last-child, #panel .scorecard-review thead th:last-child { color:#ffd25d; font-weight:800; }
+#panel .scorecard-note { margin:4px 0 10px; color:#aeb4dd; font-size:12px; }
 
 #panel.arcade-panel .arcade-footer {
   display: flex;
@@ -527,6 +534,7 @@ try{
 const laneRecords=WORLDS.map((_,w)=>LANES.map((_,l)=>validScore(storedLanes[w]?.[l],laneMax(l))));
 let worldIndex=0, laneIndex=0, frames=[], bankBonuses=[], frame=0, pins=[], ball=null, position=0, time=0, rollTime=0;
 let state="menu", resumeState="aim", last=0, carry=0, width=0,height=0,ratio=1, hitMessage="", hitCount=0, downCount=0, streakNow=0;
+let lastResult=null;
 let audioCtx,gesture=null,hook=0;
 const HOOK_START=7, HOOK_DISTANCE=7.12, MAX_HOOK=.44;
 const hookProgress=y=>clamp((y-HOOK_START)/HOOK_DISTANCE,0,1);
@@ -1369,13 +1377,31 @@ function result(){
     }
   }
   const next=worldIndex+1, canAdvance=next<WORLDS.length&&isOpen(next);
-  showMenu(`<div class="kicker">${world().name} · ${lane().name}</div><h2>${spareLane()?`${score}/10 spares rescued`:`${score} points`}</h2>
+  lastResult={worldIndex,laneIndex,score,old,medal,bankBonus,canAdvance};
+  showResult();
+}
+function showResult(){
+  if(!lastResult)return;
+  const {worldIndex:i,laneIndex:l,score,old,medal,bankBonus,canAdvance}=lastResult;
+  state="result";
+  showMenu(`<div class="kicker">${WORLDS[i].name} · ${laneDetails(i,l).name}</div><h2>${LANES[l].kind==="spare"?`${score}/10 spares rescued`:`${score} points`}</h2>
     ${bankBonus?`<p>Includes +${bankBonus} from bank strikes.</p>`:""}
-    <p><span class="stars">${starText(medal)}</span> · ${score>old?"New lane best!":`Lane best ${old}${spareLane()?"/10":""}`}</p>
-    <p>${canAdvance?`${WORLDS[next].name} is open.`:next<WORLDS.length?`Score ${world().unlock} on the Normal Lane to unlock ${WORLDS[next].name}.`:"You reached the Earth finals."}</p>
-    <div class="actions">${canAdvance?`<button class="primary" data-act="world" data-index="${next}">Next world</button>`:""}<button ${canAdvance ? "" : 'class="primary"'} data-act="retry">Bowl again</button>
+    <p><span class="stars">${starText(medal)}</span> · ${score>old?"New lane best!":`Lane best ${old}${LANES[l].kind==="spare"?"/10":""}`}</p>
+    <p>${canAdvance?`${WORLDS[i+1].name} is open.`:i+1<WORLDS.length?`Score ${WORLDS[i].unlock} on the Normal Lane to unlock ${WORLDS[i+1].name}.`:"You reached the Earth finals."}</p>
+    <div class="actions"><button data-act="review">Review scorecard</button>${canAdvance?`<button class="primary" data-act="world" data-index="${i+1}">Next world</button>`:""}<button ${canAdvance ? "" : 'class="primary"'} data-act="retry">Bowl again</button>
     <button data-act="setup">Change lane or ball</button><button data-act="worlds">All worlds</button></div>
     <div class="arcade-footer">${ARCADE_LINK}</div>`);
+}
+function scorecardReview(){
+  if(!lastResult||!frames.length||!bankBonuses.length)return;
+  const totals=matchTotals(), spare=LANES[lastResult.laneIndex].kind==="spare";
+  state="review";
+  showMenu(`<div class="kicker">${WORLDS[lastResult.worldIndex].name} · ${laneDetails(lastResult.worldIndex,lastResult.laneIndex).name}</div>
+    <h2>Scorecard review</h2><p>Final score: <strong>${lastResult.score}${spare?"/10 spares rescued":" points"}</strong></p>
+    <table class="scorecard-review"><thead><tr><th scope="col">Frame</th><th scope="col">Rolls</th><th scope="col">Total</th></tr></thead>
+    <tbody>${frames.map((rolls,i)=>`<tr><th scope="row">${i+1}</th><td>${rolls.length?rolls.map((roll,j)=>mark(rolls,j)).join(" · "):"–"}${bankBonuses[i]?` <span class="bank-bonus">+${bankBonuses[i]} bonus</span>`:""}</td><td>${totals[i]??"–"}</td></tr>`).join("")}</tbody></table>
+    <p class="scorecard-note">${spare?"Each roll clears the full rack for one spare rescued.":"Totals update after strike and spare bonuses, including the tenth-frame bonus rolls."}</p>
+    <div class="arcade-footer"><button class="primary" data-act="results">Back to results</button><button data-act="retry">Bowl again</button></div>`);
 }
 function pause(){
   if(!["aim","roll","settle"].includes(state))return;
@@ -1509,6 +1535,8 @@ function act(name,i){
     case "bowl":if(state==="setup"&&i===pendingWorld)start(i,pendingLane);break;
     case "retry":start(worldIndex,laneIndex);break;
     case "setup":matchMenu(worldIndex,laneIndex);break;
+    case "review":if(state==="result")scorecardReview();break;
+    case "results":if(state==="review")showResult();break;
     case "help":helpBack=state==="pause"?"pause":"menu";help(clamp(i||0,0,HOWTO.length-1));break;
     case "helpBack":helpBack==="pause"?pause():title();break;
     case "sound":toggleSound();break;
@@ -1570,7 +1598,7 @@ document.addEventListener("keydown",e=>{
   if(SPLASH.mode==="boot"){if(e.code==="Escape"||e.code==="Enter"||e.code==="Space"){$("splashSkip").click();e.preventDefault();}return;} // the intro has its own keys
   poked();
   if(e.code==="Escape"){
-    if(state==="pause")act("resume");else if(state==="setup")worldsMenu();else if(state==="help")act("helpBack");else if(state==="faces")title();else pause();
+    if(state==="pause")act("resume");else if(state==="review")act("results");else if(state==="setup")worldsMenu();else if(state==="help")act("helpBack");else if(state==="faces")title();else if(state==="result")showResult();else pause();
     return;
   }
   if(state!=="aim")return;

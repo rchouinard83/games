@@ -357,6 +357,18 @@ function createOrbitBowling(canvas){
     fill.color.setHex(theme.trim);
     scene.background.copy(tone(theme.shell)).multiplyScalar(.6);
     scene.fog.color.copy(scene.background);
+    if(cosmic){
+      // Cosmic Lanes is its own lighting rig, not just a different floor texture.
+      deckMaterial.roughness=.28;
+      mirrorUniforms.mirrorMix.value=mirrorOn?.96:0;
+      mirrorUniforms.mirrorTint.value.set(0xd8ccff);
+      inlay.color.copy(tone(0x17132e));
+      key.color.setHex(0x9bdcff);fill.color.setHex(0xff83d4);
+      scene.background.set(0x070a1c);scene.fog.color.copy(scene.background);
+      for(const [i,trace] of laneAccents.entries()){
+        trace.material.color.setHex(i===0?0x72f7ff:0xff72d0);trace.material.opacity=.55;
+      }
+    }
   }
   const screenWidth=5.45, screenHeight=2.2;
   const screenGroup=new THREE.Group();
@@ -628,6 +640,14 @@ function createOrbitBowling(canvas){
   rollingBall.castShadow=true;rollingBall.layers.enable(1);rollingBall.rotation.order="YXZ";
   rollingBall.scale.setScalar(.185);scene.add(rollingBall);
   const ballShade=makeShadow();
+  // The moving light makes the polished ball feel part of the lane, including its reflection.
+  ballMat.emissive=new THREE.Color(0x487d72);ballMat.emissiveIntensity=.18;
+  const ballLight=new THREE.PointLight(0x87ffd5,.85,3.2,1.7);
+  ballLight.layers.enable(1);scene.add(ballLight);
+  const ballHalo=new THREE.Mesh(new THREE.SphereGeometry(.27,24,16),new THREE.MeshBasicMaterial({
+    color:0x87ffd5,transparent:true,opacity:.075,blending:THREE.AdditiveBlending,depthWrite:false,toneMapped:false,
+  }));
+  ballHalo.visible=false;scene.add(ballHalo);
   // A short, soft trail makes the shot direction readable against every lane surface.
   const trailGeo=new THREE.SphereGeometry(.055,8,6), trailSparks=[], trailPoints=[];
   for(let i=0;i<9;i++){
@@ -754,12 +774,32 @@ function createOrbitBowling(canvas){
     camera.fov=Math.atan(half)*360/Math.PI;camera.updateProjectionMatrix();
   }
   const cosmicGlow=new THREE.Group();scene.add(cosmicGlow);
+  const cosmicNeon=[];
+  // Emissive tubes with no expensive bloom pass: bright cores sit inside soft, additive halos.
+  const neonTube=(color,x,y,z,length,vertical=false)=>{
+    const group=new THREE.Group(),geo=vertical?new THREE.BoxGeometry(.035,length,.035):new THREE.BoxGeometry(.035,.035,length);
+    const core=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({color, toneMapped:false}));
+    const halo=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({color,transparent:true,opacity:.2,blending:THREE.AdditiveBlending,depthWrite:false,toneMapped:false}));
+    core.add(halo);halo.scale.set(5,5,1.01);group.add(core);group.position.set(x,y,z);cosmicGlow.add(group);
+    cosmicNeon.push({core,halo,color});return group;
+  };
+  for(const side of [-1,1]){
+    neonTube(0x62f5ff,side*1.18,.145,-7.5,19.7);
+    neonTube(0xff72d0,side*.91,.024,-7.5,19.7);
+    for(let i=0;i<6;i++)neonTube(i%2?0x9c7bff:0x62f5ff,side*2.05,4.08,-1.8-i*3.05,1.65,true);
+  }
+  neonTube(0xff72d0,0,.08,-17.65,2.12).rotation.y=Math.PI/2;
+  const cosmicLights=[0x72f7ff,0xff72d0,0x9c7bff].map((color,i)=>{
+    const light=new THREE.PointLight(color,0,7,1.6);light.position.set(i===1?1.8:-1.8,2.3,-3-i*5.5);cosmicGlow.add(light);return light;
+  });
   const cosmicMarks=[];
   for(let i=0;i<24;i++){
     const star=new THREE.Mesh(new THREE.OctahedronGeometry(.025),new THREE.MeshBasicMaterial({color:i%3?0x72f7ff:0xe6a4ff}));
     star.position.set((i%2?-.42:.42)+(i%4)*.12,.018,-1.2-i*.67);
     star.rotation.y=i*.7;star.scale.set(1,.12,1);cosmicGlow.add(star);cosmicMarks.push(star);
   }
+  // Layer 1 is the mirrored lane view, so the neon and its colored light reflect too.
+  cosmicGlow.traverse(part=>part.layers.enable(1));
   function draw({pins,ball,position,aim,live,reaction,shotResult,time,kind,events,world,guide,drift,gravityX,dialogue,frameNumber,scoreNow,shot,streak}){
     if(contextLost)throw new Error("WebGL context lost");
     watchSpeed();
@@ -788,15 +828,24 @@ function createOrbitBowling(canvas){
     moveSparks(dt);sparkMat.color.set(world.trim);
     const active=ball|| (aim ? {x:position,y:.52,spin:0,gutter:false} : null);
     rollingBall.visible=ballShade.visible=Boolean(active);
+    ballHalo.visible=Boolean(active);
     if(active){
       rollingBall.position.set(active.x,active.gutter?.06:.185,-active.y);
       rollingBall.rotation.set(-active.spin,ball?-Math.atan2(ball.vx,ball.vy):0,.34);
       ballShade.position.set(active.x,active.gutter?-.11:.018,-active.y);
       ballShade.scale.set(.5,1,.46);
-    }
+      ballLight.position.set(active.x,.24,-active.y);ballLight.visible=true;
+      ballHalo.position.copy(rollingBall.position);
+      ballHalo.rotation.copy(rollingBall.rotation);
+    }else ballLight.visible=false;
     applyTheme(world,kind==="cosmic");
     cosmicGlow.visible=kind==="cosmic";
     for(const [i,star] of cosmicMarks.entries())star.rotation.y=time*.7+i;
+    cosmicNeon.forEach(({core,halo,color},i)=>{
+      const pulse=.82+.18*Math.sin(time*2.4+i*.7);halo.material.opacity=.16*pulse;halo.scale.set(5+pulse,5+pulse,1.01);
+      core.material.color.setHex(color).multiplyScalar(1.15*pulse);
+    });
+    cosmicLights.forEach((light,i)=>light.intensity=kind==="cosmic"?.7+.12*Math.sin(time*2+i):0);
     if(ball&&!ball.gutter){
       if(!lastTrailPoint||Math.hypot(ball.x-lastTrailPoint.x,ball.y-lastTrailPoint.y)>.12){
         trailPoints.unshift({x:ball.x,y:ball.y});trailPoints.length=Math.min(trailPoints.length,9);lastTrailPoint=trailPoints[0];
@@ -863,7 +912,7 @@ function createOrbitBowling(canvas){
         const hidden=[];
         screenGroup.visible=false;
         if(closeUp){
-          if(rollingBall.visible)hidden.push(rollingBall,ballShade,...trailSparks);
+          if(rollingBall.visible)hidden.push(rollingBall,ballShade,ballHalo,ballLight,...trailSparks);
           // Fallen pins stay in the lane view. The TV frames the aliens still in play.
           for(const [pin,model] of pinModels)if(pin.down)hidden.push(model.group,model.shadow);
           for(const object of hidden)object.visible=false;
@@ -884,5 +933,12 @@ function createOrbitBowling(canvas){
     if(mirrorOn)drawMirror();
     renderer.render(scene,camera);
   }
-  return {resize,draw,project,setBall:color=>ballMat.color.set(color).convertSRGBToLinear().multiplyScalar(1.5)};
+  function setBall(color){
+    ballMat.color.set(color).convertSRGBToLinear().multiplyScalar(1.15);
+    ballMat.emissive.set(color).convertSRGBToLinear();
+    ballMat.emissiveIntensity=.16;
+    ballLight.color.set(color).convertSRGBToLinear();
+    ballHalo.material.color.copy(ballLight.color);
+  }
+  return {resize,draw,project,setBall};
 }
