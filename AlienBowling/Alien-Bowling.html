@@ -503,8 +503,10 @@ const LANES=[
 const NORMAL_LANE={name:"Normal Lane",hint:"Standard ten-pin bowling with a clear lane."};
 const CROSSCURRENT=LANES.push({name:"Crosscurrent",kind:"crosscurrent",
   hint:"On marked frames, moving arrows show which way the current pushes the ball."})-1;
-// Orbit Lanes (3D) is the only edition since 2026-12-06: the Normal Lane and Crosscurrent are played.
-const PLAYABLE_LANES=[0,CROSSCURRENT];
+const COSMIC_LANES=LANES.push({name:"Cosmic Lanes",kind:"cosmic",
+  hint:"A dark, glow-in-the-dark lane inspired by Cosmic Bowling."})-1;
+// Cosmic Lanes is available on every world, alongside Normal Lane and Crosscurrent.
+const PLAYABLE_LANES=[0,CROSSCURRENT,COSMIC_LANES];
 const editionAllowsLane=index=>PLAYABLE_LANES.includes(index);
 function laneDetails(w,index){
   if(index===0)return NORMAL_LANE;
@@ -1049,7 +1051,7 @@ function ballDetails(){
 function matchMenu(i, l=0){
   if(!WORLDS[i]||!isOpen(i))return;
   state="setup";pendingWorld=i;pendingLane=editionAllowsLane(l)?l:0;
-  const options=LANES.map((_,index)=>index).filter(editionAllowsLane);
+  const options=PLAYABLE_LANES;
   const w=WORLDS[i];
   showMenu(`<p class="kicker">Alien Bowling · Match setup</p><h2>${w.name}</h2>
     <div class="match-options">
@@ -1080,7 +1082,7 @@ const HOWTO=[
   {title:"Time it",lines:["The <b>aim ring</b> by the pins swings side to side","Roll when it lines up just off the <b>front alien</b>"],demo:demoTiming},
   {title:"Hook it",lines:["<b>Swipe up at an angle</b> for a late bend","Or pick <b>↶ Hook left</b> / <b>↷ Hook right</b> first (Q / E)","The <b class='y'>orange dots</b> show the bend"],demo:demoHook},
   {title:"Pick a ball",lines:["Choose a <b>lane and ball</b> on the match setup screen","Each ball has its own <b>speed, hook, power and aim</b>","<b>Black Hole</b> smashes · <b>Ice Moon</b> is easiest to aim"],demo:demoBalls},
-  {title:"Two lanes",lines:["<b>Normal Lane</b>: standard ten-pin bowling on a clear lane","<b>Crosscurrent</b>: on marked frames, moving arrows show which way the current pushes the ball","Each world has both lanes, and each lane earns its own stars"],demo:demoStrike},
+  {title:"Choose a lane",lines:["<b>Normal Lane</b>: standard ten-pin bowling on a clear lane","<b>Crosscurrent</b>: on marked frames, moving arrows show which way the current pushes the ball","<b>Cosmic Lanes</b>: a dark lane with glow-in-the-dark markings","Every world offers all three lanes, and each lane earns its own stars"],demo:demoStrike},
   {title:"Score big",lines:["<b>X Strike</b>: all ten in one roll · <b>/ Spare</b>: in two","Frame 10 gives <b>bonus rolls</b> after a strike or spare",`Stars by score (Oort: <b class='y'>★ ${WORLDS[0].stars.join(" / ")}</b>)`,`Reach the <b>Normal Lane</b> score goal to unlock the next world`],demo:demoStrike},
   {title:"The aliens",lines:["They <b>taunt</b> you and <b>panic</b> when the ball comes","They <b class='r'>laugh</b> at gutter balls and misses","Wait too long and they get <b>impatient</b>!"],demo:demoAliens},
 ];

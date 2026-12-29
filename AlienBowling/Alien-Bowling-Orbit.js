@@ -100,6 +100,26 @@ function createOrbitBowling(canvas){
       for(let y=(i*137)%180;y<1024;y+=180)c.fillRect(x,y,256/19,1);
     }
   });
+  const cosmicSkin=makeTexture(256,1024,c=>{
+    const glow=c.createLinearGradient(0,0,256,1024);
+    glow.addColorStop(0,"#070b24");glow.addColorStop(.5,"#151037");glow.addColorStop(1,"#080d28");
+    c.fillStyle=glow;c.fillRect(0,0,256,1024);
+    let seed=8675309;
+    const random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
+    for(let i=0;i<150;i++){
+      const x=random()*256,y=random()*1024,r=.5+random()*1.8;
+      c.fillStyle=i%3?"#7df9ff":"#e6a4ff";c.shadowColor=c.fillStyle;c.shadowBlur=5+r*2;
+      c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.fill();
+    }
+    c.shadowBlur=0;c.strokeStyle="#8d7dff55";c.lineWidth=1;
+    for(let i=0;i<12;i++){
+      const x=random()*256,y=random()*1024;
+      c.beginPath();c.moveTo(x,y);c.lineTo(x+12+random()*35,y+8+random()*28);c.lineTo(x+28+random()*45,y+4+random()*45);c.stroke();
+    }
+    for(let i=1;i<19;i++){
+      c.fillStyle=i%2?"#7df9ff55":"#c77dff55";c.fillRect(i*256/19,0,1,1024);
+    }
+  });
   const themes={
     "Oort Gate":{shell:0x25485e,trim:0x9ae8fa,ceiling:0x3b6079,key:0xc8edff,grain:"#6ba8c1",style:"ice"},
     Jupiter:{shell:0x48313e,trim:0xffc986,ceiling:0x66444b,key:0xffd4a0,grain:"#70472f",style:"storm"},
@@ -317,12 +337,14 @@ function createOrbitBowling(canvas){
     }
   }
   let activeTheme=null,mirrorOn=true;
-  function applyTheme(world){
-    if(activeTheme===world.name)return;
-    activeTheme=world.name;
+  let cosmicLane=false;
+  function applyTheme(world,cosmic=false){
+    const themeKey=cosmic?"Cosmic Lanes":world.name;
+    if(activeTheme===themeKey)return;
+    activeTheme=themeKey;cosmicLane=cosmic;
     const theme=themes[activeTheme]||themes.Earth;
     for(const room of interior.children)room.visible=room.name===activeTheme;
-    deckMaterial.map=laneSkins[activeTheme]||wood;
+    deckMaterial.map=cosmic?cosmicSkin:(laneSkins[activeTheme]||wood);
     deckMaterial.roughness=theme.style==="ice"?.42:theme.style==="stone"?.66:.48;
     mirrorUniforms.mirrorMix.value=mirrorOn?(theme.style==="stone"?.62:theme.style==="ice"?1:.88):0;
     mirrorUniforms.mirrorTint.value.set(theme.style==="wood"?0xffe9cf:theme.style==="stone"?0xffd9c6:0xffffff);
@@ -731,6 +753,13 @@ function createOrbitBowling(canvas){
     const half=Math.tan(21*Math.PI/180)*Math.max(1,.72/camera.aspect); // 42 degrees tall, more on narrow screens
     camera.fov=Math.atan(half)*360/Math.PI;camera.updateProjectionMatrix();
   }
+  const cosmicGlow=new THREE.Group();scene.add(cosmicGlow);
+  const cosmicMarks=[];
+  for(let i=0;i<24;i++){
+    const star=new THREE.Mesh(new THREE.OctahedronGeometry(.025),new THREE.MeshBasicMaterial({color:i%3?0x72f7ff:0xe6a4ff}));
+    star.position.set((i%2?-.42:.42)+(i%4)*.12,.018,-1.2-i*.67);
+    star.rotation.y=i*.7;star.scale.set(1,.12,1);cosmicGlow.add(star);cosmicMarks.push(star);
+  }
   function draw({pins,ball,position,aim,live,reaction,shotResult,time,kind,events,world,guide,drift,gravityX,dialogue,frameNumber,scoreNow,shot,streak}){
     if(contextLost)throw new Error("WebGL context lost");
     watchSpeed();
@@ -765,7 +794,9 @@ function createOrbitBowling(canvas){
       ballShade.position.set(active.x,active.gutter?-.11:.018,-active.y);
       ballShade.scale.set(.5,1,.46);
     }
-    applyTheme(world);
+    applyTheme(world,kind==="cosmic");
+    cosmicGlow.visible=kind==="cosmic";
+    for(const [i,star] of cosmicMarks.entries())star.rotation.y=time*.7+i;
     if(ball&&!ball.gutter){
       if(!lastTrailPoint||Math.hypot(ball.x-lastTrailPoint.x,ball.y-lastTrailPoint.y)>.12){
         trailPoints.unshift({x:ball.x,y:ball.y});trailPoints.length=Math.min(trailPoints.length,9);lastTrailPoint=trailPoints[0];
@@ -780,7 +811,7 @@ function createOrbitBowling(canvas){
     updatePinMonitors(pins,frameNumber,scoreNow,shot,world);
     const rails=kind==="rails";
     for(let i=0;i<rimLights.length;i++){
-      rimLights[i].material.color.set(world.trim).convertSRGBToLinear();
+      rimLights[i].material.color.set(kind==="cosmic"?0x72f7ff:world.trim).convertSRGBToLinear();
       rimLights[i].position.x=(i===0?-1:1)*(rails?1.13:1.45);
       rimLights[i].scale.y=rails?.26:.016;
       rimLights[i].position.y=rails?.13:.071;
