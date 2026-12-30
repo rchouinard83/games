@@ -356,17 +356,22 @@ function createOrbitBowling(canvas){
     // Cosmic Lanes and Glow Bowl reuse the world geometry with their own lighting rigs.
     const theme=glow||cosmic?themes.Earth:(themes[activeTheme]||themes.Earth);
     for(const room of interior.children)room.visible=!cosmic&&!glow&&room.name===activeTheme;
+    glowRoom.visible=glow;
+    for(const halo of glowLampHalos)halo.visible=glow;
     deckMaterial.map=glow?glowSkin:cosmic?cosmicSkin:(laneSkins[activeTheme]||wood);
     deckMaterial.roughness=theme.style==="ice"?.42:theme.style==="stone"?.66:.48;
+    deckMaterial.envMapIntensity=.35;ballMat.envMapIntensity=1.15;
     mirrorUniforms.mirrorMix.value=mirrorOn?(theme.style==="stone"?.62:theme.style==="ice"?1:.88):0;
     mirrorUniforms.mirrorTint.value.set(theme.style==="wood"?0xffe9cf:theme.style==="stone"?0xffd9c6:0xffffff);
     const onIce=theme.style==="ice";
-    inlay.color.copy(tone(onIce?0x17364d:0x33180f));
+    inlay.color.copy(tone(onIce?0x17364d:0x33180f));inlay.emissive.setHex(0x000000);inlay.emissiveIntensity=0;
     for(const mark of alignmentMarks)mark.scale.setScalar(onIce?1.24:1);
+    deckMaterial.emissive.setHex(0x000000);deckMaterial.emissiveIntensity=0;deckMaterial.emissiveMap=null;
     deckMaterial.needsUpdate=true;
     for(const trace of laneAccents){trace.material.color.setHex(theme.trim);trace.material.opacity=theme.style==="ice"?.32:.2;}
     key.color.setHex(theme.key);key.intensity=1.35;
-    fill.color.setHex(theme.trim);
+    fill.color.setHex(theme.trim);fill.intensity=.5;
+    for(const light of sideLights)light.intensity=.27;
     ambient.intensity=.62;ambient.color.setHex(0xc5dbed);
     deckSpot.color.setHex(0xfff0d8);deckSpot.intensity=1.7;glowLight.intensity=0;
     gutterMaterial.color.setHex(0x3b4659);gutterMaterial.emissive.setHex(0x000000);gutterMaterial.emissiveIntensity=0;
@@ -387,15 +392,26 @@ function createOrbitBowling(canvas){
       deckMaterial.roughness=.3;
       mirrorUniforms.mirrorMix.value=mirrorOn?.62:0;
       mirrorUniforms.mirrorTint.value.set(0x2f9dff);
-      inlay.color.copy(tone(0x0a2a55));
-      ambient.intensity=.22;ambient.color.setHex(0x3a5f9e);
-      key.intensity=.45;key.color.setHex(0x2f9dff);
-      deckSpot.color.setHex(0x2f9dff);deckSpot.intensity=2.6;glowLight.intensity=2.4;
-      fill.color.setHex(0x2f9dff);
-      gutterMaterial.color.setHex(0x0a2a55);gutterMaterial.emissive.setHex(0x1b6dff);gutterMaterial.emissiveIntensity=.8;
-      for(const light of rimLights)light.material.color.setHex(0x2f9dff);
-      for(const trace of laneAccents){trace.material.color.setHex(0x2f9dff);trace.material.opacity=.85;}
-      scene.background.set(0x040b1a);scene.fog.color.set(0x040b1a);
+      inlay.color.copy(tone(0x0a2a55));inlay.emissive.setHex(0x174bba);inlay.emissiveIntensity=.45;
+      // The ceiling lamp grid supplies the visible UV light; the rest of the room stays dark.
+      ambient.intensity=.07;ambient.color.setHex(0x183a80);
+      key.intensity=.08;key.color.setHex(0x5277ff);
+      deckSpot.color.setHex(0x668cff);deckSpot.intensity=1.05;glowLight.intensity=.8;
+      fill.color.setHex(0x7a62ff);fill.intensity=.16;
+      for(const light of sideLights)light.intensity=.08;
+      deckMaterial.envMapIntensity=.12;ballMat.envMapIntensity=.32;
+      deckMaterial.emissive.setHex(0x06152f);deckMaterial.emissiveIntensity=.18;
+      for(const light of glowFixtures)light.intensity=2.1;
+      for(const tube of glowTubes){tube.visible=true;tube.material.color.setHex(tube.userData.neon);}
+      for(const strip of glowWallNeon){
+        strip.visible=true;
+        strip.material.color.setHex(strip.userData.neon);
+      }
+      for(const halo of glowLampHalos)halo.visible=true;
+      gutterMaterial.color.setHex(0x01040d);gutterMaterial.emissive.setHex(0x102f80);gutterMaterial.emissiveIntensity=.38;
+      for(const light of rimLights)light.material.color.setHex(0x72eaff);
+      for(const trace of laneAccents){trace.material.color.setHex(0xb56cff);trace.material.opacity=.9;}
+      scene.background.set(0x01030a);scene.fog.color.set(0x01030a);
     }
   }
   const screenWidth=5.45, screenHeight=2.2;
@@ -587,8 +603,10 @@ function createOrbitBowling(canvas){
     shape.rotateX(-Math.PI/2);
     return floorMark(shape,0xe6acff,0,-8);
   });
+  const sideLights=[];
   for(const side of [-1,1]){
     const light=new THREE.PointLight(side===1?0x8fe3ce:0xffbd8d,.27,11);
+    sideLights.push(light);
     light.position.set(side*2.25,2,-14.5);scene.add(light);
     box(scene,0x2e3b44,side*2.26,.13,1.2,.72,.66,2.4);
     box(scene,0x896547,side*2.26,.47,1.2,.75,.1,2.44);
@@ -610,6 +628,7 @@ function createOrbitBowling(canvas){
 
   const pinModels=new Map();
   const shellMaterials=new Map();
+  const pinBlacklightColor=tone(0xc4d7ff),pinBlacklightEmissive=tone(0x6fa8ff);
   const pinspec={
     blip:[0x68d792,1,.91,1],runner:[0xe6be50,2,.65,.91],goo:[0xba88df,2,.90,1.08],
     jelly:[0x75bddf,2,.85,1.04],chonk:[0xef9156,3,1.16,1.07],mother:[0xe77a9b,7,1.13,1.23],
@@ -622,9 +641,12 @@ function createOrbitBowling(canvas){
     const belly=oval(body,color,0,.235*high,0,.157*width,.227*high,.145*width);
     if(!shellMaterials.has(id))shellMaterials.set(id,new THREE.MeshPhysicalMaterial({color:tone(color),roughness:.42,clearcoat:.75,clearcoatRoughness:.16,envMapIntensity:.85,emissive:tone(color),emissiveIntensity:.10}));
     belly.material=shellMaterials.get(id);
+    const aura=new THREE.Sprite(new THREE.SpriteMaterial({map:ballGlowMap,color,transparent:true,opacity:.16,blending:THREE.AdditiveBlending,depthWrite:false,toneMapped:false}));
+    aura.position.set(0,.25,0);aura.scale.set(.48,.62,1);aura.visible=false;group.add(aura);
     const eye=(x,y,z,size)=>{
-      oval(body,0xfff5de,x,y,z,size,size,size*.64);
-      oval(body,0x202339,x+.005,y,z+size*.49,size*.57,size*.58,size*.31);
+      // Unlit facial details stay readable as the ceiling lights fade during the close-up.
+      oval(body,0xfff5de,x,y,z,size,size,size*.64,true);
+      oval(body,0x405b88,x+.005,y,z+size*.49,size*.57,size*.58,size*.31,true);
       oval(body,0xf2fffa,x-.013,y+.015,z+size*.72,size*.2,size*.22,size*.1,true);
     };
     if(id==="runner"||id==="blip"){
@@ -648,7 +670,7 @@ function createOrbitBowling(canvas){
         eye(x,.284*high+(eyes>3?Math.cos(i*2)*.041:0),.136*width-Math.abs(x)*.26,eyes===1?.071:.037);
       }
     }
-    oval(body,0x402e40,0,.192*high,.139*width,.041,.019,.018);
+    oval(body,0x80516f,0,.192*high,.139*width,.041,.019,.018,true);
     // A tiny lower lip and cheek freckles give the cast readable expressions at rack distance.
     oval(body,id==="mother"?0x982f53:0xf3a2ad,0,.174*high,.155*width,.016,.007,.006,true);
     if(id==="goo"||id==="jelly"||id==="chonk")for(const side of [-1,1]){
@@ -660,7 +682,7 @@ function createOrbitBowling(canvas){
       for(const side of [-1,1]) oval(body,color,side*.086*width,.034,.036,.067*width,.035,.078);
     }
     group.traverse(part=>{part.layers.enable(1);if(part.isMesh&&!part.material.isMeshBasicMaterial)part.castShadow=true;});
-    return {group,body,shadow:makeShadow(),fell:null};
+    return {group,body,shadow:makeShadow(),aura,fell:null};
   }
 
   const ballMat=new THREE.MeshPhysicalMaterial({color:0x487d72,roughness:.36,metalness:.12,clearcoat:1,clearcoatRoughness:.05,envMapIntensity:1.15});
@@ -672,9 +694,16 @@ function createOrbitBowling(canvas){
   ballMat.emissive=new THREE.Color(0x487d72);ballMat.emissiveIntensity=.18;
   const ballLight=new THREE.PointLight(0x87ffd5,.85,3.2,1.7);
   ballLight.layers.enable(1);scene.add(ballLight);
-  const ballHalo=new THREE.Mesh(new THREE.SphereGeometry(.27,24,16),new THREE.MeshBasicMaterial({
-    color:0x87ffd5,transparent:true,opacity:.075,blending:THREE.AdditiveBlending,depthWrite:false,toneMapped:false,
+  // A radial sprite fades to nothing at its edges, unlike a solid halo sphere which reads as an orb.
+  const ballGlowMap=makeTexture(128,128,c=>{
+    const glow=c.createRadialGradient(64,64,0,64,64,64);
+    glow.addColorStop(0,"#ffffff");glow.addColorStop(.28,"#ffffffb0");glow.addColorStop(.62,"#ffffff30");glow.addColorStop(1,"#ffffff00");
+    c.fillStyle=glow;c.fillRect(0,0,128,128);
+  });
+  const ballHalo=new THREE.Sprite(new THREE.SpriteMaterial({
+    map:ballGlowMap,color:0x87ffd5,transparent:true,opacity:.075,blending:THREE.AdditiveBlending,depthWrite:false,toneMapped:false,
   }));
+  ballHalo.scale.set(.78,.78,1);
   ballHalo.visible=false;scene.add(ballHalo);
   // A short, soft trail makes the shot direction readable against every lane surface.
   const trailGeo=new THREE.SphereGeometry(.055,8,6), trailSparks=[], trailPoints=[];
@@ -774,12 +803,16 @@ function createOrbitBowling(canvas){
     model.group.position.set(pin.x,hop+again+.13*Math.min(1,k*1.4),-pin.y);
     return hop+again;
   }
+  let pinCameraClose=0;
   function moveCamera(ball,live,time){
     const dt=viewTime===null||time<viewTime?0:Math.min(.1,time-viewTime);viewTime=time;
     let k=0;
     if(live&&!calmMotion.matches){k=ball?Math.min(1,Math.max(0,(ball.y-1.6)/11.2)):1;k=k*k*(3-2*k);}
     const follow=1-Math.exp(-dt*(live?7:4.2));
     for(const axis in AIM_VIEW)view[axis]+=(AIM_VIEW[axis]+(PIN_VIEW[axis]-AIM_VIEW[axis])*k-view[axis])*follow;
+    // Fade most of the blue-blacklight treatment as the camera reaches the rack.
+    const cameraClose=Math.max(0,Math.min(1,(camera.position.z-3.65)/(-7.9-3.65)));
+    pinCameraClose+=(cameraClose-pinCameraClose)*(1-Math.exp(-dt*5));
     shake*=Math.exp(-dt*6);
     const jolt=calmMotion.matches?0:shake*.022;
     camera.position.set(Math.sin(time*71)*jolt,view.y+Math.sin(time*93)*jolt,view.z);
@@ -801,6 +834,79 @@ function createOrbitBowling(canvas){
     const half=Math.tan(21*Math.PI/180)*Math.max(1,.72/camera.aspect); // 42 degrees tall, more on narrow screens
     camera.fov=Math.atan(half)*360/Math.PI;camera.updateProjectionMatrix();
   }
+  // Glow Bowl keeps the full, open five-lane alley. The only walls are at the far outer edges,
+  // so the neighboring lanes remain visible just like a real bowling alley.
+  const glowRoom=new THREE.Group();scene.add(glowRoom);
+  const glowFixtures=[],glowTubes=[],glowWallNeon=[];
+  const glowNeonMaterial=(color,opacity=1)=>{
+    const mat=new THREE.MeshBasicMaterial({color,transparent:opacity<1,opacity,blending:opacity<1?THREE.AdditiveBlending:THREE.NormalBlending,depthWrite:opacity===1,toneMapped:false});
+    return mat;
+  };
+  const glowTube=(parent,color,x,y,z,w,h,d,neon=color)=>{
+    const tube=new THREE.Mesh(unit,glowNeonMaterial(color));tube.position.set(x,y,z);tube.scale.set(w,h,d);tube.userData.neon=neon;parent.add(tube);glowTubes.push(tube);return tube;
+  };
+  box(glowRoom,0x080b18,0,4.7,-8,17,.22,23);
+  for(const side of [-1,1]){
+    box(glowRoom,0x090d1d,side*7.9,1.94,-8,.21,4.12,23);
+    for(const [y,color] of [[1.14,0x9d5cff],[2.85,0x42a8ff],[3.55,0xb56cff]]){
+      const strip=glowTube(glowRoom,color,side*7.77,y,-7.8,.035,.045,20.6);
+      const aura=new THREE.Mesh(unit,glowNeonMaterial(color,.13));aura.position.set(side*7.72,y,-7.8);aura.scale.set(.025,.3,20.6);aura.userData.neon=color;glowRoom.add(aura);glowWallNeon.push(aura);
+    }
+  }
+  // A ceiling grid of suspended UV lamps, with bright downlight cones and broad spotlights.
+  // Repeating the fixtures down the alley keeps the whole room reading as a glow bowling hall,
+  // rather than leaving a few continuous glowing strips overhead.
+  const glowLampHalos=[];
+  const lampGlowMap=makeTexture(128,128,c=>{
+    const glow=c.createRadialGradient(64,64,0,64,64,64);
+    glow.addColorStop(0,"#ffffff");glow.addColorStop(.25,"#dce8ffcc");glow.addColorStop(.58,"#7695ff45");glow.addColorStop(1,"#7695ff00");
+    c.fillStyle=glow;c.fillRect(0,0,128,128);
+  });
+  for(const x of [-6.04,-3.02,0,3.02,6.04]){
+    // Dark rails make the repeated light housings visible against the near-black ceiling.
+    box(glowRoom,0x11162b,x,4.31,-8,.56,.12,21.2);
+    for(const z of [-16.8,-11.8,-6.8,-1.8,3.2]){
+      box(glowRoom,0x050711,x,4.2,z,.72,.18,.82);
+      box(glowRoom,0x26324d,x,4.105,z,.58,.045,.68);
+      glowTube(glowRoom,0xb9cbff,x,4.072,z,.44,.045,.52,0x91aaff);
+      const halo=new THREE.Mesh(new THREE.PlaneGeometry(1.65,1.65),new THREE.MeshBasicMaterial({map:lampGlowMap,color:0x91aaff,transparent:true,opacity:.48,blending:THREE.AdditiveBlending,depthWrite:false,toneMapped:false}));
+      halo.rotation.x=-Math.PI/2;halo.position.set(x,4.045,z);glowRoom.add(halo);glowLampHalos.push(halo);
+      // Five broad spots light the alley; the repeated emissive lamps supply the visible ceiling grid.
+      if(z===-6.8){
+        const light=new THREE.SpotLight(0x82a2ff,2.1,27,.92,.72,1.1);
+        light.position.set(x,4.02,z);light.target.position.set(x,0,z-3.2);light.layers.enable(1);
+        glowRoom.add(light,light.target);glowFixtures.push(light);
+      }
+      // A soft additive cone makes each lamp's downward light visible in the dark air.
+      const cone=new THREE.Mesh(new THREE.ConeGeometry(1.35,3.65,24,1,true),new THREE.MeshBasicMaterial({color:0x668cff,transparent:true,opacity:.035,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide,toneMapped:false}));
+      cone.position.set(x,2.16,z-.55);glowRoom.add(cone);
+    }
+  }
+  // Every lane gets a pair of neon gutter edges and a deep-black outer surround.
+  for(let laneIndex=-2;laneIndex<=2;laneIndex++){
+    const laneX=laneIndex*3.02;
+    for(const side of [-1,1]){
+      box(glowRoom,0x01030a,laneX+side*1.53,-.005,-7.47,.16,.3,20.9);
+      const outerColor=side<0?0x42e8ff:0xb56cff;
+      const innerColor=side<0?0xb56cff:0x42e8ff;
+      glowTube(glowRoom,outerColor,laneX+side*1.445,.105,-7.47,.038,.038,20.55,outerColor);
+      glowTube(glowRoom,innerColor,laneX+side*1.135,.055,-7.47,.026,.026,20.55,innerColor);
+      for(const [color,x,y,w] of [[outerColor,laneX+side*1.445,.105,.15],[innerColor,laneX+side*1.135,.055,.1]]){
+        const aura=new THREE.Mesh(unit,glowNeonMaterial(color,.18));
+        aura.position.set(x,y,-7.47);aura.scale.set(w,.12,20.55);aura.userData.neon=color;
+        glowRoom.add(aura);glowWallNeon.push(aura);
+      }
+    }
+  }
+  // Exposed ceiling beams and distant wall neon preserve the bowling-alley architecture.
+  for(let i=0;i<6;i++)box(glowRoom,0x171b2c,0,4.42,-17.5+i*3.8,17,.18,.28);
+  for(const [x,y,color] of [[-5.14,2.7,0xb56cff],[5.14,2.7,0x42a8ff]]){
+    glowTube(glowRoom,color,x,y,-18.72,.055,2.25,.055);
+  }
+  glowTube(glowRoom,0xb56cff,0,4.02,-18.72,15.2,.055,.055);
+  glowRoom.traverse(part=>part.layers.enable(1));
+  glowRoom.visible=false;
+
   const cosmicGlow=new THREE.Group();scene.add(cosmicGlow);
   const cosmicNeon=[];
   // Emissive tubes with no expensive bloom pass: bright cores sit inside soft, additive halos.
@@ -835,9 +941,15 @@ function createOrbitBowling(canvas){
     for(const [pin,model] of pinModels)if(!pins.includes(pin)){
       scene.remove(model.group,model.shadow);pinModels.delete(pin);
     }
+    const pinLightFade=1-pinCameraClose*.55;
     for(const pin of pins){
       if(!pinModels.has(pin))pinModels.set(pin,pinModel(pin.id));
-      const model=pinModels.get(pin),{group,shadow}=model;
+      const model=pinModels.get(pin),{group,shadow,aura}=model;
+      aura.visible=glowLane;
+      if(glowLane){
+        aura.material.color.setHex(0x4d8fff);aura.material.opacity=.24*pinLightFade;
+        aura.scale.set(.68,.86,1);
+      }
       let lift=0;
       if(pin.down)lift=topple(pin,model,time);
       else{
@@ -864,18 +976,34 @@ function createOrbitBowling(canvas){
       ballShade.scale.set(.5,1,.46);
       ballLight.position.set(active.x,.24,-active.y);ballLight.visible=true;
       ballHalo.position.copy(rollingBall.position);
-      ballHalo.rotation.copy(rollingBall.rotation);
     }else ballLight.visible=false;
     applyTheme(world,kind==="cosmic",kind==="glow");
-    for(const mat of shellMaterials.values()){
-      if(mat.userData.baseEmissive===undefined)mat.userData.baseEmissive=mat.emissive.getHex();
-      mat.emissive.setHex(glowLane?0x1b6dff:mat.userData.baseEmissive);
-      mat.emissiveIntensity=glowLane?.55:cosmicLane?.22:.10;
+    for(const [id,mat] of shellMaterials){
+      if(mat.userData.baseColor===undefined){
+        mat.userData.baseColor=mat.color.clone();
+        mat.userData.baseEmissive=mat.emissive.getHex();
+      }
+      // The blacklight wash recedes as the camera arrives, revealing each alien's natural color.
+      if(glowLane){
+        mat.color.copy(mat.userData.baseColor).lerp(pinBlacklightColor,.38*pinLightFade);
+        mat.emissive.setHex(mat.userData.baseEmissive).lerp(pinBlacklightEmissive,.48*pinLightFade);
+        // Blacklight should make the pins glow, not turn their shaded bodies black.
+        mat.emissiveIntensity=.28+.32*pinLightFade;
+        mat.envMapIntensity=.22+.18*pinLightFade;
+      }else{
+        mat.color.copy(mat.userData.baseColor);
+        mat.emissive.setHex(mat.userData.baseEmissive);
+        mat.emissiveIntensity=cosmicLane?.22:.10;
+        mat.envMapIntensity=.85;
+      }
     }
+    for(const light of glowFixtures)light.intensity=2.1*pinLightFade;
+    deckSpot.color.setHex(glowLane?0x668cff:0xfff0d8);
+    deckSpot.intensity=(glowLane?1.05:1.7)*(glowLane?pinLightFade:1);
     if(glowLane)ballMat.emissive.copy(ballMat.color).multiplyScalar(.55);
-    ballMat.emissiveIntensity=glowLane?1:cosmicLane?.3:.16;
-    ballHalo.material.opacity=glowLane?.24:cosmicLane?.12:0;
-    ballLight.intensity=glowLane?1.35:cosmicLane?.85:.85;
+    ballMat.emissiveIntensity=glowLane?.7:cosmicLane?.3:.16;
+    ballHalo.material.opacity=glowLane?.14:cosmicLane?.12:0;
+    ballLight.intensity=glowLane?1.05:cosmicLane?.85:.85;
     cosmicGlow.visible=kind==="cosmic";
     glowLight.visible=glowLane;
     for(const [i,star] of cosmicMarks.entries())star.rotation.y=time*.7+i;
@@ -977,7 +1105,7 @@ function createOrbitBowling(canvas){
     ballMat.emissiveIntensity=.16;
     ballLight.color.set(color).convertSRGBToLinear();
     ballHalo.material.color.copy(ballLight.color);
-    ballLight.intensity=glowLane?1.35:.85;
+    ballLight.intensity=glowLane?1.05:.85;
   }
   return {resize,draw,project,setBall};
 }

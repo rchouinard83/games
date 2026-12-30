@@ -20,7 +20,7 @@ mkdir -p "$DEST"
 for dir in "$GAMES_ROOT"/*/; do
   name="$(basename "$dir")"
   case "$name" in
-    AndroidApp|GameStandards|IntroKit|TestProjects|*.code-workspace) continue ;;
+    AndroidApp|GameStandards|IntroKit|TestProjects|SkylandersStadium|*.code-workspace) continue ;;
   esac
   rsync -a \
     --include='*/' \

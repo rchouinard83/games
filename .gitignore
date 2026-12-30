@@ -1,3 +1,8 @@
 *.bak-intro
 *.bak-2026-*
 __introtest.html
+
+# Separate project (own repo); not part of Games or the APK
+/SkylandersStadium/
+/RC Pro Am/
+/AlienBowling/backup/
