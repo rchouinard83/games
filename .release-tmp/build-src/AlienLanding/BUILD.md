@@ -1,0 +1,13 @@
+# Build plan
+- [ ] A1. Inspect the existing HTML files and identify the current playable Alien Landing game and the roles of its backups and related pages.
+  - acceptance: A tester can open the selected game file and launch Alien Landing without new setup, and can identify the other files as copies, backups, or reference pages.
+- [ ] A2. Test the selected game for startup and gameplay bugs, then fix the reproduced issues in that existing file.
+  - acceptance: A tester can repeat the checks that exposed the issues and confirm the bugs are gone while the existing controls still respond.
+- [ ] A3. Review normal play for stuck states, restart problems, unclear outcomes, and other play issues, correcting them in the same game file.
+  - acceptance: Using the existing controls, a tester can play through movement, restart, and win or loss states without encountering the corrected issues.
+- [ ] A4. Check every level and correct any level rules or setup that prevent normal completion.
+  - acceptance: A tester can finish every level individually and complete every level in one continuous playthrough without debug-only assistance.
+- [ ] A5. Check the existing ship-guide.html and stage-design.html pages for relevant outdated gameplay details and correct them where needed.
+  - acceptance: A tester can open both pages and confirm that their game descriptions agree with the final tested behavior.
+- [ ] A6. Run a final regression check of the game and supporting pages after all corrections.
+  - acceptance: A tester can open the pages without console errors, complete a final playthrough, and confirm that no earlier bug, play issue, or blocked level has returned.

@@ -1,0 +1,378 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Alien Defense · Ending Preview</title>
+<style>
+  :root {
+    --bg: #0b0f1a;
+    --panel: #141a2b;
+    --panel-2: #1c2440;
+    --line: #2c3760;
+    --text: #e6ecff;
+    --muted: #8a94b8;
+    --accent: #4fd1ff;
+    --good: #5dff9b;
+    --bad: #ff5d7a;
+    --gold: #ffd25d;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0; height: 100%; background: var(--bg); color: var(--text);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    overflow: hidden; user-select: none; -webkit-user-select: none;
+  }
+  button {
+    font: inherit; color: var(--text); background: var(--panel-2); border: 1px solid var(--line);
+    border-radius: 10px; padding: 8px 10px; font-weight: 700; touch-action: manipulation; cursor: pointer;
+  }
+  button:active { transform: scale(0.96); }
+  #cine { position: fixed; inset: 0; z-index: 30; display: none; background: #04060c; overflow: hidden; }
+  #cineCv { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  #cine .cineText { position: absolute; left: 0; right: 0; bottom: 0; padding: 40px 20px calc(16px + env(safe-area-inset-bottom));
+    background: linear-gradient(rgba(4,6,12,0), rgba(4,6,12,0.94) 28%); text-align: center; }
+  #cineKicker { color: #8a94b8; font-size: 12px; letter-spacing: 0.12em; text-transform: uppercase; font-weight: 800; }
+  #cineTitle { margin: 6px 0 10px; font-size: 28px; }
+  #cineTitle.big { font-size: 46px; letter-spacing: 0.12em; color: #4fd1ff; text-shadow: 0 0 24px rgba(79,209,255,0.6); }
+  #cineBody p { margin: 0 auto 8px; max-width: 640px; font-size: 16px; line-height: 1.5; color: #d5dcf2; opacity: 0; animation: cineIn 0.7s forwards; }
+  @keyframes cineIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+  .cineBtns { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-top: 12px; }
+  .cineBtns button { font-size: 16px; padding: 11px 18px; }
+  .cineBtns button.main { background: #1d4a3a; border-color: #2f7a5c; color: var(--good); }
+  #cineDots { display: flex; gap: 6px; justify-content: center; margin-top: 10px; }
+  #cineDots i { width: 7px; height: 7px; border-radius: 50%; background: #2c3760; }
+  #cineDots i.on { background: #4fd1ff; }
+  @media (max-height: 640px) { #cineBody p { font-size: 14px; } #cineTitle { font-size: 22px; } #cineTitle.big { font-size: 34px; } }
+  #cine.ending { flex-direction: column; }
+  #cine.ending #cineCv { position: relative; flex: 1 1 0; min-width: 0; min-height: 0; height: auto; }
+  #cine.ending .cineText { position: relative; padding: 16px max(20px, env(safe-area-inset-right)) calc(14px + env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left)); background: #090e1e; border-top: 1px solid #304064; }
+  #cine.ending #cineKicker { color: #9bc8ee; font-size: 13px; }
+  #cine.ending #cineTitle { font-size: clamp(30px, 7vw, 52px); line-height: 1.05; text-wrap: balance; }
+  #cine.ending #cineBody p { font-size: clamp(19px, 4.8vw, 24px); line-height: 1.35; max-width: 32ch; opacity: 1; animation: none; }
+  #cine.ending .cineBtns button { min-height: 48px; width: min(100%, 320px); font-size: 18px; }
+  @media (orientation: landscape) and (max-height: 520px) {
+    #cine.ending { flex-direction: row; }
+    #cine.ending #cineCv { width: 0; height: 100%; }
+    #cine.ending .cineText { width: 52%; align-self: stretch; overflow-y: auto; display: flex; flex-direction: column; justify-content: safe center; border-top: 0; border-left: 1px solid #304064; }
+    #cine.ending #cineTitle { font-size: clamp(28px, 5vw, 40px); }
+  }
+  #cine.ending { display: flex; }
+  #previewSound { position: absolute; z-index: 1; top: calc(10px + env(safe-area-inset-top)); left: max(10px, env(safe-area-inset-left)); min-height: 44px; }
+  #cine.ending #cineBtns #previous { width: auto; }
+  #cine.ending #cineBtns #next { width: auto; min-width: min(145px, 100%); }
+</style>
+</head>
+<body>
+<main id="cine" class="ending">
+  <canvas id="cineCv" aria-hidden="true"></canvas>
+  <button id="previewSound" aria-pressed="false">Sound off</button>
+  <section class="cineText" aria-label="Ending preview">
+    <div aria-live="polite">
+      <div id="cineKicker"></div>
+      <h2 id="cineTitle"></h2>
+      <div id="cineBody"></div>
+    </div>
+    <div class="cineBtns" id="cineBtns">
+      <button id="previous">Previous</button>
+      <button id="next" class="main">Next</button>
+    </div>
+    <div id="cineDots" aria-hidden="true"></div>
+  </section>
+</main>
+<script>
+// Snapshot of the ending in Alien-Defense.html for standalone review.
+const TAU2 = Math.PI * 2;
+const CINE = { stars: null };
+const SOUND_EFFECTS = {
+  relayAttack: [["noise", 1200, 180, 0.27, 0.24], ["sine", 130, 44, 0.53, 0.24],
+    ["noise", 850, 210, 0.22, 0.16, 0.32]],
+  earthReply: [["sine", 620, 620, 0.08, 0.13], ["sine", 784, 784, 0.09, 0.15, 0.16],
+    ["triangle", 523, 523, 0.60, 0.19, 0.33], ["sine", 659, 659, 0.53, 0.15, 0.44]],
+  victory: [["triangle", 330, 330, 0.2, 0.18], ["triangle", 440, 440, 0.2, 0.18, 0.12], ["sine", 660, 660, 0.4, 0.24, 0.24]],
+};
+let audio, audioNoise, audioGain;
+function hash2(x, y, k = 0) { const n = Math.sin(x * 127.1 + y * 311.7 + k * 74.7) * 43758.5453; return n - Math.floor(n); }
+
+function starfield(c, t, W, H, drift = 6, alpha = 1) {
+  if (!CINE.stars) CINE.stars = Array.from({ length: 320 }, (_, k) => ({ x: hash2(k, 1), y: hash2(k, 2), z: 0.2 + 0.8 * hash2(k, 3), tw: hash2(k, 4) * 6 }));
+  c.fillStyle = "#04060c"; c.fillRect(0, 0, W, H);
+  for (const s of CINE.stars) {
+    const x = ((s.x * W - t * drift * s.z * 10) % W + W) % W, y = s.y * H;
+    c.globalAlpha = alpha * (0.35 + 0.65 * s.z) * (0.75 + 0.25 * Math.sin(t * 2 + s.tw));
+    c.fillStyle = "#dfe8ff"; c.fillRect(x, y, s.z * 1.8, s.z * 1.8);
+  }
+  c.globalAlpha = 1;
+}
+function nebula(c, x, y, r, col) { const g = c.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, col); g.addColorStop(1, "rgba(0,0,0,0)"); c.fillStyle = g; c.fillRect(x - r, y - r, r * 2, r * 2); }
+
+function planet(c, theme, x, y, r, t) {
+  c.save();
+  c.beginPath(); c.arc(x, y, r, 0, TAU2); c.clip();
+  if (theme === "ice") {
+    const g = c.createRadialGradient(x - r * 0.4, y - r * 0.4, r * 0.1, x, y, r); g.addColorStop(0, "#e2f2ff"); g.addColorStop(1, "#3d6c9c");
+    c.fillStyle = g; c.fillRect(x - r, y - r, r * 2, r * 2);
+    for (let k = 0; k < 12; k++) { c.fillStyle = "rgba(40,80,120,0.35)"; c.beginPath(); c.arc(x + (hash2(k, 9) - 0.5) * r * 1.6, y + (hash2(k, 8) - 0.5) * r * 1.6, r * (0.05 + 0.1 * hash2(k, 7)), 0, TAU2); c.fill(); }
+  } else if (theme === "jupiter") {
+    for (let k = -10; k <= 10; k++) {
+      const yy = y + k * r / 10, cols = ["#c8925e", "#e6c79a", "#a96b44", "#f0d9b5", "#8c5636"];
+      c.fillStyle = cols[(k + 20) % cols.length]; c.fillRect(x - r, yy + Math.sin(t * 0.6 + k) * 2, r * 2, r / 10 + 2);
+    }
+    c.fillStyle = "rgba(170,60,40,0.75)"; c.beginPath(); c.ellipse(x + r * 0.3 + Math.sin(t * 0.3) * r * 0.05, y + r * 0.25, r * 0.22, r * 0.12, 0, 0, TAU2); c.fill();
+  } else if (theme === "mars") {
+    const g = c.createRadialGradient(x - r * 0.4, y - r * 0.4, r * 0.1, x, y, r); g.addColorStop(0, "#f0915e"); g.addColorStop(1, "#6e2412");
+    c.fillStyle = g; c.fillRect(x - r, y - r, r * 2, r * 2);
+    c.strokeStyle = "rgba(80,20,10,0.6)"; c.lineWidth = r * 0.03;
+    for (let k = 0; k < 4; k++) { c.beginPath(); c.moveTo(x - r, y - r * 0.2 + k * r * 0.15); c.bezierCurveTo(x - r * 0.3, y + k * r * 0.1, x + r * 0.2, y - r * 0.3 + k * r * 0.1, x + r, y + k * r * 0.12); c.stroke(); }
+    c.fillStyle = "rgba(230,170,120,0.35)"; c.fillRect(x - r, y - r * 0.05 + Math.sin(t * 0.4) * r * 0.2, r * 2, r * 0.2); // dust storm
+  } else { // earth
+    const g = c.createRadialGradient(x - r * 0.4, y - r * 0.4, r * 0.1, x, y, r); g.addColorStop(0, "#5aa9ff"); g.addColorStop(1, "#0a2a66");
+    c.fillStyle = g; c.fillRect(x - r, y - r, r * 2, r * 2);
+    c.fillStyle = "#2e7d4f";
+    for (let k = 0; k < 7; k++) { c.beginPath(); c.ellipse(x + (hash2(k, 3) - 0.5) * r * 1.4 + Math.sin(t * 0.1) * r * 0.05, y + (hash2(k, 4) - 0.5) * r * 1.4, r * (0.15 + 0.2 * hash2(k, 5)), r * (0.1 + 0.15 * hash2(k, 6)), hash2(k, 7) * 3, 0, TAU2); c.fill(); }
+    c.fillStyle = "rgba(255,210,120,0.8)"; // city lights on the night side
+    for (let k = 0; k < 60; k++) { const a = hash2(k, 11) * TAU2, d = Math.sqrt(hash2(k, 12)) * r; const px = x + Math.cos(a) * d, py = y + Math.sin(a) * d; if (px - x > r * 0.15) c.fillRect(px, py, 1.6, 1.6); }
+    if (Math.sin(t * 3) > 0.7) { c.fillStyle = "rgba(255,120,60,0.8)"; c.beginPath(); c.arc(x + r * 0.45, y + r * 0.1, r * 0.06, 0, TAU2); c.fill(); }
+  }
+  const shade = c.createLinearGradient(x - r, y, x + r, y); shade.addColorStop(0.45, "rgba(0,0,0,0)"); shade.addColorStop(1, "rgba(0,0,10,0.65)");
+  c.fillStyle = shade; c.fillRect(x - r, y - r, r * 2, r * 2);
+  c.restore();
+  const atm = theme === "earth" ? "rgba(90,170,255,0.35)" : theme === "mars" ? "rgba(255,140,90,0.25)" : theme === "jupiter" ? "rgba(255,200,140,0.2)" : "rgba(180,220,255,0.25)";
+  c.strokeStyle = atm; c.lineWidth = r * 0.06; c.beginPath(); c.arc(x, y, r * 1.02, 0, TAU2); c.stroke();
+}
+
+const BREAKUP_TIME = 1.45;
+
+function drawMothershipHull(c, t) {
+  const hull = c.createLinearGradient(0, -0.5, 0, 0.4);
+  hull.addColorStop(0, "#a9b9da");
+  hull.addColorStop(0.5, "#566580");
+  hull.addColorStop(1, "#252c46");
+  c.fillStyle = "#272e46";
+  c.beginPath(); c.ellipse(0, 0.15, 1.16, 0.29, 0, 0, TAU2); c.fill();
+  c.fillStyle = hull;
+  c.beginPath(); c.ellipse(0, 0, 1.45, 0.36, 0, 0, TAU2); c.fill();
+  c.beginPath(); c.ellipse(0, -0.12, 0.83, 0.41, 0, Math.PI, TAU2); c.closePath(); c.fill();
+  c.fillStyle = "#ff5d7a";
+  for (let k = 0; k < 14; k++) {
+    const angle = k / 14 * TAU2 + t * 1.2;
+    if (Math.sin(angle) < 0) continue;
+    c.beginPath(); c.arc(Math.cos(angle) * 1.29, Math.sin(angle) * 0.28, 0.045, 0, TAU2); c.fill();
+  }
+  c.fillStyle = "#ffe3e8";
+  c.beginPath(); c.ellipse(0, -0.23, 0.19, 0.08, 0, 0, TAU2); c.fill();
+}
+
+function drawMothershipBreakup(c, t, W, H) {
+  const size = Math.min(W * 0.28, H * 0.35);
+  const age = t - BREAKUP_TIME;
+  c.save();
+  c.translate(W / 2, H * 0.37);
+  c.scale(size, size);
+
+  if (age < 0) {
+    const shake = t / BREAKUP_TIME;
+    c.rotate(Math.sin(t * 31) * shake * 0.034 - 0.08);
+    drawMothershipHull(c, t);
+    // Small blasts step across the hull before the reactor goes.
+    for (const [delay, x, y] of [[0.28, -0.95, 0.04], [0.63, 0.84, -0.09], [0.98, 0, -0.23]]) {
+      const progress = (t - delay) / 0.42;
+      if (progress < 0 || progress >= 1) continue;
+      c.globalAlpha = 1 - progress;
+      nebula(c, x, y, 0.18 + progress * 0.56, "rgba(255,105,42,0.95)");
+      c.fillStyle = "#fff3b9";
+      c.beginPath(); c.arc(x, y, 0.09 * (1 - progress), 0, TAU2); c.fill();
+    }
+  } else if (age < 4.2) {
+    // Carry the silhouette into the flash before it disappears into the fireball.
+    if (age < 0.24) {
+      c.save();
+      c.rotate(-0.08);
+      c.globalAlpha = 1 - age / 0.24;
+      drawMothershipHull(c, t);
+      c.restore();
+    }
+    for (let k = 0; k < 58; k++) {
+      const angle = k / 58 * TAU2 + hash2(k, 20) * 0.4;
+      const life = 0.65 + hash2(k, 23) * 1.9;
+      if (age >= life) continue;
+      const speed = 0.42 + hash2(k, 21) * 1.35;
+      const distance = speed * age;
+      const x = Math.cos(angle) * (distance + 0.12);
+      const y = Math.sin(angle) * distance * 0.69;
+      const trail = (0.035 + hash2(k, 22) * 0.12) * (1 - age / life);
+      c.globalAlpha = 1 - age / life;
+      c.strokeStyle = k % 4 ? "#ff964c" : "#fff0b8";
+      c.lineWidth = 0.008 + hash2(k, 24) * 0.012;
+      c.beginPath();
+      c.moveTo(x, y);
+      c.lineTo(x - Math.cos(angle) * trail, y - Math.sin(angle) * trail * 0.69);
+      c.stroke();
+    }
+    if (age < 1.75) {
+      const fade = 1 - age / 1.75;
+      c.globalAlpha = fade;
+      nebula(c, 0, -0.12, 0.5 + age * 1.1, "rgba(255,83,33,0.85)");
+      nebula(c, 0, -0.12, 0.3 + age * 0.45, "rgba(255,210,104,0.95)");
+      if (age < 0.32) {
+        c.globalAlpha = 1 - age / 0.32;
+        c.fillStyle = "#fff4d5";
+        c.beginPath(); c.ellipse(0, -0.12, 0.32 + age, 0.19 + age * 0.5, 0, 0, TAU2); c.fill();
+      }
+    }
+  }
+  c.restore();
+}
+
+function endingArt(c, t, W, H, beat) {
+  starfield(c, t, W, H, 1);
+  const r = Math.min(W, H) * 0.31, x = W / 2, y = H * (beat === 0 ? 0.78 : 0.54);
+  nebula(c, x, y, r * 1.7, "rgba(68,148,255,0.26)");
+  planet(c, "earth", x, y, r, t);
+  if (beat === 0) {
+    drawMothershipBreakup(c, t, W, H);
+    return;
+  }
+  for (let k = 0; k < 3; k++) {
+    const pulse = (t * 0.45 + k / 3) % 1;
+    c.strokeStyle = `rgba(125,221,255,${(1 - pulse) * 0.8})`;
+    c.lineWidth = 2;
+    c.beginPath();
+    c.arc(x, y, r * (1.03 + pulse * 0.6), 0, TAU2);
+    c.stroke();
+  }
+  if (beat === 2) {
+    for (let k = 0; k < 3; k++) {
+      if (t < k * 0.45) continue;
+      const angle = Math.PI * (1.05 + k * 0.45);
+      const px = x + Math.cos(angle) * r * 1.45, py = y + Math.sin(angle) * r * 1.45;
+      nebula(c, px, py, 18, "rgba(123,255,191,0.65)");
+      c.fillStyle = "#bdffdd";
+      c.beginPath(); c.arc(px, py, 4, 0, TAU2); c.fill();
+    }
+  }
+}
+
+const ENDING = [
+  { kicker: "Finale · 1 of 3", title: "The last breach",
+    body: ["The Mothership breaks apart over Earth. Its breach snaps shut, cutting the invasion fleet off from its reinforcements."],
+    noSkip: true, cue: "relayAttack", draw(c, t, W, H) { endingArt(c, t, W, H, 0); } },
+  { kicker: "Finale · 2 of 3", title: "Is anyone out there?",
+    body: ["Earth turns its relay toward the stations that warned it. “Mars, Jupiter, Oort Gate. This is Earth. We held. Can you hear us?”"],
+    noSkip: true, cue: "earthReply", draw(c, t, W, H) { endingArt(c, t, W, H, 1); } },
+  { kicker: "Finale · 3 of 3", title: "We hear you",
+    body: ["Mars answers first. Jupiter comes through in a burst of static. Then a voice from the Oort Gate: “Keep the channel open. The rescue ships are on their way.”"],
+    noSkip: true, cue: "victory", doneLabel: "View victory report ▶",
+    draw(c, t, W, H) { endingArt(c, t, W, H, 2); } },
+];
+
+function playNotes(notes, output, now) {
+  for (const [wave, from, to, duration, level, delay = 0, filterType = "lowpass"] of notes) {
+    const start = now + delay, end = start + duration;
+    const envelope = audio.createGain();
+    envelope.gain.setValueAtTime(0.001, start);
+    envelope.gain.exponentialRampToValueAtTime(level, start + Math.min(0.012, duration / 2));
+    envelope.gain.exponentialRampToValueAtTime(0.001, end);
+    envelope.connect(output);
+    let source;
+    if (wave === "noise") {
+      if (!audioNoise) {
+        audioNoise = audio.createBuffer(1, Math.ceil(audio.sampleRate * 0.3), audio.sampleRate);
+        const samples = audioNoise.getChannelData(0);
+        for (let i = 0; i < samples.length; i++) samples[i] = Math.random() * 2 - 1;
+      }
+      source = audio.createBufferSource();
+      source.buffer = audioNoise;
+      const filter = audio.createBiquadFilter();
+      filter.type = filterType;
+      filter.frequency.setValueAtTime(from, start);
+      filter.frequency.exponentialRampToValueAtTime(to, end);
+      source.connect(filter); filter.connect(envelope);
+      source.onended = () => { source.disconnect(); filter.disconnect(); envelope.disconnect(); };
+    } else {
+      source = audio.createOscillator();
+      source.type = wave;
+      source.frequency.setValueAtTime(from, start);
+      source.frequency.exponentialRampToValueAtTime(to, end);
+      source.connect(envelope);
+      source.onended = () => { source.disconnect(); envelope.disconnect(); };
+    }
+    source.start(start);
+    source.stop(end);
+  }
+}
+
+const $ = id => document.getElementById(id);
+const canvas = $("cineCv");
+const ctx = canvas.getContext("2d");
+let sceneIndex = 0;
+let sceneStart = performance.now();
+let soundOn = false;
+let cuePlayed = false;
+
+function playCue() {
+  const delay = sceneIndex === 0 ? BREAKUP_TIME : 0;
+  if (!cuePlayed && soundOn && audio?.state === "running" && performance.now() >= sceneStart + delay * 1000) {
+    cuePlayed = true;
+    playNotes(SOUND_EFFECTS[ENDING[sceneIndex].cue], audioGain, audio.currentTime);
+  }
+}
+
+$("previewSound").onclick = async () => {
+  if (!audio) {
+    const Audio = window.AudioContext || window.webkitAudioContext;
+    if (!Audio) return;
+    audio = new Audio();
+    audioGain = audio.createGain();
+    audioGain.gain.value = 0.38;
+    audioGain.connect(audio.destination);
+  }
+  soundOn = !soundOn;
+  audioGain.gain.value = soundOn ? 0.38 : 0;
+  $("previewSound").textContent = soundOn ? "Sound on" : "Sound off";
+  $("previewSound").setAttribute("aria-pressed", String(soundOn));
+  if (soundOn) {
+    await audio.resume();
+    if (sceneIndex === 0) showScene(0);
+    else playCue();
+  }
+};
+
+function showScene(index) {
+  sceneIndex = index;
+  sceneStart = performance.now();
+  cuePlayed = false;
+  const scene = ENDING[index];
+  $("cineKicker").textContent = scene.kicker;
+  $("cineTitle").textContent = scene.title;
+  $("cineBody").replaceChildren(...scene.body.map(text => {
+    const p = document.createElement("p");
+    p.textContent = text;
+    return p;
+  }));
+  $("previous").disabled = index === 0;
+  $("next").textContent = index === ENDING.length - 1 ? "Replay ending" : "Next ▶";
+  $("cineDots").innerHTML = ENDING.map((_, i) => i === index ? '<i class="on"></i>' : "<i></i>").join("");
+  playCue();
+}
+
+function drawFrame(now) {
+  playCue();
+  const w = canvas.clientWidth, h = canvas.clientHeight, scale = window.devicePixelRatio || 1;
+  const width = Math.round(w * scale), height = Math.round(h * scale);
+  if (canvas.width !== width) canvas.width = width;
+  if (canvas.height !== height) canvas.height = height;
+  if (w > 0 && h > 0) {
+    ctx.setTransform(scale, 0, 0, scale, 0, 0);
+    ENDING[sceneIndex].draw(ctx, Math.max(0, (now - sceneStart) / 1000), w, h);
+  }
+  requestAnimationFrame(drawFrame);
+}
+
+$("previous").onclick = () => showScene(sceneIndex - 1);
+$("next").onclick = () => showScene((sceneIndex + 1) % ENDING.length);
+showScene(0);
+requestAnimationFrame(drawFrame);
+</script>
+</body>
+</html>

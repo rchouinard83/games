@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Loading Screens</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Lilita+One&display=swap" rel="stylesheet">
+<style>
+  :root { --bg: #0b0f1a; --panel: #141a2b; --panel-2: #1c2440; --line: #2c3760; --text: #e6ecff; --muted: #8a94b8;
+    --accent: #4fd1ff; --good: #5dff9b; --gold: #ffd25d; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 1040px; margin: 0 auto; padding: 16px; }
+  h1 { font-size: 22px; margin: 4px 0 6px; }
+  .lead { color: var(--muted); font-size: 14px; line-height: 1.45; margin: 0 0 14px; }
+  .row { display: grid; grid-template-columns: 220px auto 1fr; gap: 16px; align-items: start; background: var(--panel);
+    border: 1px solid var(--line); border-radius: 14px; padding: 14px; margin-bottom: 12px; }
+  .row.picked { outline: 2px solid var(--gold); }
+  .row h2 { font-size: 17px; margin: 0 0 4px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .row p { color: var(--muted); font-size: 13px; line-height: 1.45; margin: 0 0 10px; }
+  .tag { font-size: 10px; font-weight: 800; letter-spacing: .06em; padding: 2px 7px; border-radius: 999px; background: rgba(79,209,255,.15); color: var(--accent); }
+  .tag.cur { background: rgba(138,148,184,.18); color: var(--muted); }
+  .frames { display: flex; gap: 12px; align-items: flex-end; }
+  figure { margin: 0; text-align: center; }
+  figcaption { color: var(--muted); font-size: 11px; margin-top: 5px; }
+  canvas { display: block; border-radius: 16px; border: 3px solid #26304d; background: #04060c; }
+  canvas.cover { width: 186px; height: 470px; }
+  canvas.open { width: 392px; height: 470px; }
+  button { font: inherit; color: var(--text); background: var(--panel-2); border: 1px solid var(--line); border-radius: 10px;
+    padding: 8px 12px; font-weight: 700; cursor: pointer; }
+  .soundbar { position: sticky; top: 0; z-index: 5; display: flex; gap: 10px; align-items: center; flex-wrap: wrap;
+    background: rgba(11,15,26,0.92); backdrop-filter: blur(6px); padding: 10px 0; margin-bottom: 8px; border-bottom: 1px solid var(--line); }
+  .soundbar span { color: var(--muted); font-size: 13px; }
+  .section { font-size: 18px; margin: 26px 0 4px; }
+  .row .play { margin-right: 6px; background: #1d4a3a; border-color: #2f7a5c; color: var(--good); }
+  .row.playing { outline: 2px solid var(--good); }
+  .row.picked button.pick { background: #4a3d12; border-color: var(--gold); color: var(--gold); }
+  @media (max-width: 760px) {
+    .row { grid-template-columns: 1fr; }
+    .frames { justify-content: center; }
+    canvas.cover { width: 112px; height: 287px; }
+    canvas.open { width: calc(100vw - 32px - 28px - 112px - 12px); height: 287px; max-width: 239px; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <h1>Alien Defense: loading screen</h1>
+  <p class="lead">The picked loading screen, playing live at Galaxy Fold proportions (cover screen and unfolded). Press ▶ to hear its music and sound effects. The other options are on <a href="loading-screens-all.html" style="color:var(--accent)">loading-screens-all.html</a>.</p>
+  <div class="soundbar"><button id="soundBtn">🔇 Sound off</button><span id="soundNote">Press ▶ Play with sound to hear it.</span></div>
+  <div id="rows"></div>
+</main>
+<script src="loading-art.js"></script>
+<script src="loading-cartoon.js"></script>
+<script>
+"use strict";
+const TAU = Math.PI * 2;
+const TIPS = ["Zig-zag your towers to make their path longer.", "Flyers ignore your maze. Keep Arc towers ready.",
+  "Frost slows everything it hits.", "Cannons crush swarms.", "Upgrade a tower to jump to the next era."];
+const clamp01 = v => Math.max(0, Math.min(1, v));
+const mono = '"SFMono-Regular", Consolas, "Liberation Mono", monospace';
+
+// ---------- shared drawing bits ----------
+function text(c, str, x, y, size, col, opts = {}) {
+  c.save(); c.font = `${opts.weight || 800} ${size}px ${opts.font || "system-ui, -apple-system, Segoe UI, Roboto, sans-serif"}`;
+  c.textAlign = opts.align || "center"; c.textBaseline = "middle";
+  if (opts.glow) { c.shadowColor = opts.glow; c.shadowBlur = size * 0.6; }
+  if (opts.spacing) c.letterSpacing = opts.spacing + "px";
+  c.fillStyle = col; c.fillText(str, x, y, opts.max || 9999); c.restore();
+}
+function rr(c, x, y, w, h, r) { c.beginPath(); c.roundRect(x, y, w, h, r); }
+function bar(c, x, y, w, h, p, col, track = "rgba(255,255,255,0.08)") {
+  rr(c, x, y, w, h, h / 2); c.fillStyle = track; c.fill();
+  if (p > 0) { rr(c, x, y, Math.max(h, w * p), h, h / 2); c.save(); c.shadowColor = col; c.shadowBlur = h * 2; c.fillStyle = col; c.fill(); c.restore(); }
+}
+function titleBlock(c, W, cy, size, t, opts = {}) {
+  text(c, "ALIEN", W / 2, cy - size * 0.55, size, opts.col1 || "#e6ecff", { glow: opts.glow, spacing: size * 0.08 });
+  text(c, "DEFENSE", W / 2, cy + size * 0.5, size, opts.col2 || "#4fd1ff", { glow: opts.glow || "#4fd1ff", spacing: size * 0.08 });
+}
+function tip(c, W, y, t, size, col = "#8a94b8") { text(c, "TIP · " + TIPS[Math.floor(t / 4) % TIPS.length], W / 2, y, size, col, { weight: 600, max: W * 0.9 }); }
+function alien(c, x, y, cs, type, stage, t, face = 1) { miniAlien(c, { ox: 0, oy: 0, cs }, x / cs, y / cs, type, stage, t, face); }
+
+// ---------- page ----------
+const SCREENS = [
+  { name: "Cartoon Defense", tag: "PICKED", cartoon: true, music: "cartoon",
+    d: "Loading travels through all four worlds: the planet under the turret swaps every 25% (ice moon → Jupiter → Mars → Earth) and the sky changes with it. Each world sends its own aliens: Jellies, the Hive Queen, Saucers, then Phase Saucers and the Mothership, which takes the final POW. Blip runs on the bar.", draw: drawCartoonFleet },
+];
+let picked = null; try { picked = localStorage.getItem("aliendefense.loadingPick"); } catch (e) {}
+const rowsEl = document.getElementById("rows"), views = [];
+SCREENS.forEach((sc, i) => {
+  if (sc.section) { const h = document.createElement("h2"); h.className = "section"; h.textContent = sc.section; rowsEl.appendChild(h); }
+  const row = document.createElement("section"); row.className = "row"; row.t0 = performance.now(); row.sc = sc;
+  row.innerHTML = `<div><h2>${sc.name} ${sc.tag ? `<span class="tag ${sc.cartoon ? "" : "cur"}">${sc.tag}</span>` : `<span class="tag">NEW</span>`}</h2><p>${sc.d}</p>
+    ${sc.cartoon ? `<button class="play">▶ Play with sound</button>` : ""}</div>
+    <div class="frames"><figure><canvas class="cover" aria-label="${sc.name}, cover screen"></canvas><figcaption>Cover screen</figcaption></figure>
+    <figure><canvas class="open" aria-label="${sc.name}, unfolded"></canvas><figcaption>Unfolded</figcaption></figure></div><div></div>`;
+  if (row.querySelector(".pick")) row.querySelector(".pick").onclick = () => { picked = picked === sc.name ? null : sc.name; try { picked ? localStorage.setItem("aliendefense.loadingPick", picked) : localStorage.removeItem("aliendefense.loadingPick"); } catch (e) {} markPicked(); };
+  if (sc.cartoon) row.querySelector(".play").onclick = () => { if (activeRow === row) { setActive(null); return; } audioOn(); updateSoundBtn(); row.t0 = performance.now(); setActive(row); };
+  rowsEl.appendChild(row);
+  row.querySelectorAll("canvas").forEach(cv => views.push({ cv, sc, row, visible: true, st: { done: {} }, cycle: -1, open: cv.classList.contains("open"), logical: cv.classList.contains("cover") ? [344, 881] : [820, 985] }));
+});
+let activeRow = null;
+function setActive(row) {
+  activeRow = row; rowsEl.querySelectorAll(".row").forEach(r => { r.classList.toggle("playing", r === row); const b = r.querySelector(".play"); if (b) b.textContent = r === row ? "■ Stop" : "▶ Play with sound"; });
+  views.forEach(v => { if (v.row === row) { v.cycle = -1; } });
+  if (row && AUDIO.on) musicStart(row.sc.music); else { musicStop(); humSet(0); }
+}
+const soundBtn = document.getElementById("soundBtn");
+function updateSoundBtn() { soundBtn.textContent = AUDIO.on ? "🔊 Sound on" : "🔇 Sound off"; }
+soundBtn.onclick = () => { if (AUDIO.on) { audioOff(); } else { audioOn(); if (activeRow) musicStart(activeRow.sc.music); } updateSoundBtn(); };
+function markPicked() { return; [...rowsEl.querySelectorAll(".row")].forEach((row, i) => { const on = SCREENS[i].name === picked; row.classList.toggle("picked", on); row.querySelector(".pick").textContent = on ? "★ Your pick" : "Pick this one"; }); }
+markPicked();
+if (window.IntersectionObserver) { const io = new IntersectionObserver(es => es.forEach(e => { const v = views.find(v => v.cv === e.target); if (v) v.visible = e.isIntersecting; })); views.forEach(v => io.observe(v.cv)); }
+let humHeard = false;
+const t0 = performance.now(), Q = new URLSearchParams(location.search); // ?p=0.6 freezes progress (for reviews)
+function frame(now) {
+  const t = (now - t0) / 1000, p = Q.has("p") ? +Q.get("p") : clamp01((t % 6) / 4.5); // load for 4.5 s, hold full for 1.5 s, repeat
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  for (const v of views) {
+    if (!v.visible) continue;
+    const W = v.cv.clientWidth, H = v.cv.clientHeight; if (!W || !H) continue;
+    if (v.cv.width !== Math.round(W * dpr)) { v.cv.width = Math.round(W * dpr); v.cv.height = Math.round(H * dpr); }
+    const LW = v.logical[0], k = W / LW, LH = H / k; // fill the whole frame, whatever its border // draw at the phone's real size, then scale into the thumbnail
+    const c = v.cv.getContext("2d"); c.setTransform(dpr * k, 0, 0, dpr * k, 0, 0); c.clearRect(0, 0, LW, LH);
+    c.save(); c.beginPath(); c.rect(0, 0, LW, LH); c.clip();
+    if (v.sc.cartoon) { // each cartoon row runs its own loop: load 0→100% in LOAD_TIME s, then TAP TO PLAY
+      const rt = Math.max(0, (now - v.row.t0) / 1000), cyc = Math.floor(rt / CYCLE), lt = Q.has("p") ? LOAD_TIME * +Q.get("p") + 1.2 : rt % CYCLE;
+      if (cyc !== v.cycle) { v.cycle = cyc; v.st = { done: {} }; }
+      const lp = Q.has("p") ? +Q.get("p") : clamp01(lt / LOAD_TIME), audible = v.open && v.row === activeRow && AUDIO.on;
+      const fx = { once(key, fn) { if (!v.st.done[key]) { v.st.done[key] = 1; fn(); } }, sfx(name, ...a) { if (audible) SFX[name](...a); }, hum(level, f) { if (audible) { humSet(level, f); humHeard = true; } } };
+      v.sc.draw(c, LW, LH, lt, lp, v.st, fx);
+    } else v.sc.draw(c, LW, LH, t, p);
+    c.restore();
+  }
+  if (!humHeard && AUDIO.hum) humSet(0); humHeard = false;
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

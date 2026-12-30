@@ -1,0 +1,9 @@
+# Alien Defense — 3D Visual Pass
+
+This folder is an isolated playable copy. Open `Alien-Defense-3D.html` to play it.
+
+The copied game retains the real campaign, simulation, tower behavior, and original 2D renderer. The Three.js view follows the closer low-poly perspective-board approach in `../AlienDefense/Design/3d-preview.html`, but connects it to the real game state. Aliens and towers are rendered from the game's original animated `ALIENS` and `QUARTER` artwork as camera-facing sprites, rather than generic sphere/box stand-ins.
+
+Use the **3D** button in the HUD to switch between the perspective battlefield and classic 2D view. In 3D mode, **+ / −** beside the view switch and two-finger pinch (or mouse wheel) zoom the camera; the HUD arrow controls pan and ⌖ recenters. Zoom is saved locally. The top-HUD camera control cycles through Wide, Balanced, and Close preferences; the separate **Tilt** control cycles Table (16°), Angled (34°), and High (58°) perspectives at a fixed camera distance, so tilt changes the board angle rather than zoom. The defended base has a floating, color-changing **BASE** health bar. Individual towers do not currently have health or take damage in the game rules. Ground-route dots follow live pathfinding. Portals use their designed world artwork in raised, animated gates, with visible alien emergence on spawn. Frosted aliens get a cyan ice cage and impact ring; Arc attacks render as branching lightning or a bright beam. The remaining 3D stage margins show a world-tinted nebula and stars; 2D remains unchanged. Three.js is loaded from `../lib/three.min.js`, so keep the `AlienDefense3D` and `lib` folders side by side when moving or publishing this copy.
+
+This is a separate copy; gameplay changes made to the original will need to be copied over deliberately.

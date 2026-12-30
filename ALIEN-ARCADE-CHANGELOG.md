@@ -4,7 +4,7 @@ Prepared 2026-12-12 from the current game files and working-tree diffs.
 
 ## Android Arcade release
 
-Android source version `0.2.4` (`versionCode: 108`) includes Alien Bowling `v1.2.0` with Adult Mode. This build is published as `AlienArcade.apk` on the GitHub `latest` release with release notes beginning `versionCode: 108`, so installs running version 107 receive the update prompt. The source version bump alone does not publish or update the Android app.
+Android source version `0.2.6` (`versionCode: 110`) includes Alien Bowling `v1.4.0` with Cosmic Lanes, Glow Bowl, and the repaired post-game menu. This build is published as `AlienArcade.apk` on the GitHub `latest` release with release notes beginning `versionCode: 110`, so installs running version 109 receive the update prompt. The source version bump alone does not publish or update the Android app.
 
 ## Alien Lockdown
 
@@ -21,6 +21,14 @@ File: `AlienLockdown/Alien-Lockdown-gpt.html`
 ## Alien Bowling
 
 Files: `AlienBowling/Alien-Bowling.html`, `AlienBowling/Alien-Bowling-Orbit.js`
+
+### Cosmic Lanes, Glow Bowl, and results (v1.4.0)
+
+- Added **Glow Bowl** as a separate lane option in every world, alongside Normal Lane, Crosscurrent, and Cosmic Lanes.
+- Added a dark lane finish, blue overhead and gutter lighting, glowing alien pins, and colored ball highlights and halos. Bowling physics and scoring remain unchanged.
+- Made the game version visible on the main menu.
+- Repaired the post-game menu layout and preserved **Review scorecard**, **Next world**, **Bowl again**, **All worlds**, and **Change lane or ball** actions.
+- Browser-tested lane selection, all five ball choices, lane switching, roll simulation, completed-game results, scorecard review, replay, and next-world navigation without page errors.
 
 ### Adult Mode dialogue (v1.2.0)
 
