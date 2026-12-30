@@ -2,6 +2,10 @@
 *.bak-2026-*
 __introtest.html
 
+# Generated Android web assets. Rebuild with AndroidApp/sync-games.sh;
+# do not commit a second, potentially stale copy of the games.
+/AndroidApp/app/src/main/assets/www/
+
 # Separate project (own repo); not part of Games or the APK
 /SkylandersStadium/
 /RC Pro Am/
