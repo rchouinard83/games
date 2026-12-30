@@ -61,7 +61,9 @@ function createOrbitBowling(canvas){
     scene.environment=pmrem.fromScene(studio,.03).texture;pmrem.dispose();
   }
   const everywhere=light=>{light.layers.enable(1);scene.add(light);return light;}; // layer 1 = what the lane mirrors
-  everywhere(new THREE.HemisphereLight(0xc5dbed,0x4a4046,.62));
+  const ambient=everywhere(new THREE.HemisphereLight(0xc5dbed,0x4a4046,.62));
+  const glowLight=everywhere(new THREE.PointLight(0x2f9dff,0,16,1.4));
+  glowLight.position.set(0,3.6,-8);
   const key=everywhere(new THREE.DirectionalLight(0xffe2ba,1.35));
   key.position.set(-2.4,9,-4.6);key.target.position.set(0,0,-7.6);scene.add(key.target);
   key.castShadow=true;key.shadow.mapSize.set(512,2048);key.shadow.bias=-.0006;key.shadow.normalBias=.012;key.shadow.radius=3;
@@ -119,6 +121,15 @@ function createOrbitBowling(canvas){
     for(let i=1;i<19;i++){
       c.fillStyle=i%2?"#7df9ff55":"#c77dff55";c.fillRect(i*256/19,0,1,1024);
     }
+  });
+  const glowSkin=makeTexture(256,1024,c=>{
+    c.fillStyle="#07101f";c.fillRect(0,0,256,1024);
+    for(let i=1;i<16;i++){
+      c.fillStyle=i%2?"#0e2a52":"#123864";c.fillRect(i*256/16,0,256/16+.5,1024);
+    }
+    c.fillStyle="#2f9dff";c.shadowColor="#2f9dff";c.shadowBlur=12;
+    for(const x of [6,128,250])c.fillRect(x,0,2,1024);
+    c.shadowBlur=0;
   });
   const themes={
     "Oort Gate":{shell:0x25485e,trim:0x9ae8fa,ceiling:0x3b6079,key:0xc8edff,grain:"#6ba8c1",style:"ice"},
@@ -337,14 +348,15 @@ function createOrbitBowling(canvas){
     }
   }
   let activeTheme=null,mirrorOn=true;
-  let cosmicLane=false;
-  function applyTheme(world,cosmic=false){
-    const themeKey=cosmic?"Cosmic Lanes":world.name;
+  let cosmicLane=false,glowLane=false,ballColor=0x487d72;
+  function applyTheme(world,cosmic=false,glow=false){
+    const themeKey=glow?"Glow Bowl":cosmic?"Cosmic Lanes":world.name;
     if(activeTheme===themeKey)return;
-    activeTheme=themeKey;cosmicLane=cosmic;
-    const theme=themes[activeTheme]||themes.Earth;
-    for(const room of interior.children)room.visible=room.name===activeTheme;
-    deckMaterial.map=cosmic?cosmicSkin:(laneSkins[activeTheme]||wood);
+    activeTheme=themeKey;cosmicLane=cosmic;glowLane=glow;
+    // Cosmic Lanes and Glow Bowl reuse the world geometry with their own lighting rigs.
+    const theme=glow||cosmic?themes.Earth:(themes[activeTheme]||themes.Earth);
+    for(const room of interior.children)room.visible=!cosmic&&!glow&&room.name===activeTheme;
+    deckMaterial.map=glow?glowSkin:cosmic?cosmicSkin:(laneSkins[activeTheme]||wood);
     deckMaterial.roughness=theme.style==="ice"?.42:theme.style==="stone"?.66:.48;
     mirrorUniforms.mirrorMix.value=mirrorOn?(theme.style==="stone"?.62:theme.style==="ice"?1:.88):0;
     mirrorUniforms.mirrorTint.value.set(theme.style==="wood"?0xffe9cf:theme.style==="stone"?0xffd9c6:0xffffff);
@@ -353,12 +365,14 @@ function createOrbitBowling(canvas){
     for(const mark of alignmentMarks)mark.scale.setScalar(onIce?1.24:1);
     deckMaterial.needsUpdate=true;
     for(const trace of laneAccents){trace.material.color.setHex(theme.trim);trace.material.opacity=theme.style==="ice"?.32:.2;}
-    key.color.setHex(theme.key);
+    key.color.setHex(theme.key);key.intensity=1.35;
     fill.color.setHex(theme.trim);
+    ambient.intensity=.62;ambient.color.setHex(0xc5dbed);
+    deckSpot.color.setHex(0xfff0d8);deckSpot.intensity=1.7;glowLight.intensity=0;
+    gutterMaterial.color.setHex(0x3b4659);gutterMaterial.emissive.setHex(0x000000);gutterMaterial.emissiveIntensity=0;
     scene.background.copy(tone(theme.shell)).multiplyScalar(.6);
     scene.fog.color.copy(scene.background);
     if(cosmic){
-      // Cosmic Lanes is its own lighting rig, not just a different floor texture.
       deckMaterial.roughness=.28;
       mirrorUniforms.mirrorMix.value=mirrorOn?.96:0;
       mirrorUniforms.mirrorTint.value.set(0xd8ccff);
@@ -368,6 +382,20 @@ function createOrbitBowling(canvas){
       for(const [i,trace] of laneAccents.entries()){
         trace.material.color.setHex(i===0?0x72f7ff:0xff72d0);trace.material.opacity=.55;
       }
+    }
+    if(glow){
+      deckMaterial.roughness=.3;
+      mirrorUniforms.mirrorMix.value=mirrorOn?.62:0;
+      mirrorUniforms.mirrorTint.value.set(0x2f9dff);
+      inlay.color.copy(tone(0x0a2a55));
+      ambient.intensity=.22;ambient.color.setHex(0x3a5f9e);
+      key.intensity=.45;key.color.setHex(0x2f9dff);
+      deckSpot.color.setHex(0x2f9dff);deckSpot.intensity=2.6;glowLight.intensity=2.4;
+      fill.color.setHex(0x2f9dff);
+      gutterMaterial.color.setHex(0x0a2a55);gutterMaterial.emissive.setHex(0x1b6dff);gutterMaterial.emissiveIntensity=.8;
+      for(const light of rimLights)light.material.color.setHex(0x2f9dff);
+      for(const trace of laneAccents){trace.material.color.setHex(0x2f9dff);trace.material.opacity=.85;}
+      scene.background.set(0x040b1a);scene.fog.color.set(0x040b1a);
     }
   }
   const screenWidth=5.45, screenHeight=2.2;
@@ -828,7 +856,7 @@ function createOrbitBowling(canvas){
     moveSparks(dt);sparkMat.color.set(world.trim);
     const active=ball|| (aim ? {x:position,y:.52,spin:0,gutter:false} : null);
     rollingBall.visible=ballShade.visible=Boolean(active);
-    ballHalo.visible=Boolean(active);
+    ballHalo.visible=Boolean(active)&&(glowLane||cosmicLane);
     if(active){
       rollingBall.position.set(active.x,active.gutter?.06:.185,-active.y);
       rollingBall.rotation.set(-active.spin,ball?-Math.atan2(ball.vx,ball.vy):0,.34);
@@ -838,8 +866,18 @@ function createOrbitBowling(canvas){
       ballHalo.position.copy(rollingBall.position);
       ballHalo.rotation.copy(rollingBall.rotation);
     }else ballLight.visible=false;
-    applyTheme(world,kind==="cosmic");
+    applyTheme(world,kind==="cosmic",kind==="glow");
+    for(const mat of shellMaterials.values()){
+      if(mat.userData.baseEmissive===undefined)mat.userData.baseEmissive=mat.emissive.getHex();
+      mat.emissive.setHex(glowLane?0x1b6dff:mat.userData.baseEmissive);
+      mat.emissiveIntensity=glowLane?.55:cosmicLane?.22:.10;
+    }
+    if(glowLane)ballMat.emissive.copy(ballMat.color).multiplyScalar(.55);
+    ballMat.emissiveIntensity=glowLane?1:cosmicLane?.3:.16;
+    ballHalo.material.opacity=glowLane?.24:cosmicLane?.12:0;
+    ballLight.intensity=glowLane?1.35:cosmicLane?.85:.85;
     cosmicGlow.visible=kind==="cosmic";
+    glowLight.visible=glowLane;
     for(const [i,star] of cosmicMarks.entries())star.rotation.y=time*.7+i;
     cosmicNeon.forEach(({core,halo,color},i)=>{
       const pulse=.82+.18*Math.sin(time*2.4+i*.7);halo.material.opacity=.16*pulse;halo.scale.set(5+pulse,5+pulse,1.01);
@@ -860,7 +898,7 @@ function createOrbitBowling(canvas){
     updatePinMonitors(pins,frameNumber,scoreNow,shot,world);
     const rails=kind==="rails";
     for(let i=0;i<rimLights.length;i++){
-      rimLights[i].material.color.set(kind==="cosmic"?0x72f7ff:world.trim).convertSRGBToLinear();
+      if(!glowLane)rimLights[i].material.color.set(kind==="cosmic"?0x72f7ff:world.trim).convertSRGBToLinear();
       rimLights[i].position.x=(i===0?-1:1)*(rails?1.13:1.45);
       rimLights[i].scale.y=rails?.26:.016;
       rimLights[i].position.y=rails?.13:.071;
@@ -939,6 +977,7 @@ function createOrbitBowling(canvas){
     ballMat.emissiveIntensity=.16;
     ballLight.color.set(color).convertSRGBToLinear();
     ballHalo.material.color.copy(ballLight.color);
+    ballLight.intensity=glowLane?1.35:.85;
   }
   return {resize,draw,project,setBall};
 }

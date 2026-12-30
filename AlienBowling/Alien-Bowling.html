@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="game-version" content="v1.3.0">
+<meta name="game-version" content="v1.4.0">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#101229">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -223,6 +223,7 @@ body.splashBehind .overlay,body.splashBehind .arcade-menu{z-index:70;background:
 #panel .scorecard-review tbody th { color:var(--menu-accent,#e8ff83); }
 #panel .scorecard-review td:last-child, #panel .scorecard-review thead th:last-child { color:#ffd25d; font-weight:800; }
 #panel .scorecard-note { margin:4px 0 10px; color:#aeb4dd; font-size:12px; }
+#panel.arcade-panel .result-actions > .result-wide { grid-column:1 / -1; }
 
 #panel.arcade-panel .arcade-footer {
   display: flex;
@@ -512,8 +513,10 @@ const CROSSCURRENT=LANES.push({name:"Crosscurrent",kind:"crosscurrent",
   hint:"On marked frames, moving arrows show which way the current pushes the ball."})-1;
 const COSMIC_LANES=LANES.push({name:"Cosmic Lanes",kind:"cosmic",
   hint:"A dark, glow-in-the-dark lane inspired by Cosmic Bowling."})-1;
-// Cosmic Lanes is available on every world, alongside Normal Lane and Crosscurrent.
-const PLAYABLE_LANES=[0,CROSSCURRENT,COSMIC_LANES];
+const GLOW_BOWL=LANES.push({name:"Glow Bowl",kind:"glow",
+  hint:"A dark lane with blue neon lighting, glowing balls, and neon alien pins. Same bowling and scoring."})-1;
+// Both glow lanes are available on every world alongside Normal Lane and Crosscurrent.
+const PLAYABLE_LANES=[0,CROSSCURRENT,COSMIC_LANES,GLOW_BOWL];
 const editionAllowsLane=index=>PLAYABLE_LANES.includes(index);
 function laneDetails(w,index){
   if(index===0)return NORMAL_LANE;
@@ -1026,8 +1029,9 @@ function startOrbit(){
   title();
 }
 function title(){
-  state="menu";pendingWorld=null;frames=[];bankBonuses=[];frame=0;ball=null;hitMessage="";rack();paintScore();setStatus("");
-  showMenu(`<p class="kicker">Alien Arcade · Orbit Lanes</p><h1>Alien Bowling</h1>
+  state="menu";pendingWorld=null;lastResult=null;frames=[];bankBonuses=[];frame=0;ball=null;hitMessage="";rack();paintScore();setStatus("");
+  const version=document.querySelector('meta[name="game-version"]')?.content||"";
+  showMenu(`<p class="kicker">Alien Arcade · Orbit Lanes ${version?`· ${version}`:""}</p><h1>Alien Bowling</h1>
     <p>Ten aliens. One ball. They’re already heckling you.</p>
     <button class="primary" data-act="worlds">Play</button>
     <div class="actions home-actions"><button data-act="help">How to play</button>${adultButton()}<button data-act="faces">Meet the aliens</button>${soundButton()}</div>${ARCADE_LINK}`);
@@ -1090,7 +1094,7 @@ const HOWTO=[
   {title:"Time it",lines:["The <b>aim ring</b> by the pins swings side to side","Roll when it lines up just off the <b>front alien</b>"],demo:demoTiming},
   {title:"Hook it",lines:["<b>Swipe up at an angle</b> for a late bend","Or pick <b>↶ Hook left</b> / <b>↷ Hook right</b> first (Q / E)","The <b class='y'>orange dots</b> show the bend"],demo:demoHook},
   {title:"Pick a ball",lines:["Choose a <b>lane and ball</b> on the match setup screen","Each ball has its own <b>speed, hook, power and aim</b>","<b>Black Hole</b> smashes · <b>Ice Moon</b> is easiest to aim"],demo:demoBalls},
-  {title:"Choose a lane",lines:["<b>Normal Lane</b>: standard ten-pin bowling on a clear lane","<b>Crosscurrent</b>: on marked frames, moving arrows show which way the current pushes the ball","<b>Cosmic Lanes</b>: a dark lane with glow-in-the-dark markings","Every world offers all three lanes, and each lane earns its own stars"],demo:demoStrike},
+  {title:"Choose a lane",lines:["<b>Normal Lane</b>: standard ten-pin bowling on a clear lane","<b>Crosscurrent</b>: on marked frames, moving arrows show which way the current pushes the ball","<b>Cosmic Lanes</b>: a dark lane with glow-in-the-dark markings","<b>Glow Bowl</b>: blue neon lighting with colored ball halos and glowing alien pins","Every world offers all four lanes, and each lane earns its own stars"],demo:demoStrike},
   {title:"Score big",lines:["<b>X Strike</b>: all ten in one roll · <b>/ Spare</b>: in two","Frame 10 gives <b>bonus rolls</b> after a strike or spare",`Stars by score (Oort: <b class='y'>★ ${WORLDS[0].stars.join(" / ")}</b>)`,`Reach the <b>Normal Lane</b> score goal to unlock the next world`],demo:demoStrike},
   {title:"The aliens",lines:["They <b>taunt</b> you and <b>panic</b> when the ball comes","They <b class='r'>laugh</b> at gutter balls and misses","Wait too long and they get <b>impatient</b>!"],demo:demoAliens},
 ];
@@ -1364,6 +1368,7 @@ function advance(){
   ready();
 }
 function result(){
+  if(state==="result")return;
   state="result";paintScore();
   const score=matchTotals()[9], old=laneBest(worldIndex,laneIndex), medal=stars(worldIndex,score,laneIndex);
   const bankBonus=bankBonuses.reduce((total,value)=>total+value,0);
@@ -1388,8 +1393,13 @@ function showResult(){
     ${bankBonus?`<p>Includes +${bankBonus} from bank strikes.</p>`:""}
     <p><span class="stars">${starText(medal)}</span> · ${score>old?"New lane best!":`Lane best ${old}${LANES[l].kind==="spare"?"/10":""}`}</p>
     <p>${canAdvance?`${WORLDS[i+1].name} is open.`:i+1<WORLDS.length?`Score ${WORLDS[i].unlock} on the Normal Lane to unlock ${WORLDS[i+1].name}.`:"You reached the Earth finals."}</p>
-    <div class="actions"><button data-act="review">Review scorecard</button>${canAdvance?`<button class="primary" data-act="world" data-index="${i+1}">Next world</button>`:""}<button ${canAdvance ? "" : 'class="primary"'} data-act="retry">Bowl again</button>
-    <button data-act="setup">Change lane or ball</button><button data-act="worlds">All worlds</button></div>
+    <div class="actions result-actions">
+      <button class="result-wide" data-act="review">Review scorecard</button>
+      ${canAdvance ? `<button class="primary result-wide" data-act="world" data-index="${i+1}">Next world</button>` : ""}
+      <button class="result-wide${canAdvance ? "" : " primary"}" data-act="retry">Bowl again</button>
+      <button data-act="worlds">All worlds</button>
+      <button data-act="setup">Change lane or ball</button>
+    </div>
     <div class="arcade-footer">${ARCADE_LINK}</div>`);
 }
 function scorecardReview(){
