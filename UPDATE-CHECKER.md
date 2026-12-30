@@ -42,15 +42,20 @@ The Alien Arcade app now includes a **launch-time update checker** that silently
    Keep `versionName` in three-part `MAJOR.MINOR.PATCH` form. `versionCode` must
    still increase monotonically because Android and the update checker compare it.
 
-2. **Build the APK**:
+2. **Build and publish the APK**:
    ```bash
-   cd ~/Documents/VSCode-Repo/games/AndroidApp
-   ./gradlew clean assembleDebug
+   cd ~/Documents/VSCode-Repo/games
+   bash AndroidApp/publish-apk.sh
    ```
+   This syncs the games, builds `app-debug.apk`, replaces the GitHub asset,
+   updates the release notes, and verifies the published release. It requires
+   the authenticated GitHub CLI (`gh`) and a committed, clean working tree.
+   To build without publishing, run `bash AndroidApp/sync-games.sh` followed by
+   `cd AndroidApp && ./gradlew clean assembleDebug`.
 
-3. **Upload to GitHub Release**:
+3. **Or upload to GitHub Release manually**:
    - Go to: https://github.com/rchouinard83/games/releases/edit/latest
-   - Replace the existing `AlienArcade.apk` with the new one
+   - Replace the existing `AlienArcade.apk` with `app/build/outputs/apk/debug/app-debug.apk` renamed to `AlienArcade.apk`
    - **Update the release notes** to include the new version code:
      ```
    versionCode: 101
@@ -69,7 +74,7 @@ The `latest` release must always have this structure:
 versionCode: N
 
 The newest Alien Arcade Android app (27 games in one app, offline, no ads).
-This release is overwritten with each new version — the download link never changes: https://github.com/rchouinard83/games/releases/download/latest/AlienArcade.apk
+Android MAJOR.MINOR.PATCH. This release is overwritten with each new version — the download link never changes: https://github.com/rchouinard83/games/releases/download/latest/AlienArcade.apk
 Install: download the APK, then allow install from this source when Android asks.
 ```
 
@@ -124,8 +129,8 @@ To reset, set the release notes back to the installed app's `versionCode` (for e
 
 ## Current Version
 
-- Android source version: `0.2.6` (`versionCode = 110`)
-- The GitHub `latest` release must use `versionCode: 110` in its notes and attach the matching APK when this build is published.
+- Android source version: `0.2.8` (`versionCode = 112`)
+- The next GitHub `latest` release must use `versionCode: 112` in its notes and attach the matching APK when this build is published.
 - The update checker is implemented, and `BuildConfig` generation is enabled.
 
 ## Future Enhancements (Optional)

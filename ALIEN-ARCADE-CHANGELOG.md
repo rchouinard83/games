@@ -4,7 +4,9 @@ Prepared 2026-12-12 from the current game files and working-tree diffs.
 
 ## Android Arcade release
 
-Android source version `0.2.6` (`versionCode: 110`) includes Alien Bowling `v1.4.0` with Cosmic Lanes, Glow Bowl, and the repaired post-game menu. This build is published as `AlienArcade.apk` on the GitHub `latest` release with release notes beginning `versionCode: 110`, so installs running version 109 receive the update prompt. The source version bump alone does not publish or update the Android app.
+Prepared Android source version `0.2.8` (`versionCode: 112`) includes Alien Bowling `v1.4.0` with Cosmic Lanes, Glow Bowl, and the repaired post-game menu. A root Pages entry point and GitHub Actions deployment workflow were also added so GitHub Pages can publish the current launcher and games.
+
+After committing and pushing these changes, run `bash AndroidApp/publish-apk.sh` to build and publish `AlienArcade.apk` on the GitHub `latest` release with release notes beginning `versionCode: 112`. The script verifies the published version and APK; the source version bump alone does not update the Android app.
 
 ## Alien Lockdown
 
@@ -21,6 +23,8 @@ File: `AlienLockdown/Alien-Lockdown-gpt.html`
 ## Alien Bowling
 
 Files: `AlienBowling/Alien-Bowling.html`, `AlienBowling/Alien-Bowling-Orbit.js`
+
+The Android app previously bundled an older bowling copy (`v1.2.0`) because its generated assets were stale. Run `AndroidApp/sync-games.sh` before the next APK build to replace them with the current source. Generated `app/src/main/assets/www/` files remain ignored and are not committed.
 
 ### Cosmic Lanes, Glow Bowl, and results (v1.4.0)
 
