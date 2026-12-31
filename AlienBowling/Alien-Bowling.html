@@ -208,12 +208,23 @@ body.splashBehind .overlay,body.splashBehind .arcade-menu{z-index:70;background:
 #panel .lane-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin: 0 0 10px; }
 #panel.arcade-panel .lane-options button { padding: 7px; }
 #panel.arcade-panel .lane-options button[aria-pressed="true"] { background: #1d4a3a; border-color: #62c594; }
-#panel #ballSelect {
-  display: block; width: 100%; min-height: 48px; padding: 8px 11px; border: 1px solid #33336e;
-  border-radius: 12px; background: #22225a; color: #eef0ff; font: 800 16px system-ui, sans-serif;
+/* ball rack: tiles instead of a drop-down, each with stats and its lane best */
+#panel .ball-options { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 6px; margin: 0 0 6px; }
+#panel.arcade-panel button.ball-tile {
+  display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-start; gap: 3px; min-width: 0;
+  padding: 8px; text-align: left; border: 1px solid #33336e; border-radius: 12px;
+  background: #20294a; background-image: linear-gradient(155deg, #20294a, #141a35); color: #eef0ff;
+  font: 800 16px/1.2 system-ui, sans-serif;
 }
-#panel :is(#ballDetails, #laneDetails) { margin: 5px 0 0; font-size: 13px; }
-#panel #ballDetails small { color: #aeb4dd; }
+#panel.arcade-panel button.ball-tile[aria-pressed="true"] { background-color: #1d4a3a; background-image: none; border-color: #62c594; box-shadow: 0 0 14px #62c59433; }
+/* dashed + dimmed tiles are balls not yet used on the selected lane */
+#panel.arcade-panel button.ball-tile.unused { border-style: dashed; opacity: .78; }
+#panel.arcade-panel button.ball-tile small { margin: 0; color: #b7c2e3; font: 400 11px/1.3 system-ui, sans-serif; }
+#panel.arcade-panel button.ball-tile .ball-lane-best { color: #8fd3c7; font-weight: 700; }
+#panel.arcade-panel button.ball-tile.unused .ball-lane-best { color: #ffd25d; }
+#panel .ball-tile .ball-swatch { width: 26px; height: 26px; border-radius: 50%; box-shadow: inset 0 0 6px #0008, 0 2px 5px #0006; }
+#panel button.ball-tile strong { font-size: 14px; line-height: 1.15; }
+#panel :is(#laneDetails) { margin: 5px 0 0; font-size: 13px; }
 #panel > .arcade-footer { margin-top: 8px; }
 #panel.arcade-panel .stars { color: #ffd25d; }
 #panel .scorecard-review { width:100%; border-collapse:collapse; margin:10px 0; font-size:13px; }
@@ -1169,9 +1180,30 @@ function worldsMenu(){
       <span>${w.name}<small>${isOpen(i)?`${PLAYABLE_LANES.reduce((sum,l)=>sum+stars(i,laneBest(i,l),l),0)}/${PLAYABLE_LANES.length*3} lane stars`:`Score ${WORLDS[i-1].unlock} on ${WORLDS[i-1].name} Normal Lane`}</small></span></button>`).join("")}</div>
     <div class="arcade-footer"><button data-act="scores">🏆 High scores</button><button data-act="menu">Back</button>${ARCADE_LINK}</div>`);
 }
-function ballDetails(){
-  const b=myBall(), [speed,hook,power,aim]=b.stats;
-  return `${b.desc}<br><small>Speed ${speed}/5 · Hook ${hook}/5 · Power ${power}/5 · Aim ${aim}/5</small>`;
+// one tile per ball for the lane the player is about to bowl on: a color swatch, the ball's
+// stats, and that lane's best score with this ball. Balls with no score yet get the dashed
+// "unused" treatment so the player can see which balls they have not tried on this lane.
+function ballTileHtml(i,j,ball){
+  const b=BALLS[ball], label=laneDetails(i,j), spare=label.kind==="spare";
+  const [speed,hook,power,aim]=b.stats, best=ballBest(i,j,ball);
+  const [c1,c2,c3]=b.colors;
+  return {best,html:`<span class="ball-swatch" aria-hidden="true" style="background:radial-gradient(circle at 32% 28%,${c1},${c2} 48%,${c3})"></span>
+    <strong>${b.name}</strong><small>${b.desc}</small>
+    <small>Speed ${speed}/5 · Hook ${hook}/5 · Power ${power}/5 · Aim ${aim}/5</small>
+    <small class="ball-lane-best">${best?`${label.name} best ${bestText(best,spare)}`:`${label.name}: not used yet`}</small>`};
+}
+function refreshBallTiles(){
+  if(state!=="setup")return;
+  const i=pendingWorld, j=pendingLane;
+  for(const tile of $("panel").querySelectorAll("[data-act='ball']")){
+    const ball=Number(tile.dataset.index);
+    if(!BALLS[ball])continue;
+    const {best,html}=ballTileHtml(i,j,ball);
+    tile.innerHTML=html;
+    tile.classList.add("ball-tile");
+    tile.classList.toggle("unused",!best);
+    tile.setAttribute("aria-pressed",String(ball===ballPick));
+  }
 }
 function laneButtonHtml(i,j,ball=ballPick){
   const best=laneBest(i,j), my=ballBest(i,j,ball), label=laneDetails(i,j), spare=label.kind==="spare";
@@ -1196,22 +1228,17 @@ function matchMenu(i, l=0){
         <div class="lane-options">${options.map(j=>`<button data-act="lane" data-index="${j}" aria-pressed="${j===pendingLane}">${laneButtonHtml(i,j)}</button>`).join("")}</div>
         <p id="laneDetails">${laneDetails(i,pendingLane).hint}</p>
       </section>
-      <section aria-label="Ball selection"><label class="kicker" for="ballSelect">Ball</label>
-        <select id="ballSelect" aria-describedby="ballDetails">${BALLS.map((b,j)=>`<option value="${j}" ${j===ballPick?"selected":""}>${b.name}</option>`).join("")}</select>
-        <p id="ballDetails">${ballDetails()}</p>
+      <section aria-label="Ball selection"><p class="kicker">Ball</p>
+        <div class="ball-options" id="ballOptions">${BALLS.map((b,j)=>{
+          const {best,html}=ballTileHtml(i,pendingLane,j);
+          return `<button data-act="ball" data-index="${j}" aria-pressed="${j===ballPick}" class="ball-tile ${best?"":"unused"}">${html}</button>`;
+        }).join("")}</div>
         <button class="primary" data-act="bowl" data-index="${i}">Bowl ▶</button>
       </section>
     </div>
     <div class="arcade-footer"><button data-act="worlds">All worlds</button><button data-act="scores">High scores</button>${ARCADE_LINK}</div>`);
-  $("ballSelect").onchange=()=>{
-    const pick=Number($("ballSelect").value);
-    if(!BALLS[pick])return;
-    ballPick=pick;
-    try{localStorage.setItem(BALL_KEY,BALLS[ballPick].id);}catch{}
-    $("ballDetails").innerHTML=ballDetails();
-    refreshLaneBests();
-    enableSound();playSound(300+ballPick*80,.1,"triangle");
-  };
+  refreshBallTiles(); // keep tile classes and lane-specific state in sync after every setup render
+  // no onchange needed: tile clicks are handled by the "ball" action in act()
 }
 // ---------- How to play: short pages, each with a little animated demo ----------
 const HOWTO=[
@@ -1664,6 +1691,15 @@ function act(name,i){
       pendingLane=i;
       $("laneDetails").textContent=laneDetails(pendingWorld,i).hint;
       for(const b of $("panel").querySelectorAll("[data-act='lane']"))b.setAttribute("aria-pressed",String(Number(b.dataset.index)===i));
+      refreshBallTiles(); // each tile shows the best for the newly selected lane
+      break;
+    case "ball":
+      if(state!=="setup"||!BALLS[i])break;
+      ballPick=i;
+      try{localStorage.setItem(BALL_KEY,BALLS[ballPick].id);}catch{}
+      refreshBallTiles();
+      refreshLaneBests();
+      enableSound();playSound(300+ballPick*80,.1,"triangle");
       break;
     case "bowl":if(state==="setup"&&i===pendingWorld)start(i,pendingLane,ballPick);break;
     case "retry":start(worldIndex,laneIndex,matchBall);break; // same stage, lane and ball
