@@ -223,6 +223,25 @@ body.splashBehind .overlay,body.splashBehind .arcade-menu{z-index:70;background:
 #panel .scorecard-review tbody th { color:var(--menu-accent,#e8ff83); }
 #panel .scorecard-review td:last-child, #panel .scorecard-review thead th:last-child { color:#ffd25d; font-weight:800; }
 #panel .scorecard-note { margin:4px 0 10px; color:#aeb4dd; font-size:12px; }
+#panel.arcade-panel .ball-best { display:block; margin:1px 0 0; color:#8fd3c7; font-size:11px; font-weight:700; line-height:1.25; }
+#panel p.ball-best { margin-top:4px; }
+/* high scores: stage sections with each lane's best and its per-ball bests */
+#panel .best-note { margin:2px 0 8px; font-size:12px; color:#aeb4dd; }
+#panel .best-list { text-align:left; margin:8px 0 10px; display:grid; gap:8px; }
+#panel .best-stage { border:1px solid #33336e; border-radius:12px; padding:8px 10px; background:#1a1a44; }
+#panel .best-stage h3 { margin:0 0 6px; font-size:14px; color:var(--menu-accent,#e8ff83); letter-spacing:-.01em; }
+#panel .best-stage h3 small { color:#aeb4dd; font-size:11px; font-weight:700; }
+#panel .best-lanes, #panel .best-balls { list-style:none; margin:0; padding:0; }
+#panel .best-lanes { display:grid; gap:6px; }
+#panel .best-lane { border-top:1px solid #ffffff14; padding-top:6px; }
+#panel .best-lane:first-child { border-top:0; padding-top:0; }
+#panel .best-lane-head { display:flex; justify-content:space-between; align-items:baseline; gap:8px; font-size:13px; color:#eef0ff; }
+#panel .best-lane-head b { color:#ffd25d; font-size:14px; }
+#panel .best-balls { margin:3px 0 0; display:grid; gap:2px; }
+#panel .best-balls li { display:flex; justify-content:space-between; gap:8px; font-size:11px; color:#b7c2e3; }
+#panel .best-balls b { color:#dfe6ff; font-weight:800; }
+#panel .best-empty { display:block; margin-top:2px; font-size:11px; color:#8b93bd; }
+#panel .best-lane + .best-lane { margin-top:2px; }
 #panel.arcade-panel .result-actions > .result-wide { grid-column:1 / -1; }
 
 #panel.arcade-panel .arcade-footer {
@@ -474,46 +493,53 @@ const CHARS = (() => {
     // draw a character centred at (x, y), body radius s; hop = cheering jump height
     draw(c, id, x, y, s, t, hop = 0, tilt = 0, hit = 0) { const ch = this.byId(id); c.save(); c.translate(x, y - hop); c.rotate(tilt); c.scale(ch.fit, ch.fit); c.lineCap = "round"; ch.draw(c, t, s, hit); c.restore(); } };
 })();
+// id is the save identity for each stage; it must never change, so saved scores stay with the stage
 const WORLDS=[
-  {name:"Oort Gate",caption:"Ice drift",sky:"#192c58",ground:"#335888",trim:"#9df4ff",event:"Ice shear",hint:"The ice nudges your ball sideways.",kind:"ice",beat:1.7,unlock:65,stars:[65,105,150]},
-  {name:"Jupiter",caption:"Storm gusts",sky:"#341b43",ground:"#79435b",trim:"#ffe086",event:"Storm gust",hint:"Read the arrows and aim into the gust.",kind:"wind",beat:2,unlock:75,stars:[75,115,160]},
-  {name:"Mars",caption:"Crystal blockers",sky:"#41233d",ground:"#883f48",trim:"#ffad8f",event:"Crystal crossing",hint:"Wait for a gap or bowl around the crystal.",kind:"crystal",beat:2.23,unlock:85,stars:[85,125,165]},
-  {name:"Earth",caption:"Saucer traffic",sky:"#16244a",ground:"#24536b",trim:"#a8ff91",event:"Saucer traffic",hint:"Time your roll between the saucers.",kind:"saucer",beat:2.5,unlock:0,stars:[90,135,175]},
+  {id:"oort-gate",name:"Oort Gate",caption:"Ice drift",sky:"#192c58",ground:"#335888",trim:"#9df4ff",event:"Ice shear",hint:"The ice nudges your ball sideways.",kind:"ice",beat:1.7,unlock:65,stars:[65,105,150]},
+  {id:"jupiter",name:"Jupiter",caption:"Storm gusts",sky:"#341b43",ground:"#79435b",trim:"#ffe086",event:"Storm gust",hint:"Read the arrows and aim into the gust.",kind:"wind",beat:2,unlock:75,stars:[75,115,160]},
+  {id:"mars",name:"Mars",caption:"Crystal blockers",sky:"#41233d",ground:"#883f48",trim:"#ffad8f",event:"Crystal crossing",hint:"Wait for a gap or bowl around the crystal.",kind:"crystal",beat:2.23,unlock:85,stars:[85,125,165]},
+  {id:"earth",name:"Earth",caption:"Saucer traffic",sky:"#16244a",ground:"#24536b",trim:"#a8ff91",event:"Saucer traffic",hint:"Time your roll between the saucers.",kind:"saucer",beat:2.5,unlock:0,stars:[90,135,175]},
 ];
 const STORAGE="alienArcade.bowling.v1", FINISH_Y=17.5, HALF_LANE=1.13, PIN_R=.153, BALL_R=.185;
 const BALL_SPEED=7.5, BALL_MASS=1.6, PIN_TIP_SPEED=2.6, PIN_MASS=.5, COLLISION_RESTITUTION=.74;
 // ---------- the ball rack: each ball rolls differently ----------
   // speed = how fast it rolls, mass = how hard it hits pins, hook = how much a hook bends it, wobble = how quickly the aim marker swings
+// id is the save identity for each ball, so a saved score stays with its ball when this list changes
 const BALLS=[
-  {name:"Comet",desc:"All-rounder. Good at everything.",colors:["#eaffc7","#7db84f","#233f49"],speed:1,mass:1,hook:1,wobble:1,stats:[3,3,3,3]},
-  {name:"Ice Moon",desc:"Light and steady. Easiest to aim.",colors:["#ffffff","#9fe8ff","#1a5a90"],speed:.88,mass:.8,hook:.7,wobble:.7,stats:[2,2,2,5]},
-  {name:"Plasma",desc:"Bends like crazy on a hook.",colors:["#ffe0ff","#c77dff","#3a1460"],speed:1,mass:.95,hook:1.75,wobble:1.05,stats:[3,5,3,2]},
-  {name:"Meteor",desc:"Fast and heavy, but the aim jumps around.",colors:["#fff0c0","#ff8f5d","#5a1a10"],speed:1.24,mass:1.12,hook:.8,wobble:1.3,stats:[5,2,4,1]},
-  {name:"Black Hole",desc:"Slow, but smashes everything it touches.",colors:["#c9b6ff","#3a2a6a","#05030c"],speed:.8,mass:1.78,hook:1.1,wobble:.9,stats:[1,3,5,3]},
+  {id:"comet",name:"Comet",desc:"All-rounder. Good at everything.",colors:["#eaffc7","#7db84f","#233f49"],speed:1,mass:1,hook:1,wobble:1,stats:[3,3,3,3]},
+  {id:"ice-moon",name:"Ice Moon",desc:"Light and steady. Easiest to aim.",colors:["#ffffff","#9fe8ff","#1a5a90"],speed:.88,mass:.8,hook:.7,wobble:.7,stats:[2,2,2,5]},
+  {id:"plasma",name:"Plasma",desc:"Bends like crazy on a hook.",colors:["#ffe0ff","#c77dff","#3a1460"],speed:1,mass:.95,hook:1.75,wobble:1.05,stats:[3,5,3,2]},
+  {id:"meteor",name:"Meteor",desc:"Fast and heavy, but the aim jumps around.",colors:["#fff0c0","#ff8f5d","#5a1a10"],speed:1.24,mass:1.12,hook:.8,wobble:1.3,stats:[5,2,4,1]},
+  {id:"black-hole",name:"Black Hole",desc:"Slow, but smashes everything it touches.",colors:["#c9b6ff","#3a2a6a","#05030c"],speed:.8,mass:1.78,hook:1.1,wobble:.9,stats:[1,3,5,3]},
 ];
 const BALL_KEY="alienArcade.bowling.ball";
 let ballPick=0;
-try{const saved=Number(localStorage.getItem(BALL_KEY));if(BALLS[saved])ballPick=saved;}catch{}
+try{
+  const saved=localStorage.getItem(BALL_KEY);
+  const byId=BALLS.findIndex(ball=>ball.id===saved), byIndex=Number(saved);
+  if(byId>=0)ballPick=byId;else if(BALLS[byIndex])ballPick=byIndex; // older saves stored the list position
+}catch{}
 const myBall=()=>BALLS[ballPick];
 const BANK_BONUS=5;
 const SPARE_PATTERNS=[
   [6], [9], [0], [1,3], [2,5], [3,6], [5,9], [0,1,4], [4,6], [1,4,7],
 ];
 const SPARE_STARS=[3,6,8];
+// id is the save identity for each lane; it must never change, so saved scores stay with the lane
 const LANES=[
-  {name:"Normal Lane"},
-  {name:"Bumper Rails",kind:"rails",hint:`No gutters. A strike after a rail bounce earns +${BANK_BONUS} bonus points, so 300 isn’t the limit.`},
-  {name:"Gravity Well",kind:"gravity",hint:"The glowing well pulls the ball sideways. Aim against the pull."},
-  {name:"Staggered Rack",kind:"stagger",hint:"The pin rows are offset and mirror each frame. Find the new pocket."},
-  {name:"Spare Rescue",kind:"spare",hint:`One shot per setup. Clear ${SPARE_STARS.join(", ")} of ${SPARE_PATTERNS.length} for stars.`},
-  {name:"Moving Pins",kind:"moving",hint:"On some frames, the whole rack slides while you aim. It stops when you roll."},
+  {id:"normal",name:"Normal Lane"},
+  {id:"rails",name:"Bumper Rails",kind:"rails",hint:`No gutters. A strike after a rail bounce earns +${BANK_BONUS} bonus points, so 300 isn’t the limit.`},
+  {id:"gravity",name:"Gravity Well",kind:"gravity",hint:"The glowing well pulls the ball sideways. Aim against the pull."},
+  {id:"stagger",name:"Staggered Rack",kind:"stagger",hint:"The pin rows are offset and mirror each frame. Find the new pocket."},
+  {id:"spare",name:"Spare Rescue",kind:"spare",hint:`One shot per setup. Clear ${SPARE_STARS.join(", ")} of ${SPARE_PATTERNS.length} for stars.`},
+  {id:"moving",name:"Moving Pins",kind:"moving",hint:"On some frames, the whole rack slides while you aim. It stops when you roll."},
 ];
-const NORMAL_LANE={name:"Normal Lane",hint:"Standard ten-pin bowling with a clear lane."};
-const CROSSCURRENT=LANES.push({name:"Crosscurrent",kind:"crosscurrent",
+const NORMAL_LANE={id:"normal",name:"Normal Lane",hint:"Standard ten-pin bowling with a clear lane."};
+const CROSSCURRENT=LANES.push({id:"crosscurrent",name:"Crosscurrent",kind:"crosscurrent",
   hint:"On marked frames, moving arrows show which way the current pushes the ball."})-1;
-const COSMIC_LANES=LANES.push({name:"Cosmic Lanes",kind:"cosmic",
+const COSMIC_LANES=LANES.push({id:"cosmic",name:"Cosmic Lanes",kind:"cosmic",
   hint:"A dark, glow-in-the-dark lane inspired by Cosmic Bowling."})-1;
-const GLOW_BOWL=LANES.push({name:"Glow Bowl",kind:"glow",
+const GLOW_BOWL=LANES.push({id:"glow",name:"Glow Bowl",kind:"glow",
   hint:"A black neon bowling alley with a ceiling full of downward UV lights, fluorescent alien pins, and glowing gutters."})-1;
 // Both glow lanes are available on every world alongside Normal Lane and Crosscurrent.
 const PLAYABLE_LANES=[0,CROSSCURRENT,COSMIC_LANES,GLOW_BOWL];
@@ -522,20 +548,79 @@ function laneDetails(w,index){
   if(index===0)return NORMAL_LANE;
   return LANES[index];
 }
-const LANE_STORAGE="alienArcade.bowling.lanes.v2";
-const validScore=(v,max)=>Number.isInteger(v)&&v>=0&&v<=max?v:0;
-const laneMax=l=>LANES[l].kind==="spare"?SPARE_PATTERNS.length:LANES[l].kind==="rails"?300+12*BANK_BONUS:300;
-let records=[], storedLanes=[];
-try{
-  const saved=JSON.parse(localStorage.getItem(STORAGE));
-  if(Array.isArray(saved))records=saved.map(score=>validScore(score,300));
-}catch{}
-try{
-  const saved=JSON.parse(localStorage.getItem(LANE_STORAGE));
-  if(Array.isArray(saved))storedLanes=saved;
-}catch{}
-const laneRecords=WORLDS.map((_,w)=>LANES.map((_,l)=>validScore(storedLanes[w]?.[l],laneMax(l))));
-let worldIndex=0, laneIndex=0, frames=[], bankBonuses=[], frame=0, pins=[], ball=null, position=0, time=0, rollTime=0;
+const laneMaxKind=kind=>kind==="spare"?SPARE_PATTERNS.length:kind==="rails"?300+12*BANK_BONUS:300;
+const laneMax=l=>laneMaxKind(LANES[l].kind);
+// ---------- high scores: one save per stage, lane and ball, kept safe across updates ----------
+// Scores live in their own versioned key, filed under the stable ids of the stage, lane and ball
+// (never their position in a list). So a future update can add, rename or reorder stages, lanes
+// or balls without moving or losing a saved score. The loader also keeps entries it doesn't
+// recognise, so a build that is missing a stage or lane never erases that stage's scores.
+// Never rename SCORES_KEY or the ids; to change the layout, add a migration below.
+const SCORES_KEY="alienArcade.bowling.scores.v3", SCORES_SCHEMA=1;
+const LEGACY_BEST_KEY=STORAGE, LEGACY_LANES_KEY="alienArcade.bowling.lanes.v2"; // old list-position saves
+const scoreValue=value=>{const n=Number(value);return Number.isInteger(n)&&n>=0&&n<=9999?n:0;};
+const scoreStore={schema:SCORES_SCHEMA,stages:{}};
+function scoreEntry(stageId,laneId,create=false){
+  const stages=scoreStore.stages;
+  if(!stages[stageId]){if(!create)return null;stages[stageId]={lanes:{}};}
+  const lanes=stages[stageId].lanes||(stages[stageId].lanes={});
+  if(!lanes[laneId]){if(!create)return null;lanes[laneId]={best:0,balls:{}};}
+  if(!lanes[laneId].balls||typeof lanes[laneId].balls!=="object")lanes[laneId].balls={};
+  return lanes[laneId];
+}
+function saveScores(){try{localStorage.setItem(SCORES_KEY,JSON.stringify(scoreStore));}catch{}}
+function loadScores(){
+  let saved=null;
+  try{saved=JSON.parse(localStorage.getItem(SCORES_KEY));}catch{}
+  if(!saved||typeof saved!=="object"||!saved.stages||typeof saved.stages!=="object")return;
+  for(const [stageId,stage] of Object.entries(saved.stages)){
+    if(!stage||typeof stage!=="object"||!stage.lanes||typeof stage.lanes!=="object")continue;
+    for(const [laneId,entry] of Object.entries(stage.lanes)){
+      if(!entry||typeof entry!=="object")continue;
+      const out=scoreEntry(stageId,laneId,true);
+      out.best=Math.max(out.best,scoreValue(entry.best));
+      for(const [ballId,score] of Object.entries(entry.balls&&typeof entry.balls==="object"?entry.balls:{}))
+        out.balls[ballId]=Math.max(out.balls[ballId]??0,scoreValue(score));
+    }
+  }
+}
+// Older versions filed the best score by list position (stage index, then lane index) and did not
+// remember the ball. Copy those into the id-keyed store once, keeping the overall lane best.
+function migrateLegacyScores(){
+  let changed=false, legacy=[];
+  try{legacy.push(JSON.parse(localStorage.getItem(LEGACY_BEST_KEY)));}catch{}
+  if(Array.isArray(legacy[0]))legacy[0].forEach((value,w)=>{
+    const score=scoreValue(value), world=WORLDS[w];
+    if(score>0&&world&&recordScore(world.id,"normal",null,score).lane)changed=true;
+  });
+  let lanes=null;
+  try{lanes=JSON.parse(localStorage.getItem(LEGACY_LANES_KEY));}catch{}
+  if(Array.isArray(lanes))lanes.forEach((row,w)=>{
+    if(!Array.isArray(row)||!WORLDS[w])return;
+    row.forEach((value,l)=>{
+      const score=scoreValue(value), lane=LANES[l];
+      if(score>0&&lane&&recordScore(WORLDS[w].id,lane.id,null,score).lane)changed=true;
+    });
+  });
+  return changed;
+}
+// Record a finished match. ballId null means "any ball": only the lane best is touched.
+function recordScore(stageId,laneId,ballId,score){
+  const entry=scoreEntry(stageId,laneId,true), value=scoreValue(score);
+  const before=entry.best??0, beforeBall=ballId?(entry.balls[ballId]??0):0;
+  if(value>before)entry.best=value;
+  if(ballId&&value>beforeBall)entry.balls[ballId]=value;
+  const lane=value>before, ball=Boolean(ballId)&&value>beforeBall;
+  if(lane||ball)saveScores();
+  return {lane,ball,before,beforeBall};
+}
+const bestWith=(stageId,laneId,ballId=null)=>{
+  const entry=scoreEntry(stageId,laneId);
+  return entry?(ballId?(entry.balls[ballId]??0):(entry.best??0)):0;
+};
+loadScores();
+migrateLegacyScores();
+let worldIndex=0, laneIndex=0, matchBall=0, frames=[], bankBonuses=[], frame=0, pins=[], ball=null, position=0, time=0, rollTime=0;
 let state="menu", resumeState="aim", last=0, carry=0, width=0,height=0,ratio=1, hitMessage="", hitCount=0, downCount=0, streakNow=0;
 let lastResult=null;
 let audioCtx,gesture=null,hook=0;
@@ -544,10 +629,11 @@ const hookProgress=y=>clamp((y-HOOK_START)/HOOK_DISTANCE,0,1);
 const hookFromSwipe=(dx,up)=>Math.abs(dx)>=10?MAX_HOOK*clamp(dx/Math.max(18,up)*1.75,-1,1):null;
 const world=()=>WORLDS[worldIndex];
 const lane=()=>laneDetails(worldIndex,laneIndex);
-const laneBest=(w,l)=>l===0?(records[w]??0):laneRecords[w][l];
+const laneBest=(w,l)=>bestWith(WORLDS[w].id,LANES[l].id);
+const ballBest=(w,l,b)=>bestWith(WORLDS[w].id,LANES[l].id,BALLS[b].id);
 const starText=n=>"★".repeat(n)+"☆".repeat(3-n);
 const rolls=()=>frames[frame];
-const isOpen=i=>i===0||(records[i-1]??0)>=WORLDS[i-1].unlock;
+const isOpen=i=>i===0||laneBest(i-1,0)>=WORLDS[i-1].unlock;
 const stars=(i,score,l=0)=>(LANES[l].kind==="spare"?SPARE_STARS:WORLDS[i].stars).filter(target=>score>=target).length;
 const spareLane=()=>lane().kind==="spare";
 // sound on/off, remembered between visits
@@ -1034,7 +1120,34 @@ function title(){
   showMenu(`<p class="kicker">Alien Arcade · Orbit Lanes ${version?`· ${version}`:""}</p><h1>Alien Bowling</h1>
     <p>Ten aliens. One ball. They’re already heckling you.</p>
     <button class="primary" data-act="worlds">Play</button>
-    <div class="actions home-actions"><button data-act="help">How to play</button>${adultButton()}<button data-act="faces">Meet the aliens</button>${soundButton()}</div>${ARCADE_LINK}`);
+    <div class="actions home-actions"><button data-act="help">How to play</button>${adultButton()}<button data-act="faces">Meet the aliens</button>${soundButton()}</div>
+    <div class="arcade-footer"><button data-act="scores">🏆 High scores</button>${ARCADE_LINK}</div>`);
+}
+// ---------- high scores: best score per stage, lane and ball, kept in the save across updates ----------
+// Lists every stage, with each playable lane's best score and, under it, the best score for each
+// ball used on that lane. A lane with no record yet still appears so there is a target to beat.
+let scoresBack="title"; // the menu the high scores screen was opened from
+function highScoresMenu(back){
+  state="scores";if(back)scoresBack=back;
+  const rows=WORLDS.map((world,wi)=>{
+    const lanes=PLAYABLE_LANES.map(l=>{
+      const label=LANES[l], spare=label.kind==="spare", entry=scoreEntry(world.id,label.id);
+      const laneScore=entry?entry.best:0;
+      const balls=entry?Object.entries(entry.balls).filter(([,score])=>score>0)
+        .sort((a,b)=>b[1]-a[1]).map(([id,score])=>{
+          const ball=BALLS.find(b=>b.id===id);
+          return `<li><span>${ball?ball.name:"Unknown ball"}</span><b>${bestText(score,spare)}</b></li>`;
+        }):[];
+      return `<li class="best-lane"><span class="best-lane-head"><span>${label.name}</span><b>${laneScore?bestText(laneScore,spare):"–"}</b></span>
+        ${balls.length?`<ul class="best-balls">${balls.join("")}</ul>`:`<small class="best-empty">No scores yet</small>`}</li>`;
+    }).join("");
+    const played=PLAYABLE_LANES.some(l=>laneBest(wi,l)>0);
+    return `<section class="best-stage"><h3>${world.name}${played?"":' <small>Not bowled yet</small>'}</h3><ul class="best-lanes">${lanes}</ul></section>`;
+  }).join("");
+  showMenu(`<div class="kicker">Alien Bowling · Saved on this device</div><h2>High scores</h2>
+    <p class="best-note">Best score for every stage, lane and ball. Scores stay saved when the game updates.</p>
+    <div class="best-list">${rows}</div>
+    <div class="arcade-footer"><button class="primary" data-act="worlds">Choose a World</button><button data-act="scoresBack">Back</button>${ARCADE_LINK}</div>`);
 }
 function facesMenu(){
   state="faces";
@@ -1054,11 +1167,23 @@ function worldsMenu(){
     <div class="worlds arcade-stages">${WORLDS.map((w,i)=>`<button class="arcade-stage" data-act="world" data-index="${i}" ${isOpen(i)?"":"disabled"}>
       <i class="arcade-planet" data-world="${i}" aria-hidden="true"></i>
       <span>${w.name}<small>${isOpen(i)?`${PLAYABLE_LANES.reduce((sum,l)=>sum+stars(i,laneBest(i,l),l),0)}/${PLAYABLE_LANES.length*3} lane stars`:`Score ${WORLDS[i-1].unlock} on ${WORLDS[i-1].name} Normal Lane`}</small></span></button>`).join("")}</div>
-    <div class="arcade-footer"><button data-act="menu">Back</button>${ARCADE_LINK}</div>`);
+    <div class="arcade-footer"><button data-act="scores">🏆 High scores</button><button data-act="menu">Back</button>${ARCADE_LINK}</div>`);
 }
 function ballDetails(){
   const b=myBall(), [speed,hook,power,aim]=b.stats;
   return `${b.desc}<br><small>Speed ${speed}/5 · Hook ${hook}/5 · Power ${power}/5 · Aim ${aim}/5</small>`;
+}
+function laneButtonHtml(i,j,ball=ballPick){
+  const best=laneBest(i,j), my=ballBest(i,j,ball), label=laneDetails(i,j), spare=label.kind==="spare";
+  return `<span>${label.name}<small><span class="stars" aria-label="${stars(i,best,j)} stars">${starText(stars(i,best,j))}</span> · ${best?bestText(best,spare):"No score"}<em class="ball-best">${my?`${BALLS[ball].name} best ${bestText(my,spare)}`:`${BALLS[ball].name}: no score yet`}</em></small></span>`;
+}
+function refreshLaneBests(){
+  if(state!=="setup")return;
+  for(const b of $("panel").querySelectorAll("[data-act='lane']")){
+    const j=Number(b.dataset.index);
+    b.innerHTML=laneButtonHtml(pendingWorld,j);
+    b.setAttribute("aria-pressed",String(j===pendingLane));
+  }
 }
 function matchMenu(i, l=0){
   if(!WORLDS[i]||!isOpen(i))return;
@@ -1068,8 +1193,7 @@ function matchMenu(i, l=0){
   showMenu(`<p class="kicker">Alien Bowling · Match setup</p><h2>${w.name}</h2>
     <div class="match-options">
       <section aria-label="Lane selection"><p class="kicker">Lane</p>
-        <div class="lane-options">${options.map(j=>{const best=laneBest(i,j),label=laneDetails(i,j);return `<button data-act="lane" data-index="${j}" aria-pressed="${j===pendingLane}">
-          <span>${label.name}<small><span class="stars" aria-label="${stars(i,best,j)} stars">${starText(stars(i,best,j))}</span>${best?` · ${best}${label.kind==="spare"?"/10":""}`:""}</small></span></button>`;}).join("")}</div>
+        <div class="lane-options">${options.map(j=>`<button data-act="lane" data-index="${j}" aria-pressed="${j===pendingLane}">${laneButtonHtml(i,j)}</button>`).join("")}</div>
         <p id="laneDetails">${laneDetails(i,pendingLane).hint}</p>
       </section>
       <section aria-label="Ball selection"><label class="kicker" for="ballSelect">Ball</label>
@@ -1078,13 +1202,14 @@ function matchMenu(i, l=0){
         <button class="primary" data-act="bowl" data-index="${i}">Bowl ▶</button>
       </section>
     </div>
-    <div class="arcade-footer"><button data-act="worlds">All worlds</button>${ARCADE_LINK}</div>`);
+    <div class="arcade-footer"><button data-act="worlds">All worlds</button><button data-act="scores">High scores</button>${ARCADE_LINK}</div>`);
   $("ballSelect").onchange=()=>{
     const pick=Number($("ballSelect").value);
     if(!BALLS[pick])return;
     ballPick=pick;
-    try{localStorage.setItem(BALL_KEY,String(ballPick));}catch{}
+    try{localStorage.setItem(BALL_KEY,BALLS[ballPick].id);}catch{}
     $("ballDetails").innerHTML=ballDetails();
+    refreshLaneBests();
     enableSound();playSound(300+ballPick*80,.1,"triangle");
   };
 }
@@ -1181,11 +1306,12 @@ function demoAliens(c,tt,w,h){
       c.fillStyle="#fffbe8";c.beginPath();c.roundRect(bx,h*.12,tw,22,9);c.fill();c.beginPath();c.moveTo(x-5,h*.12+21);c.lineTo(x+5,h*.12+21);c.lineTo(x,h*.12+30);c.fill();
       c.fillStyle="#1d1a33";c.textAlign="center";c.textBaseline="middle";c.fillText(lines[say],bx+tw/2,h*.12+11.5);}});
 }
-function start(i, l=0){
+function start(i, l=0, b=ballPick){
   if(!editionAllowsLane(l))l=0;
   if(!WORLDS[i]||!LANES[l]||!isOpen(i))return;
+  if(BALLS[b])ballPick=b; // the ball picked on the setup screen is the ball this match is scored with
   pendingWorld=null;
-  worldIndex=i;laneIndex=l;frames=Array.from({length:10},()=>[]);bankBonuses=Array(10).fill(0);frame=0;time=0;position=0;hook=0;rack(true);ready();
+  worldIndex=i;laneIndex=l;matchBall=ballPick;frames=Array.from({length:10},()=>[]);bankBonuses=Array(10).fill(0);frame=0;time=0;position=0;hook=0;rack(true);ready();
 }
 function ready(){
   state="aim";gesture=null;tauntT=.9;slideDirection=0;poked();ball=null;bubbles=[];hitMessage="";splashEnd();$("overlay").hidden=true;showControls(true);paintScore();setStatus(hint());
@@ -1370,28 +1496,25 @@ function advance(){
 function result(){
   if(state==="result")return;
   state="result";paintScore();
-  const score=matchTotals()[9], old=laneBest(worldIndex,laneIndex), medal=stars(worldIndex,score,laneIndex);
+  const score=matchTotals()[9]??0, spare=spareLane();
   const bankBonus=bankBonuses.reduce((total,value)=>total+value,0);
-  if(score>old){
-    if(laneIndex===0){
-      records[worldIndex]=score;
-      try{localStorage.setItem(STORAGE,JSON.stringify(records));}catch{}
-    }else{
-      laneRecords[worldIndex][laneIndex]=score;
-      try{localStorage.setItem(LANE_STORAGE,JSON.stringify(laneRecords));}catch{}
-    }
-  }
+  const saved=recordScore(WORLDS[worldIndex].id,LANES[laneIndex].id,BALLS[matchBall].id,score);
+  const old=saved.before, oldBall=saved.beforeBall, ballName=BALLS[matchBall].name;
+  const medal=stars(worldIndex,score,laneIndex);
   const next=worldIndex+1, canAdvance=next<WORLDS.length&&isOpen(next);
-  lastResult={worldIndex,laneIndex,score,old,medal,bankBonus,canAdvance};
+  lastResult={worldIndex,laneIndex,ballIndex:matchBall,score,old,oldBall,ballName,newLaneBest:saved.lane,newBallBest:saved.ball,medal,bankBonus,canAdvance};
   showResult();
 }
+const bestText=(value,spare)=>`${value}${spare?"/10":""}`;
 function showResult(){
   if(!lastResult)return;
-  const {worldIndex:i,laneIndex:l,score,old,medal,bankBonus,canAdvance}=lastResult;
+  const {worldIndex:i,laneIndex:l,score,old,oldBall,ballName,newLaneBest,newBallBest,medal,bankBonus,canAdvance}=lastResult;
+  const spare=LANES[l].kind==="spare";
   state="result";
-  showMenu(`<div class="kicker">${WORLDS[i].name} · ${laneDetails(i,l).name}</div><h2>${LANES[l].kind==="spare"?`${score}/10 spares rescued`:`${score} points`}</h2>
+  showMenu(`<div class="kicker">${WORLDS[i].name} · ${laneDetails(i,l).name}</div><h2>${spare?`${score}/10 spares rescued`:`${score} points`}</h2>
     ${bankBonus?`<p>Includes +${bankBonus} from bank strikes.</p>`:""}
-    <p><span class="stars">${starText(medal)}</span> · ${score>old?"New lane best!":`Lane best ${old}${LANES[l].kind==="spare"?"/10":""}`}</p>
+    <p><span class="stars">${starText(medal)}</span> · ${newLaneBest?"New lane best!":`Lane best ${bestText(old,spare)}`}</p>
+    <p class="ball-best">${ballName} best: ${newBallBest?`${bestText(score,spare)} (new ball best!)`:bestText(oldBall,spare)}</p>
     <p>${canAdvance?`${WORLDS[i+1].name} is open.`:i+1<WORLDS.length?`Score ${WORLDS[i].unlock} on the Normal Lane to unlock ${WORLDS[i+1].name}.`:"You reached the Earth finals."}</p>
     <div class="actions result-actions">
       <button class="result-wide" data-act="review">Review scorecard</button>
@@ -1542,11 +1665,15 @@ function act(name,i){
       $("laneDetails").textContent=laneDetails(pendingWorld,i).hint;
       for(const b of $("panel").querySelectorAll("[data-act='lane']"))b.setAttribute("aria-pressed",String(Number(b.dataset.index)===i));
       break;
-    case "bowl":if(state==="setup"&&i===pendingWorld)start(i,pendingLane);break;
-    case "retry":start(worldIndex,laneIndex);break;
+    case "bowl":if(state==="setup"&&i===pendingWorld)start(i,pendingLane,ballPick);break;
+    case "retry":start(worldIndex,laneIndex,matchBall);break; // same stage, lane and ball
     case "setup":matchMenu(worldIndex,laneIndex);break;
     case "review":if(state==="result")scorecardReview();break;
     case "results":if(state==="review")showResult();break;
+    case "scores":highScoresMenu(state==="setup"?"setup":state==="menu"&&!pendingWorld&&$("panel").querySelector(".arcade-stages")?"worlds":"title");break;
+    case "scoresBack":
+      if(scoresBack==="setup"){pendingWorld=null;worldsMenu();}else if(scoresBack==="worlds")worldsMenu();else title();
+      break;
     case "help":helpBack=state==="pause"?"pause":"menu";help(clamp(i||0,0,HOWTO.length-1));break;
     case "helpBack":helpBack==="pause"?pause():title();break;
     case "sound":toggleSound();break;
