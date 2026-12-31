@@ -66,10 +66,13 @@ trap 'rm -f "$NOTES_FILE"' EXIT
 printf '%s\n' "$NOTES" > "$NOTES_FILE"
 
 echo "Publishing Alien Arcade $VERSION_NAME (versionCode $VERSION_CODE)..."
-# Keep the old notes during asset deletion so the updater does not prompt early.
-gh release edit latest --repo rchouinard83/games --delete-asset AlienArcade.apk >/dev/null
-# The #label sets the required permanent asset name instead of app-debug.apk.
-gh release upload latest "$APK#AlienArcade.apk" --repo rchouinard83/games --clobber
+# The asset keeps its file name, so upload a copy named AlienArcade.apk (the app and the permanent link download that
+# name; "file#text" would only set a display label). --clobber replaces the old APK in one step, and the notes, which
+# the app's update check reads, change only after the new APK is there.
+UPLOAD_DIR="$(mktemp -d)"
+trap 'rm -f "$NOTES_FILE"; rm -rf "$UPLOAD_DIR"' EXIT
+cp "$APK" "$UPLOAD_DIR/AlienArcade.apk"
+gh release upload latest "$UPLOAD_DIR/AlienArcade.apk" --repo rchouinard83/games --clobber
 gh release edit latest --repo rchouinard83/games --notes-file "$NOTES_FILE" >/dev/null
 
 # Confirm both the updater's version and the exact uploaded APK.
