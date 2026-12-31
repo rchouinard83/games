@@ -401,7 +401,7 @@ function createOrbitBowling(canvas){
       for(const light of sideLights)light.intensity=.08;
       deckMaterial.envMapIntensity=.12;ballMat.envMapIntensity=.32;
       deckMaterial.emissive.setHex(0x06152f);deckMaterial.emissiveIntensity=.18;
-      for(const light of glowFixtures)light.intensity=2.1;
+      for(const light of glowFixtures)light.intensity=3.2;
       for(const tube of glowTubes){tube.visible=true;tube.material.color.setHex(tube.userData.neon);}
       for(const strip of glowWallNeon){
         strip.visible=true;
@@ -871,10 +871,11 @@ function createOrbitBowling(canvas){
       glowTube(glowRoom,0xb9cbff,x,4.072,z,.44,.045,.52,0x91aaff);
       const halo=new THREE.Mesh(new THREE.PlaneGeometry(1.65,1.65),new THREE.MeshBasicMaterial({map:lampGlowMap,color:0x91aaff,transparent:true,opacity:.48,blending:THREE.AdditiveBlending,depthWrite:false,toneMapped:false}));
       halo.rotation.x=-Math.PI/2;halo.position.set(x,4.045,z);glowRoom.add(halo);glowLampHalos.push(halo);
-      // Five broad spots light the alley; the repeated emissive lamps supply the visible ceiling grid.
-      if(z===-6.8){
-        const light=new THREE.SpotLight(0x82a2ff,2.1,27,.92,.72,1.1);
-        light.position.set(x,4.02,z);light.target.position.set(x,0,z-3.2);light.layers.enable(1);
+      // One broad source lights the whole alley; the emissive ceiling grid supplies the visible detail.
+      // Every additional real light is evaluated by each lit material in every scene pass.
+      if(z===-6.8&&x===0){
+        const light=new THREE.SpotLight(0x82a2ff,3.2,32,1.18,.72,1.1);
+        light.position.set(x,4.02,z);light.target.position.set(x,0,z-5);light.layers.enable(1);
         glowRoom.add(light,light.target);glowFixtures.push(light);
       }
       // A soft additive cone makes each lamp's downward light visible in the dark air.
@@ -904,7 +905,9 @@ function createOrbitBowling(canvas){
     glowTube(glowRoom,color,x,y,-18.72,.055,2.25,.055);
   }
   glowTube(glowRoom,0xb56cff,0,4.02,-18.72,15.2,.055,.055);
-  glowRoom.traverse(part=>part.layers.enable(1));
+  // Keep the open neon room in the main and pin-camera views, but not in the lane-reflection pass.
+  // The mirror still renders the lanes, aliens, ball, and colored light that its shader needs.
+  glowRoom.traverse(part=>part.layers.disable(1));
   glowRoom.visible=false;
 
   const cosmicGlow=new THREE.Group();scene.add(cosmicGlow);
@@ -997,7 +1000,7 @@ function createOrbitBowling(canvas){
         mat.envMapIntensity=.85;
       }
     }
-    for(const light of glowFixtures)light.intensity=2.1*pinLightFade;
+    for(const light of glowFixtures)light.intensity=3.2*pinLightFade;
     deckSpot.color.setHex(glowLane?0x668cff:0xfff0d8);
     deckSpot.intensity=(glowLane?1.05:1.7)*(glowLane?pinLightFade:1);
     if(glowLane)ballMat.emissive.copy(ballMat.color).multiplyScalar(.55);

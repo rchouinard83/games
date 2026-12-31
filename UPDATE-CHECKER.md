@@ -129,8 +129,8 @@ To reset, set the release notes back to the installed app's `versionCode` (for e
 
 ## Current Version
 
-- Android source version: `0.2.8` (`versionCode = 112`)
-- The next GitHub `latest` release must use `versionCode: 112` in its notes and attach the matching APK when this build is published.
+- Android source version: `0.2.9` (`versionCode = 113`)
+- The next GitHub `latest` release must use `versionCode: 113` in its notes and attach the matching APK when this build is published.
 - The update checker is implemented, and `BuildConfig` generation is enabled.
 
 ## Future Enhancements (Optional)
