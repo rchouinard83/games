@@ -52,3 +52,20 @@ The script checks GitHub CLI authentication, reads and validates the Android ver
 ## No-prompt diagnosis
 
 The updater silently ignores network/API failures and only shows the dialog when the `versionCode: N` parsed from the latest release body is greater than the installed app's integer code. Compare those values first. Pushing source, changing `versionName`, or building a local APK does not alter the GitHub release asset or release notes.
+
+## Running it from Workshed (a Code session on this repo)
+
+The agent can do the whole release itself when Workshed has:
+
+1. **Commands on** for this workspace: Workspace settings › What chats can use › Run commands on this computer ›
+   *Ask every time* (each command waits for the owner's OK).
+2. **Android build tools** installed: Settings › Add-ons › Android build tools › Install (Java 17, the Android SDK,
+   platform android-35, build tools 35.0.0; about 2.5 GB, once).
+3. **The same signing key** as the APKs already on phones: Settings › Add-ons › Android build tools › Upload
+   debug.keystore (from `~/.android/debug.keystore` on the computer that built earlier APKs). Without it the phone
+   refuses the update.
+
+Then: bump `versionCode`/`versionName`, commit and push, and run `bash AndroidApp/publish-apk.sh`. It sets
+`local.properties` aside when its SDK folder does not exist there, and refuses to publish unless the uploaded
+`AlienArcade.apk` and the release notes' `versionCode` match the build.
+
